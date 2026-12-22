@@ -18,7 +18,14 @@ configuration:
       adapter supports it as an access point.
   channel:
     name: Channel
-    description: The Wi-Fi channel; 0 for the default (6 on 2.4 GHz, 36 on 5 GHz).
+    description: >-
+      Auto scans for a suitable channel at startup. The legacy value 0 also means Auto.
+      Fixed channels must match the selected band and be permitted in your country.
+  zigbee_channel:
+    name: Zigbee channel
+    description: >-
+      Optional: your Zigbee network's channel (11–26). Automatic 2.4 GHz channel
+      selection tries to avoid it. A Wi-Fi scan cannot detect Zigbee networks.
   country:
     name: Country
     description: >-

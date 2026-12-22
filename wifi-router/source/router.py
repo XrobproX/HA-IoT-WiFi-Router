@@ -8,6 +8,7 @@ import subprocess
 import threading
 import time
 
+import channel_scan
 import config
 import dnsmasq
 import dns_proxy
@@ -102,18 +103,23 @@ class Router:
                 raise config.ConfigError("bridge mode: no upstream interface (no default route)")
             config.bridge_to(cfg, netsetup.interface_address(self.upstream, host_addresses),
                              netsetup.default_gateway(self.upstream))
-            log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
-                     f"({cfg.band} GHz), bridged to the LAN {cfg.network} on {self.upstream}: "
-                     f"clients get {cfg.dhcp_start} to {cfg.dhcp_end}, gateway {cfg.gateway}")
         else:
             netsetup.check_overlap(cfg, host_addresses)
-            log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
-                     f"({cfg.band} GHz), network {cfg.address}, upstream {self.upstream or 'none'}")
 
         netsetup.unblock_wifi()
         netsetup.set_managed(cfg.interface, False)
         netsetup.wait_unmanaged(cfg.interface)
         netsetup.setup_address(cfg)
+        if cfg.channel == 0:
+            cfg.channel = channel_scan.choose(cfg.interface, cfg.band, cfg.country,
+                                              cfg.zigbee_channel)
+        if cfg.mode == "bridge":
+            log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
+                     f"({cfg.band} GHz), bridged to the LAN {cfg.network} on {self.upstream}: "
+                     f"clients get {cfg.dhcp_start} to {cfg.dhcp_end}, gateway {cfg.gateway}")
+        else:
+            log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
+                     f"({cfg.band} GHz), network {cfg.address}, upstream {self.upstream or 'none'}")
         netsetup.enable_forwarding()
 
         self._write_deny_file()
