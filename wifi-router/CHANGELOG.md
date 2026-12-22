@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.2] App logo
+
+- Adds a house-and-Wi-Fi app icon and a logo for the app page.
+
 ## [1.1.1] App icon
 
 - Adds an icon for the Wi-Fi Router app in Home Assistant.
