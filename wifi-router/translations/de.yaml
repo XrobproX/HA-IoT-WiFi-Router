@@ -1,0 +1,12 @@
+---
+configuration:
+  channel:
+    name: WLAN-Kanal
+    description: >-
+      Auto sucht beim Start einen geeigneten Kanal. Der bisherige Wert 0 bedeutet
+      ebenfalls Auto. Feste Kanäle müssen zum Frequenzband und zum Land passen.
+  zigbee_channel:
+    name: Zigbee-Kanal
+    description: >-
+      Optional: Kanal deines Zigbee-Netzes (11–26). Die automatische Kanalwahl
+      für 2,4 GHz versucht, diesen zu meiden. Ein WLAN-Scan erkennt kein Zigbee.

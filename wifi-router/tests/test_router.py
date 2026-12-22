@@ -12,6 +12,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source"))
 
+import channel_scan  # noqa: E402
 import config  # noqa: E402
 import dnsmasq  # noqa: E402
 import dns_proxy  # noqa: E402
@@ -36,8 +37,19 @@ class TestConfig(unittest.TestCase):
         c = cfg()
         self.assertEqual(c.address, ipaddress.IPv4Interface("192.168.50.1/24"))
         self.assertEqual((str(c.dhcp_start), str(c.dhcp_end)), ("192.168.50.100", "192.168.50.200"))
-        self.assertEqual(c.channel, 6)
+        self.assertEqual(c.channel, 0)
         self.assertFalse(c.client_internet)
+
+    def test_channel_options(self):
+        for value in (0, "0", "auto"):
+            self.assertEqual(cfg(channel=value).channel, 0)
+        self.assertEqual(cfg(channel="11", zigbee_channel=25).channel, 11)
+        self.assertEqual(cfg(channel="11", zigbee_channel=25).zigbee_channel, 25)
+        self.assertEqual(cfg(band="5", channel="36").channel, 36)
+        for options in ({"channel": "bad"}, {"zigbee_channel": 10},
+                        {"zigbee_channel": 27}, {"zigbee_channel": "bad"}):
+            with self.subTest(options=options), self.assertRaises(ConfigError):
+                cfg(**options)
 
     def test_dhcp_range_follows_address(self):
         c = cfg(address="11.0.0.1")
@@ -75,7 +87,8 @@ class TestConfig(unittest.TestCase):
 
 class TestHostapd(unittest.TestCase):
     def test_conf(self):
-        text = hostapd.hostapd_conf(cfg(country="nl", hide_ssid=True, hostapd_options=["wmm_enabled=0"]),
+        text = hostapd.hostapd_conf(cfg(channel=6, country="nl", hide_ssid=True,
+                                       hostapd_options=["wmm_enabled=0"]),
                                     "/run/hostapd", "/data/blocked.txt")
         lines = text.splitlines()
         for line in ("interface=wlan0", "ssid=IoT", "wpa_passphrase=secret123", "channel=6",
@@ -86,7 +99,7 @@ class TestHostapd(unittest.TestCase):
         self.assertEqual(lines[-1], "wmm_enabled=0")
 
     def test_5ghz(self):
-        text = hostapd.hostapd_conf(cfg(band="5", channel=0), "/c", "/d")
+        text = hostapd.hostapd_conf(cfg(band="5", channel=36), "/c", "/d")
         self.assertIn("hw_mode=a", text)
         self.assertIn("channel=36", text)
 
@@ -102,6 +115,111 @@ class TestHostapd(unittest.TestCase):
         self.assertIsNone(hostapd.station({"signal": "0"})["signal"])
         self.assertEqual(hostapd.parse_sta(""), (None, {}))
         self.assertEqual(hostapd.parse_sta("FAIL\n"), (None, {}))
+
+
+class TestChannelScan(unittest.TestCase):
+    PHY = """
+        Frequencies:
+            * 2412 MHz [1] (20.0 dBm)
+            * 2437 MHz [6] (20.0 dBm)
+            * 2462 MHz [11] (disabled)
+            * 5180 MHz [36] (20.0 dBm)
+            * 5200 MHz [40] (no IR)
+            * 5260 MHz [52] (radar detection)
+    """
+    SCAN = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -40.00 dBm
+        SSID: private-name
+BSS 00:11:22:33:44:66(on wlan0)
+        freq: 2437
+        signal: -70.00 dBm
+"""
+
+    def test_available_channels_respect_band_and_restrictions(self):
+        self.assertEqual(channel_scan.available_channels(self.PHY, "2.4"),
+                         {1: 2412, 6: 2437})
+        self.assertEqual(channel_scan.available_channels(self.PHY, "5"), {36: 5180})
+
+    def test_scan_prefers_less_occupied_channel_and_avoids_zigbee(self):
+        channels = {1: 2412, 6: 2437, 11: 2462}
+        networks = channel_scan.scan_networks(self.SCAN)
+        self.assertEqual(channel_scan.select_channel(channels, networks, "2.4"), 11)
+        self.assertEqual(channel_scan.select_channel(channels, networks, "2.4", 22), 6)
+        self.assertEqual(channel_scan.select_channel({36: 5180, 40: 5200},
+                                                     [(5180, 5180, 20, -40)], "5", 22), 40)
+
+    def test_wide_networks_are_scored_by_center_and_width(self):
+        scan = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 5180
+        signal: -40.00 dBm
+        VHT operation:
+                * channel width: 1 (80 MHz)
+                * center freq segment 1: 42
+"""
+        networks = channel_scan.scan_networks(scan)
+        self.assertEqual(networks, [(5180, 5210, 80, -40.0)])
+        self.assertEqual(channel_scan.select_channel({40: 5200, 149: 5745},
+                                                     networks, "5"), 149)
+        ht_scan = """BSS 00:11:22:33:44:55(on wlan0)
+        freq: 2412
+        signal: -40.00 dBm
+        HT operation:
+                * secondary channel offset: above
+"""
+        self.assertEqual(channel_scan.scan_networks(ht_scan), [(2412, 2422, 40, -40.0)])
+
+    def test_choose_logs_channels_not_network_names(self):
+        outputs = ["", "\twiphy 0\n", self.PHY, self.SCAN]
+        with unittest.mock.patch.object(channel_scan, "_iw", side_effect=outputs) as iw:
+            with self.assertLogs("channel_scan", level="INFO") as logs:
+                self.assertEqual(channel_scan.choose("wlan0", "2.4", "DE", 15), 6)
+        self.assertEqual(iw.call_args_list, [
+            unittest.mock.call("reg", "set", "DE"),
+            unittest.mock.call("dev", "wlan0", "info"),
+            unittest.mock.call("phy", "phy0", "info"),
+            unittest.mock.call("dev", "wlan0", "scan"),
+        ])
+        self.assertIn("channel 1", " ".join(logs.output))
+        self.assertIn("channel 6", " ".join(logs.output))
+        self.assertIn("Zigbee channel 15", " ".join(logs.output))
+        self.assertNotIn("private-name", " ".join(logs.output))
+
+    def test_failures_are_not_treated_as_an_empty_scan(self):
+        with self.assertRaisesRegex(RuntimeError, "no frequency"):
+            channel_scan.scan_networks("BSS 00:11:22:33:44:55(on wlan0)\n")
+        with unittest.mock.patch.object(channel_scan, "_iw", side_effect=["wiphy 0", ""]):
+            with self.assertRaisesRegex(RuntimeError, "no usable"):
+                channel_scan.choose("wlan0", "2.4", "", None)
+        with unittest.mock.patch.object(channel_scan.subprocess, "run",
+                                        side_effect=OSError("adapter unavailable")):
+            with self.assertRaisesRegex(RuntimeError, "adapter unavailable"):
+                channel_scan.choose("wlan0", "2.4", "", None)
+        failed = unittest.mock.Mock(returncode=1, stderr="Operation not supported", stdout="")
+        with unittest.mock.patch.object(channel_scan.subprocess, "run", return_value=failed):
+            with self.assertRaisesRegex(RuntimeError, "Operation not supported"):
+                channel_scan._iw("dev", "wlan0", "scan")
+
+    def test_router_scans_only_in_auto_mode_before_writing_hostapd_config(self):
+        for configured, expected in (("auto", 11), ("0", 11), ("6", 6)):
+            with self.subTest(channel=configured), tempfile.TemporaryDirectory() as directory:
+                options = cfg(channel=configured, zigbee_channel=15)
+                with unittest.mock.patch("router.netsetup") as network, \
+                     unittest.mock.patch("router.channel_scan.choose", return_value=11) as choose, \
+                     unittest.mock.patch("router.Process"), \
+                     unittest.mock.patch("router.dns_proxy.DnsProxy"), \
+                     unittest.mock.patch.object(Router, "_wait_for_hostapd"), \
+                     unittest.mock.patch("router.threading.Thread"):
+                    network.addresses.return_value = []
+                    network.default_route_interface.return_value = None
+                    router = Router(options, data_dir=directory, run_dir=directory)
+                    router.start()
+                    with open(router.paths["hostapd_conf"]) as conf:
+                        self.assertIn(f"channel={expected}\n", conf.read())
+                    if configured == "6":
+                        choose.assert_not_called()
+                    else:
+                        choose.assert_called_once_with("wlan0", "2.4", "", 15)
 
 
 class TestDnsmasq(unittest.TestCase):

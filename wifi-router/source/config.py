@@ -7,7 +7,6 @@ from dataclasses import dataclass, field
 
 MODES = ("router", "bridge")
 BANDS = ("2.4", "5")
-DEFAULT_CHANNEL = {"2.4": 6, "5": 36}
 
 
 class ConfigError(ValueError):
@@ -20,7 +19,8 @@ class Config:
     ssid: str
     passphrase: str
     band: str = "2.4"
-    channel: int = 6
+    channel: int = 0
+    zigbee_channel: int = None
     country: str = ""
     hide_ssid: bool = False
     client_isolation: bool = False
@@ -117,11 +117,25 @@ def parse(options):
     band = _str(options, "band", "2.4")
     if band not in BANDS:
         raise ConfigError(f"band: one of {', '.join(BANDS)}")
-    channel = int(options.get("channel") or 0) or DEFAULT_CHANNEL[band]
-    if band == "2.4" and not 1 <= channel <= 14:
-        raise ConfigError("channel: 1 to 14 on the 2.4 GHz band (0 for the default, 6)")
-    if band == "5" and not 32 <= channel <= 177:
-        raise ConfigError("channel: 36 to 177 on the 5 GHz band (0 for the default, 36)")
+    value = _str(options, "channel", "auto").lower()
+    try:
+        channel = 0 if value in ("auto", "0") else int(value)
+    except ValueError:
+        raise ConfigError("channel: choose auto or a Wi-Fi channel number") from None
+    if channel and band == "2.4" and not 1 <= channel <= 14:
+        raise ConfigError("channel: choose auto or 1 to 14 on the 2.4 GHz band")
+    if channel and band == "5" and not 32 <= channel <= 177:
+        raise ConfigError("channel: choose auto or 32 to 177 on the 5 GHz band")
+    zigbee = options.get("zigbee_channel")
+    if zigbee is not None and zigbee != "":
+        try:
+            zigbee = int(zigbee)
+        except (TypeError, ValueError):
+            raise ConfigError("zigbee_channel: enter a channel from 11 to 26") from None
+        if not 11 <= zigbee <= 26:
+            raise ConfigError("zigbee_channel: enter a channel from 11 to 26")
+    else:
+        zigbee = None
 
     country = _str(options, "country").upper()
     if country and not re.fullmatch(r"[A-Z]{2}", country):
@@ -146,6 +160,7 @@ def parse(options):
 
     return Config(
         interface=interface, ssid=ssid, passphrase=passphrase, band=band, channel=channel,
+        zigbee_channel=zigbee,
         country=country, hide_ssid=_bool(options, "hide_ssid"),
         client_isolation=_bool(options, "client_isolation"), mode=mode,
         address=iface, dhcp_start=start, dhcp_end=end, lease_hours=lease_hours,

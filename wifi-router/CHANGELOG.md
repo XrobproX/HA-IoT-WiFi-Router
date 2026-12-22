@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.0] Automatic Wi-Fi channel selection
+
+- Choose Auto or a fixed Wi-Fi channel from the configuration dropdown.
+- Scan at startup and log the detected Wi-Fi channels and selected channel.
+- Optionally account for a configured Zigbee channel on 2.4 GHz.
+- **Breaking change:** channel `0` now selects Auto instead of the former
+  default fixed channel. Set a fixed channel to keep the previous behavior.
+
 ## [1.1.3] App page logo
 
 - Updates the app page logo with a two-line Wi-Fi Router title.

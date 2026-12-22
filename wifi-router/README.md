@@ -121,7 +121,23 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 Each option is described in the Configuration tab. Some details:
 
-- `channel`: `0` for the default, 6 on 2.4 GHz and 36 on 5 GHz.
+- `channel`: choose `auto` or a fixed channel for the selected band. In automatic
+  mode the app scans when it starts and logs the detected channels and its choice.
+  It considers channels 1, 6 and 11 on 2.4 GHz and supported non-DFS channels on
+  5 GHz, excluding channels the adapter or regulatory domain disallows.
+  **Breaking change:** the previous value `0` now means `auto`, not channel 6 or
+  36. Existing fixed channels remain fixed. The dropdown includes channels for
+  both bands; select one valid for your band, adapter and country.
+- `zigbee_channel`: optional Zigbee channel 11–26. In automatic 2.4 GHz mode,
+  the app prefers Wi-Fi channels that do not overlap it. This is a preference,
+  not a measurement: Wi-Fi scans do not detect Zigbee networks. Leave this
+  unset if unknown. It has no effect on 5 GHz or fixed Wi-Fi channels. If the
+  field is hidden, enable **Show unused optional configuration options**.
+- Automatic selection requires an adapter and driver that support scanning.
+  If the scan or channel detection fails, startup fails with an error in the
+  log; choose a fixed channel if scanning is not supported. The scan does not
+  detect every source of interference and the selected channel is not
+  guaranteed to be the best. Channels are not changed while the app is running.
 - `country`: needed for most 5 GHz channels, e.g. `NL`.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
