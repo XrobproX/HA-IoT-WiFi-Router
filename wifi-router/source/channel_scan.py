@@ -27,7 +27,7 @@ def _iw(*args):
 def available_channels(phy_info, band):
     channels = {}
     for line in phy_info.splitlines():
-        match = re.match(r"\s*\*\s+(\d+)\s+MHz\s+\[(\d+)\](.*)", line)
+        match = re.match(r"\s*\*\s+(\d+)(?:\.0+)?\s+MHz\s+\[(\d+)\](.*)", line)
         if not match:
             continue
         frequency, channel = int(match[1]), int(match[2])
@@ -43,7 +43,7 @@ def available_channels(phy_info, band):
 def scan_networks(output):
     networks = []
     for block in re.split(r"(?m)^BSS\s+", output)[1:]:
-        frequency = re.search(r"(?m)^\s*freq:\s*(\d+)\s*$", block)
+        frequency = re.search(r"(?m)^\s*freq:\s*(\d+)(?:\.0+)?\s*$", block)
         if not frequency:
             raise RuntimeError("Wi-Fi channel scan: a scan result has no frequency")
         signal = re.search(r"(?m)^\s*signal:\s*(-?\d+(?:\.\d+)?)\s*dBm", block)
@@ -99,8 +99,12 @@ def choose(interface, band, country, zigbee_channel):
     phy = re.search(r"(?m)^\s*wiphy\s+(\d+)\s*$", info)
     if not phy:
         raise RuntimeError(f"Wi-Fi channel scan: cannot find the radio for {interface}")
-    channels = available_channels(_iw("phy", f"phy{phy[1]}", "info"), band)
+    phy_info = _iw("phy", f"phy{phy[1]}", "info")
+    channels = available_channels(phy_info, band)
     if not channels:
+        frequencies = [line.strip() for line in phy_info.splitlines()
+                       if re.search(r"\bMHz\s+\[\d+\]", line)]
+        log.warning("Adapter frequencies: %s", "; ".join(frequencies) or "none reported")
         raise RuntimeError(f"Wi-Fi channel scan: no usable automatic {band} GHz channels; "
                            "check the adapter and country setting, or select a channel manually")
     log.info("Scanning nearby Wi-Fi networks on %s", interface)
