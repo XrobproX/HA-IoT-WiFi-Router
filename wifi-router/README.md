@@ -121,24 +121,33 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 Each option is described in the Configuration tab. Some details:
 
-- `channel`: choose `auto` or a fixed channel for the selected band. In automatic
-  mode the app scans when it starts and logs the detected channels and its choice.
+- `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
+  Only the setting for the selected band is used. In automatic mode the app
+  scans when it starts and logs the detected channels and its choice.
   It considers channels 1, 6 and 11 on 2.4 GHz and supported non-DFS channels on
   5 GHz, excluding channels the adapter or regulatory domain disallows.
-  **Breaking change:** the previous value `0` now means `auto`, not channel 6 or
-  36. Existing fixed channels remain fixed. The dropdown includes channels for
-  both bands; select one valid for your band, adapter and country.
-- `zigbee_channel`: optional Zigbee channel 11–26. In automatic 2.4 GHz mode,
+  **Breaking change in 1.2.1:** the old `channel` setting is replaced by these
+  two settings and existing installations use `auto` after updating. Reselect
+  any desired fixed channel. Supervisor may warn about the old option until the
+  app configuration is saved. Select a channel supported by your adapter and
+  permitted in your country.
+- `zigbee_channel`: select your Zigbee channel 11–26 or `none` (the default).
+  In automatic 2.4 GHz mode,
   the app prefers Wi-Fi channels that do not overlap it. This is a preference,
-  not a measurement: Wi-Fi scans do not detect Zigbee networks. Leave this
-  unset if unknown. It has no effect on 5 GHz or fixed Wi-Fi channels. If the
-  field is hidden, enable **Show unused optional configuration options**.
+  not a measurement: Wi-Fi scans do not detect Zigbee networks and the app does
+  not change your Zigbee channel. Select `none` if unknown or not in use. It
+  has no effect on 5 GHz or fixed Wi-Fi channels.
 - Automatic selection requires an adapter and driver that support scanning.
   If the scan or channel detection fails, startup fails with an error in the
   log; choose a fixed channel if scanning is not supported. The scan does not
   detect every source of interference and the selected channel is not
   guaranteed to be the best. Channels are not changed while the app is running.
-- `country`: needed for most 5 GHz channels, e.g. `NL`.
+- `country_select`: choose your location, e.g. `DE (Deutschland)` for Germany.
+  The dropdown names are in German; the app passes only the two-letter code to
+  Linux and hostapd. The adapter and Linux must support it. `none` leaves the
+  existing regulatory setting unchanged. **Breaking change in 1.2.1:** the old
+  `country` option is replaced and must be selected again after updating.
+  Supervisor may warn about the old option until the app configuration is saved.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
@@ -155,7 +164,7 @@ Note their options, uninstall the old app, then set the Wi-Fi Router's options:
 | --- | --- | --- |
 | `ssid` | `ssid` | `ssid` |
 | `wpa_passphrase` | `passphrase` | `passphrase` |
-| `channel` | `channel` | `channel` |
+| `channel` | `channel` | `channel_24` or `channel_5` |
 | `interface` | `interface` | `interface` |
 | `address`, `netmask` | `address` | `address`, `netmask` |
 | `internet_interface` | | `upstream_interface` |

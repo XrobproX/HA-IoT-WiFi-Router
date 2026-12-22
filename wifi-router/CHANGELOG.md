@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.2.1] Automatic channel selection fix
+
+- Recognizes the decimal frequency format reported by newer versions of `iw`.
+- Logs adapter frequencies when no automatic channel is available.
+- Provides separate channel dropdowns for 2.4 and 5 GHz without a `0` entry.
+- Shows the Zigbee channel selection in the main configuration.
+- Adds a country dropdown with German names. Existing country settings are
+  reset to `none` and must be selected again after updating.
+- **Breaking change:** existing channel settings are reset to Auto; reselect
+  any fixed channel after updating.
+
 ## [1.2.0] Automatic Wi-Fi channel selection
 
 - Choose Auto or a fixed Wi-Fi channel from the configuration dropdown.

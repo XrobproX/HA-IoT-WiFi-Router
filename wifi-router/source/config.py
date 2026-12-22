@@ -117,29 +117,35 @@ def parse(options):
     band = _str(options, "band", "2.4")
     if band not in BANDS:
         raise ConfigError(f"band: one of {', '.join(BANDS)}")
-    value = _str(options, "channel", "auto").lower()
+    channel_option = "channel_24" if band == "2.4" else "channel_5"
+    value = _str(options, channel_option, "auto").lower()
     try:
-        channel = 0 if value in ("auto", "0") else int(value)
+        channel = 0 if value == "auto" else int(value)
     except ValueError:
-        raise ConfigError("channel: choose auto or a Wi-Fi channel number") from None
-    if channel and band == "2.4" and not 1 <= channel <= 14:
-        raise ConfigError("channel: choose auto or 1 to 14 on the 2.4 GHz band")
-    if channel and band == "5" and not 32 <= channel <= 177:
-        raise ConfigError("channel: choose auto or 32 to 177 on the 5 GHz band")
+        raise ConfigError(f"{channel_option}: choose auto or a Wi-Fi channel number") from None
+    if value != "auto" and (
+            (band == "2.4" and not 1 <= channel <= 14)
+            or (band == "5" and not 32 <= channel <= 177)):
+        raise ConfigError(f"{channel_option}: choose a channel for the {band} GHz band or auto")
     zigbee = options.get("zigbee_channel")
-    if zigbee is not None and zigbee != "":
+    if zigbee is not None and str(zigbee).strip().lower() not in ("", "none"):
         try:
             zigbee = int(zigbee)
         except (TypeError, ValueError):
-            raise ConfigError("zigbee_channel: enter a channel from 11 to 26") from None
+            raise ConfigError("zigbee_channel: choose none or a channel from 11 to 26") from None
         if not 11 <= zigbee <= 26:
-            raise ConfigError("zigbee_channel: enter a channel from 11 to 26")
+            raise ConfigError("zigbee_channel: choose none or a channel from 11 to 26")
     else:
         zigbee = None
 
-    country = _str(options, "country").upper()
-    if country and not re.fullmatch(r"[A-Z]{2}", country):
-        raise ConfigError("country: a two-letter country code, e.g. NL, or empty")
+    selected_country = _str(options, "country_select", "none")
+    if selected_country == "none":
+        country = ""
+    else:
+        match = re.fullmatch(r"([A-Z]{2}) \([^\r\n()]+\)", selected_country)
+        if not match:
+            raise ConfigError("country_select: choose a country from the dropdown")
+        country = match[1]
 
     mode = _str(options, "mode", "router")
     if mode not in MODES:

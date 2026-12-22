@@ -41,15 +41,30 @@ class TestConfig(unittest.TestCase):
         self.assertFalse(c.client_internet)
 
     def test_channel_options(self):
-        for value in (0, "0", "auto"):
-            self.assertEqual(cfg(channel=value).channel, 0)
-        self.assertEqual(cfg(channel="11", zigbee_channel=25).channel, 11)
-        self.assertEqual(cfg(channel="11", zigbee_channel=25).zigbee_channel, 25)
-        self.assertEqual(cfg(band="5", channel="36").channel, 36)
-        for options in ({"channel": "bad"}, {"zigbee_channel": 10},
+        self.assertEqual(cfg(channel_24="auto", channel_5="36").channel, 0)
+        self.assertEqual(cfg(channel_24="11", channel_5="40").channel, 11)
+        self.assertEqual(cfg(band="5", channel_24="11", channel_5="40").channel, 40)
+        self.assertEqual(cfg(channel_24="11", zigbee_channel=25).zigbee_channel, 25)
+        self.assertEqual(cfg(zigbee_channel="11").zigbee_channel, 11)
+        self.assertEqual(cfg(zigbee_channel="26").zigbee_channel, 26)
+        for value in (None, "", "none"):
+            self.assertIsNone(cfg(zigbee_channel=value).zigbee_channel)
+        self.assertEqual(cfg(channel=6).channel, 0)
+        for options in ({"channel_24": "bad"}, {"channel_24": "0"},
+                        {"band": "5", "channel_5": "0"}, {"zigbee_channel": 10},
                         {"zigbee_channel": 27}, {"zigbee_channel": "bad"}):
             with self.subTest(options=options), self.assertRaises(ConfigError):
                 cfg(**options)
+
+    def test_country_selection(self):
+        for value in ("none", None):
+            self.assertEqual(cfg(country_select=value).country, "")
+        self.assertEqual(cfg(country_select="DE (Deutschland)").country, "DE")
+        self.assertEqual(cfg(country_select="AT (Österreich)").country, "AT")
+        self.assertEqual(cfg(country="DE").country, "")
+        for value in ("DE", "de (Deutschland)", "DE (Deutschland)\nUS"):
+            with self.subTest(value=value), self.assertRaises(ConfigError):
+                cfg(country_select=value)
 
     def test_dhcp_range_follows_address(self):
         c = cfg(address="11.0.0.1")
@@ -70,9 +85,9 @@ class TestConfig(unittest.TestCase):
             ({"address": "192.168.1.300"}, "address"),
             ({"address": "192.168.50.0"}, "network's own address"),
             ({"netmask": "255.0.255.0"}, "netmask"),
-            ({"channel": 40}, "channel"),
-            ({"band": "5", "channel": 6}, "channel"),
-            ({"country": "NLD"}, "country"),
+            ({"channel_24": 40}, "channel_24"),
+            ({"band": "5", "channel_5": 6}, "channel_5"),
+            ({"country_select": "NLD"}, "country_select"),
             ({"dhcp_start": "192.168.50.1"}, "includes the address"),
             ({"dhcp_start": "192.168.51.10"}, "dhcp_start"),
             ({"hostapd_options": ["a=1\nb=2"]}, "one line"),
@@ -87,7 +102,7 @@ class TestConfig(unittest.TestCase):
 
 class TestHostapd(unittest.TestCase):
     def test_conf(self):
-        text = hostapd.hostapd_conf(cfg(channel=6, country="nl", hide_ssid=True,
+        text = hostapd.hostapd_conf(cfg(channel_24=6, country_select="NL (Niederlande)", hide_ssid=True,
                                        hostapd_options=["wmm_enabled=0"]),
                                     "/run/hostapd", "/data/blocked.txt")
         lines = text.splitlines()
@@ -99,7 +114,7 @@ class TestHostapd(unittest.TestCase):
         self.assertEqual(lines[-1], "wmm_enabled=0")
 
     def test_5ghz(self):
-        text = hostapd.hostapd_conf(cfg(band="5", channel=36), "/c", "/d")
+        text = hostapd.hostapd_conf(cfg(band="5", channel_5=36), "/c", "/d")
         self.assertIn("hw_mode=a", text)
         self.assertIn("channel=36", text)
 
@@ -140,6 +155,22 @@ BSS 00:11:22:33:44:66(on wlan0)
         self.assertEqual(channel_scan.available_channels(self.PHY, "2.4"),
                          {1: 2412, 6: 2437})
         self.assertEqual(channel_scan.available_channels(self.PHY, "5"), {36: 5180})
+
+    def test_available_channels_with_decimal_iw_frequencies(self):
+        phy = """
+            * 2412.0 MHz [1] (20.0 dBm)
+            * 2437.00 MHz [6] (20.0 dBm) (no IR)
+            * 2462.0 MHz [11] (disabled)
+            * 5180.0 MHz [36] (20.0 dBm)
+            * 5200.0 MHz [40] (no IR)
+        """
+        self.assertEqual(channel_scan.available_channels(phy, "2.4"), {1: 2412})
+        self.assertEqual(channel_scan.available_channels(phy, "5"), {36: 5180})
+        decimal_scan = self.SCAN.replace("freq: 2412", "freq: 2412.0")
+        self.assertEqual(channel_scan.scan_networks(decimal_scan)[0][0], 2412)
+        with unittest.mock.patch.object(channel_scan, "_iw",
+                                        side_effect=["wiphy 0", phy, decimal_scan]):
+            self.assertEqual(channel_scan.choose("wlan0", "2.4", "", None), 1)
 
     def test_scan_prefers_less_occupied_channel_and_avoids_zigbee(self):
         channels = {1: 2412, 6: 2437, 11: 2462}
@@ -189,8 +220,10 @@ BSS 00:11:22:33:44:66(on wlan0)
         with self.assertRaisesRegex(RuntimeError, "no frequency"):
             channel_scan.scan_networks("BSS 00:11:22:33:44:55(on wlan0)\n")
         with unittest.mock.patch.object(channel_scan, "_iw", side_effect=["wiphy 0", ""]):
-            with self.assertRaisesRegex(RuntimeError, "no usable"):
-                channel_scan.choose("wlan0", "2.4", "", None)
+            with self.assertLogs("channel_scan", level="WARNING") as logs:
+                with self.assertRaisesRegex(RuntimeError, "no usable"):
+                    channel_scan.choose("wlan0", "2.4", "", None)
+            self.assertIn("none reported", " ".join(logs.output))
         with unittest.mock.patch.object(channel_scan.subprocess, "run",
                                         side_effect=OSError("adapter unavailable")):
             with self.assertRaisesRegex(RuntimeError, "adapter unavailable"):
@@ -201,9 +234,9 @@ BSS 00:11:22:33:44:66(on wlan0)
                 channel_scan._iw("dev", "wlan0", "scan")
 
     def test_router_scans_only_in_auto_mode_before_writing_hostapd_config(self):
-        for configured, expected in (("auto", 11), ("0", 11), ("6", 6)):
+        for configured, expected in (("auto", 11), ("6", 6)):
             with self.subTest(channel=configured), tempfile.TemporaryDirectory() as directory:
-                options = cfg(channel=configured, zigbee_channel=15)
+                options = cfg(channel_24=configured, zigbee_channel=15)
                 with unittest.mock.patch("router.netsetup") as network, \
                      unittest.mock.patch("router.channel_scan.choose", return_value=11) as choose, \
                      unittest.mock.patch("router.Process"), \

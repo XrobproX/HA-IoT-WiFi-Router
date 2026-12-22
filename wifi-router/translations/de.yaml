@@ -1,12 +1,27 @@
 ---
 configuration:
-  channel:
-    name: WLAN-Kanal
+  channel_24:
+    name: WLAN-Kanal für 2,4 GHz
     description: >-
-      Auto sucht beim Start einen geeigneten Kanal. Der bisherige Wert 0 bedeutet
-      ebenfalls Auto. Feste Kanäle müssen zum Frequenzband und zum Land passen.
+      Wird nur beim 2,4-GHz-Band verwendet. Auto sucht beim Start einen Kanal.
+      Feste Kanäle müssen vom Adapter unterstützt und im Land erlaubt sein.
+  channel_5:
+    name: WLAN-Kanal für 5 GHz
+    description: >-
+      Wird nur beim 5-GHz-Band verwendet. Auto sucht beim Start einen Kanal.
+      Feste Kanäle müssen vom Adapter unterstützt und im Land erlaubt sein.
   zigbee_channel:
     name: Zigbee-Kanal
     description: >-
-      Optional: Kanal deines Zigbee-Netzes (11–26). Die automatische Kanalwahl
-      für 2,4 GHz versucht, diesen zu meiden. Ein WLAN-Scan erkennt kein Zigbee.
+      Wähle den Kanal deines Zigbee-Netzes (11–26). Steht der 2,4-GHz-WLAN-Kanal
+      auf Auto, berücksichtigt die App diesen beim Start und bevorzugt einen WLAN-Kanal
+      ohne Überlappung. Der Zigbee-Kanal wird nicht verändert und Zigbee wird beim
+      WLAN-Scan nicht erkannt. Wähle none, wenn du kein Zigbee nutzt oder den Kanal
+      nicht kennst. Bei 5 GHz und festen WLAN-Kanälen hat diese Einstellung keine Wirkung.
+  country_select:
+    name: Land
+    description: >-
+      Wähle das Land für deinen Standort, zum Beispiel DE (Deutschland).
+      Es beeinflusst die erlaubten WLAN-Kanäle und Sendeleistungen;
+      Adapter und Linux müssen den Code unterstützen. none übernimmt keine eigene
+      Ländereinstellung.

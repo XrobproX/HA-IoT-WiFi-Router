@@ -16,21 +16,31 @@ configuration:
     description: >-
       2.4 GHz reaches further and is what most IoT devices use; 5 GHz is faster, if the
       adapter supports it as an access point.
-  channel:
-    name: Channel
+  channel_24:
+    name: 2.4 GHz channel
     description: >-
-      Auto scans for a suitable channel at startup. The legacy value 0 also means Auto.
-      Fixed channels must match the selected band and be permitted in your country.
+      Used only when the 2.4 GHz band is selected. Auto scans at startup.
+      Fixed channels must be supported by the adapter and permitted in your country.
+  channel_5:
+    name: 5 GHz channel
+    description: >-
+      Used only when the 5 GHz band is selected. Auto scans at startup.
+      Fixed channels must be supported by the adapter and permitted in your country.
   zigbee_channel:
     name: Zigbee channel
     description: >-
-      Optional: your Zigbee network's channel (11–26). Automatic 2.4 GHz channel
-      selection tries to avoid it. A Wi-Fi scan cannot detect Zigbee networks.
-  country:
+      Select your Zigbee network's channel (11–26). When the 2.4 GHz Wi-Fi channel
+      is set to Auto, the app considers it at startup and prefers a Wi-Fi channel
+      that does not overlap. It does not change the Zigbee channel, and Wi-Fi scans
+      cannot detect Zigbee. Select none if you do not use Zigbee or do not know its
+      channel. This setting has no effect on 5 GHz or fixed Wi-Fi channels.
+  country_select:
     name: Country
     description: >-
-      Two-letter country code (e.g. NL), so the access point uses the channels and power
-      allowed there. Needed for most 5 GHz channels.
+      Select your location, e.g. DE (Deutschland) for Germany. It affects permitted
+      Wi-Fi channels and transmit power; the adapter and Linux must support the code.
+      Country names appear in German. Select none to leave the existing regulatory
+      setting unchanged.
   hide_ssid:
     name: Hide the network name
     description: Don't broadcast the network name; devices must know it to connect.
