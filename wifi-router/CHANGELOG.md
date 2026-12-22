@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.3] App page logo
+
+- Updates the app page logo with a two-line Wi-Fi Router title.
+
 ## [1.1.2] App logo
 
 - Adds a house-and-Wi-Fi app icon and a logo for the app page.
