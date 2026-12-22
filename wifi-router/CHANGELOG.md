@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1] App icon
+
+- Adds an icon for the Wi-Fi Router app in Home Assistant.
+
 ## [1.1.0] Per-device DNS and configuration backup
 
 - DNS rewrite rules can be configured separately for each device.
