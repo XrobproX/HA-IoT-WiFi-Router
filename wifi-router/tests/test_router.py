@@ -4,8 +4,10 @@ import ipaddress
 import json
 import os
 import signal
+import socket
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 import urllib.request
@@ -338,6 +340,132 @@ class TestDnsProxy(unittest.TestCase):
         rules = [{"domain": "example.com", "ip": "192.168.50.10"}]
         self.assertIsNotNone(dns_proxy.rewrite_response(self.query("api.example.com"), rules))
         self.assertIsNone(dns_proxy.rewrite_response(self.query("example.net"), rules))
+
+    def handler(self, protocol, packet, rules):
+        client = ("192.168.50.187", 49152)
+        server = unittest.mock.Mock()
+        server.rules.return_value = rules
+        sock = unittest.mock.Mock()
+        if protocol == "UDP":
+            handler = dns_proxy._UDPHandler.__new__(dns_proxy._UDPHandler)
+            handler.request = (packet, sock)
+        else:
+            handler = dns_proxy._TCPHandler.__new__(dns_proxy._TCPHandler)
+            frame = len(packet).to_bytes(2, "big") + packet
+            sock.recv.side_effect = [frame[:1], frame[1:2], frame[2:8], frame[8:]]
+            handler.request = sock
+        handler.client_address = client
+        handler.server = server
+        return handler, server, sock
+
+    def test_rewrite_logs_client_and_answer_for_udp_and_fragmented_tcp(self):
+        packet = self.query("api-r.ha-kp.de")
+        rules = [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"}]
+        for protocol in ("UDP", "TCP"):
+            with self.subTest(protocol=protocol):
+                handler, server, sock = self.handler(protocol, packet, rules)
+                with self.assertLogs("dns_proxy", level="INFO") as logs:
+                    handler.handle()
+                server.rules.assert_called_once_with("192.168.50.187")
+                server.forward.assert_not_called()
+                server.forward_tcp.assert_not_called()
+                sent = (sock.sendto.call_args.args[0] if protocol == "UDP"
+                        else sock.sendall.call_args.args[0][2:])
+                self.assertEqual(sent[-4:], ipaddress.IPv4Address("192.168.50.1").packed)
+                self.assertEqual(len(logs.output), 1)
+                for value in ("192.168.50.187", "api-r.ha-kp.de", "type=A",
+                              f"protocol={protocol}", "original=not determined",
+                              "answer=192.168.50.1", "status=success"):
+                    self.assertIn(value, logs.output[0])
+
+    def test_unmatched_and_non_a_queries_are_forwarded_without_rewrite_logs(self):
+        rules = [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"}]
+        aaaa = self.query("api-r.ha-kp.de")[:-4] + b"\x00\x1c\x00\x01"
+        for protocol in ("UDP", "TCP"):
+            for packet in (self.query("other.example.com"), aaaa):
+                with self.subTest(protocol=protocol, packet=packet):
+                    handler, server, sock = self.handler(protocol, packet, rules)
+                    server.forward.return_value = b"forwarded"
+                    server.forward_tcp.return_value = b"forwarded"
+                    with self.assertNoLogs("dns_proxy", level="INFO"):
+                        handler.handle()
+                    forward = server.forward if protocol == "UDP" else server.forward_tcp
+                    forward.assert_called_once_with(packet)
+                    if protocol == "UDP":
+                        sock.sendto.assert_called_once_with(b"forwarded", handler.client_address)
+                    else:
+                        sock.sendall.assert_called_once_with(b"\x00\x09forwarded")
+
+    def test_failed_rewrites_log_warning_without_success(self):
+        packet = self.query("api-r.ha-kp.de")
+        for protocol in ("UDP", "TCP"):
+            with self.subTest(protocol=protocol, failure="invalid target"):
+                handler, server, sock = self.handler(
+                    protocol, packet, [{"domain": "api-r.ha-kp.de", "ip": "invalid"}])
+                with self.assertLogs("dns_proxy", level="INFO") as logs:
+                    handler.handle()
+                self.assertEqual(len(logs.records), 1)
+                self.assertEqual(logs.records[0].levelname, "WARNING")
+                self.assertIn("192.168.50.187", logs.output[0])
+                self.assertIn("api-r.ha-kp.de", logs.output[0])
+                self.assertIn("status=failed", logs.output[0])
+                server.forward.assert_not_called()
+                server.forward_tcp.assert_not_called()
+                sock.sendto.assert_not_called()
+                sock.sendall.assert_not_called()
+
+            with self.subTest(protocol=protocol, failure="send"):
+                handler, server, sock = self.handler(
+                    protocol, packet, [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"}])
+                (sock.sendto if protocol == "UDP" else sock.sendall).side_effect = OSError()
+                with self.assertLogs("dns_proxy", level="INFO") as logs:
+                    handler.handle()
+                self.assertEqual(len(logs.records), 1)
+                self.assertEqual(logs.records[0].levelname, "WARNING")
+                self.assertIn("answer=192.168.50.1", logs.output[0])
+                self.assertIn("status=failed to send", logs.output[0])
+
+    def test_real_udp_and_tcp_proxy_sockets_log_peer_address(self):
+        packet = self.query("api-r.ha-kp.de")
+        rules = unittest.mock.Mock(return_value=[
+            {"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"}])
+        for protocol, server_type, handler_type, sock_type in (
+                ("UDP", dns_proxy._UDPServer, dns_proxy._UDPHandler, socket.SOCK_DGRAM),
+                ("TCP", dns_proxy._TCPServer, dns_proxy._TCPHandler, socket.SOCK_STREAM)):
+            with self.subTest(protocol=protocol):
+                server = server_type(("127.0.0.1", 0), handler_type, rules, ("127.0.0.1", 53))
+                thread = threading.Thread(target=server.serve_forever)
+                thread.start()
+                logged = threading.Event()
+                original_log = dns_proxy._log_rewrite
+
+                def log_and_signal(*args):
+                    original_log(*args)
+                    logged.set()
+
+                try:
+                    with unittest.mock.patch.object(dns_proxy, "_log_rewrite", log_and_signal), \
+                            self.assertLogs("dns_proxy", level="INFO") as logs, \
+                            socket.socket(socket.AF_INET, sock_type) as client:
+                        client.settimeout(3)
+                        client.connect(server.server_address)
+                        if protocol == "UDP":
+                            client.sendall(packet)
+                            response = client.recv(4096)
+                        else:
+                            client.sendall(len(packet).to_bytes(2, "big") + packet)
+                            length = int.from_bytes(dns_proxy._recv_exact(client, 2), "big")
+                            response = dns_proxy._recv_exact(client, length)
+                        self.assertTrue(logged.wait(3))
+                    self.assertEqual(response[-4:], ipaddress.IPv4Address("192.168.50.1").packed)
+                    self.assertIn("client=127.0.0.1", logs.output[0])
+                    self.assertIn(f"protocol={protocol}", logs.output[0])
+                finally:
+                    server.shutdown()
+                    server.server_close()
+                    thread.join()
+        self.assertEqual(rules.call_args_list,
+                         [unittest.mock.call("127.0.0.1"), unittest.mock.call("127.0.0.1")])
 
 
 class TestFirewall(unittest.TestCase):

@@ -55,30 +55,93 @@ def rewrite_response(packet, rules):
     return header + question + answer + ipaddress.IPv4Address(target).packed
 
 
+def _rewrite(packet, server, client_ip):
+    try:
+        return rewrite_response(packet, server.rules(client_ip)), False
+    except (KeyError, TypeError, ValueError):
+        query = parse_query(packet)
+        log.warning("[DNS] Rewrite failed: client=%s hostname=%r type=%s "
+                    "original=not determined answer=unavailable status=failed (invalid rule)",
+                    client_ip, query[0] if query else "?",
+                    "A" if query and query[1] == 1 else "?")
+        return None, True
+
+
+def _log_rewrite(packet, response, client_ip, protocol, success):
+    domain = parse_query(packet)[0]
+    target = str(ipaddress.IPv4Address(response[-4:]))
+    message = ("[DNS] Rewrite: client=%s hostname=%r type=A protocol=%s "
+               "original=not determined answer=%s status=%s")
+    args = (client_ip, domain, protocol, target, "success" if success else "failed to send")
+    if success:
+        log.info(message, *args)
+    else:
+        log.warning(message, *args)
+
+
+def _recv_exact(sock, size):
+    data = b""
+    while len(data) < size:
+        chunk = sock.recv(size - len(data))
+        if not chunk:
+            break
+        data += chunk
+    return data
+
+
 class _UDPHandler(socketserver.BaseRequestHandler):
     def handle(self):
         packet, sock = self.request
-        response = rewrite_response(packet, self.server.rules(self.client_address[0]))
+        client_ip = self.client_address[0]
+        response, failed = _rewrite(packet, self.server, client_ip)
+        if failed:
+            return
+        rewritten = response is not None
         if response is None:
             response = self.server.forward(packet)
         if response:
-            sock.sendto(response, self.client_address)
+            try:
+                sock.sendto(response, self.client_address)
+            except OSError:
+                if not rewritten:
+                    raise
+                _log_rewrite(packet, response, client_ip, "UDP", False)
+                return
+            if rewritten:
+                _log_rewrite(packet, response, client_ip, "UDP", True)
 
 
 class _TCPHandler(socketserver.BaseRequestHandler):
     def handle(self):
-        length = self.request.recv(2)
-        if len(length) != 2:
+        try:
+            self.request.settimeout(3)
+            length = _recv_exact(self.request, 2)
+            if len(length) != 2:
+                return
+            size = struct.unpack("!H", length)[0]
+            packet = _recv_exact(self.request, size)
+        except OSError:
+            log.warning("[DNS] TCP request read failed: client=%s", self.client_address[0])
             return
-        size = struct.unpack("!H", length)[0]
-        packet = self.request.recv(size)
         if len(packet) != size:
             return
-        response = rewrite_response(packet, self.server.rules(self.client_address[0]))
+        client_ip = self.client_address[0]
+        response, failed = _rewrite(packet, self.server, client_ip)
+        if failed:
+            return
+        rewritten = response is not None
         if response is None:
             response = self.server.forward_tcp(packet)
         if response:
-            self.request.sendall(struct.pack("!H", len(response)) + response)
+            try:
+                self.request.sendall(struct.pack("!H", len(response)) + response)
+            except OSError:
+                if not rewritten:
+                    raise
+                _log_rewrite(packet, response, client_ip, "TCP", False)
+                return
+            if rewritten:
+                _log_rewrite(packet, response, client_ip, "TCP", True)
 
 
 class _Server(socketserver.ThreadingMixIn):
@@ -109,17 +172,12 @@ class _Server(socketserver.ThreadingMixIn):
             try:
                 sock.connect(self._upstream)
                 sock.sendall(struct.pack("!H", len(packet)) + packet)
-                length = sock.recv(2)
+                length = _recv_exact(sock, 2)
                 if len(length) != 2:
                     return None
                 size = struct.unpack("!H", length)[0]
-                data = b""
-                while len(data) < size:
-                    chunk = sock.recv(size - len(data))
-                    if not chunk:
-                        return None
-                    data += chunk
-                return data
+                data = _recv_exact(sock, size)
+                return data if len(data) == size else None
             except OSError as err:
                 log.warning(f"DNS upstream failed: {err}")
                 return None

@@ -237,6 +237,14 @@ TCP and UDP DNS requests sent to the router's gateway are redirected to a local
 DNS proxy; unmatched requests are forwarded to the existing dnsmasq service.
 No separate DNS server is installed.
 
+Every successfully sent rewrite is logged at INFO in the normal add-on log,
+with the client IP, hostname, record type, transport and rewritten address.
+Failed rewrites are logged at WARNING; unmatched queries are not logged by the
+proxy. The original answer is shown as `not determined`: the proxy answers
+directly without making an additional upstream DNS query. INFO entries require
+`log_level: info` or `debug`. A successful send does not prove that the client
+received or used the answer.
+
 DNS rewriting applies in router mode, where dnsmasq serves DNS to Wi-Fi clients.
 Bridge mode keeps its existing behavior: dnsmasq does not provide DNS on the LAN.
 
