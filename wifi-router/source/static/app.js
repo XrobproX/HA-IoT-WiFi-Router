@@ -93,6 +93,9 @@ const TRANSLATIONS = {
     disconnected: "{device} disconnected",
     editHint: "Within {network}. A connected device reconnects to get its new address.",
     enterRule: "Enter both a domain and target IP.",
+    invalidDomain: "Enter a valid domain, e.g. api.example.com.",
+    invalidDnsIp: "Enter a valid IPv4 address, e.g. 192.168.50.10.",
+    addPendingRule: "Add the DNS rule before saving, or clear both fields.",
     duplicateRule: "A rule for '{domain}' already exists.",
   },
   de: {
@@ -184,6 +187,9 @@ const TRANSLATIONS = {
     disconnected: "{device} getrennt",
     editHint: "Innerhalb von {network}. Ein verbundenes Gerät verbindet sich neu, um die neue Adresse zu erhalten.",
     enterRule: "Domain und Ziel-IP eingeben.",
+    invalidDomain: "Gib eine gültige Domain ein, z. B. api.example.com.",
+    invalidDnsIp: "Gib eine gültige IPv4-Adresse ein, z. B. 192.168.50.10.",
+    addPendingRule: "Füge die DNS-Regel vor dem Speichern hinzu oder leere beide Felder.",
     duplicateRule: "Eine Regel für '{domain}' existiert bereits.",
   },
 };
@@ -495,6 +501,8 @@ function openEdit(c) {
     state: state.ap.client_internet ? t("alwaysAllow") : t("alwaysBlock"),
   });
   form.dns.value = c.dns || "default";
+  form.dns_domain.value = "";
+  form.dns_ip.value = "";
   form.blocked.checked = c.blocked;
   editingDnsRules = (c.dns_rules || []).map((rule) => ({ ...rule }));
   renderEditingDnsRules();
@@ -505,11 +513,23 @@ function openEdit(c) {
   const within = state.ap.mode === "bridge" ? `${state.ap.dhcp_range[0]} – ${state.ap.dhcp_range[1]}` : state.ap.address;
   $("edit-hint").textContent = t("editHint", { network: within });
   $("edit-error").hidden = true;
+  $("edit-dns-error").hidden = true;
   $("edit").returnValue = "";
   $("edit").showModal();
 }
 
 let editingDnsRules = [];
+
+function validDnsDomain(domain) {
+  return domain.length <= 253 && domain.split(".").every((label) =>
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label));
+}
+
+function validIpv4(ip) {
+  const parts = ip.split(".");
+  return parts.length === 4 && parts.every((part) =>
+    /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255);
+}
 
 function renderEditingDnsRules() {
   $("edit-dns-rule-list").replaceChildren(...editingDnsRules.map((rule) =>
@@ -540,21 +560,34 @@ $("disconnect-device").addEventListener("click", () => {
 
 $("dns-add-rule").addEventListener("click", () => {
   const form = $("edit-form");
-  const domain = form.dns_domain.value.trim().toLowerCase().replace(/\.$/, "");
+  const domain = form.dns_domain.value.trim().toLowerCase().replace(/\.+$/, "");
   const ip = form.dns_ip.value.trim();
   if (!domain || !ip) {
-    $("edit-error").textContent = t("enterRule");
-    $("edit-error").hidden = false;
+    $("edit-dns-error").textContent = t("enterRule");
+    $("edit-dns-error").hidden = false;
+    return;
+  }
+  if (!validDnsDomain(domain)) {
+    $("edit-dns-error").textContent = t("invalidDomain");
+    $("edit-dns-error").hidden = false;
+    form.dns_domain.focus();
+    return;
+  }
+  if (!validIpv4(ip)) {
+    $("edit-dns-error").textContent = t("invalidDnsIp");
+    $("edit-dns-error").hidden = false;
+    form.dns_ip.focus();
     return;
   }
   if (editingDnsRules.some((rule) => rule.domain === domain)) {
-    $("edit-error").textContent = t("duplicateRule", { domain });
-    $("edit-error").hidden = false;
+    $("edit-dns-error").textContent = t("duplicateRule", { domain });
+    $("edit-dns-error").hidden = false;
     return;
   }
   editingDnsRules.push({ domain, ip });
   form.dns_domain.value = "";
   form.dns_ip.value = "";
+  $("edit-dns-error").hidden = true;
   $("edit-error").hidden = true;
   renderEditingDnsRules();
 });
@@ -563,6 +596,11 @@ $("edit-form").addEventListener("submit", async (event) => {
   if (event.submitter && event.submitter.value !== "save") return;
   event.preventDefault();
   const form = event.target;
+  if (form.dns.value === "rewrite" && (form.dns_domain.value.trim() || form.dns_ip.value.trim())) {
+    $("edit-error").textContent = t("addPendingRule");
+    $("edit-error").hidden = false;
+    return;
+  }
   const result = await update(editing, {
     name: form.device_name.value,
     reserved_ip: form.reserved_ip.value,

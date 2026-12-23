@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.3] DNS rewrite form improvements
+
+- Make device settings and DNS rule controls fit on desktop and mobile screens.
+- Allow periods when entering IP addresses on iPhone and validate DNS rules
+  before adding them.
+
 ## [1.2.2] Automatic channel fallback
 
 - If automatic channel selection fails, try channel 6 on 2.4 GHz or channel 36
