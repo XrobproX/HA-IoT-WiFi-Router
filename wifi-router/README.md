@@ -30,6 +30,10 @@ longer has: see [moving from them](#moving-from-hassio-hotspot-or-linux-router).
   access point's state, and optionally a device tracker for each device.
 - **Per-device DNS rewrite**: selected devices can map domains to IPv4 addresses
   while other devices keep the normal DNS behavior.
+- **Device configuration backup**: download device settings as JSON and restore
+  them later.
+- **English and German web interface**: change the language in the page header;
+  the selection is saved in the browser.
 
 ## Installation
 
@@ -153,6 +157,8 @@ Each option is described in the Configuration tab. Some details:
   Supervisor may warn about the old option until the app configuration is saved.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
+- `dns_servers`: DNS servers handed out to clients by DHCP. Leave the list empty
+  to use the router's address; see [DNS rewrite](#dns-rewrite) if using rewrites.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
@@ -190,34 +196,62 @@ themselves. Once they have, reserve the addresses your static leases gave.
   it for the device on the page.
 - **A device's web page doesn't open from the LAN**: in router mode, add the
   route to the devices' network on your router (see [Router](#router-default)).
-- **No signal strength**: some adapters, like the onboard Wi-Fi of Raspberry Pis,
-  don't measure it in access point mode.
+- **No signal strength**: the adapter and its driver may not report signal
+  strength in access point mode. This can also affect onboard Raspberry Pi Wi-Fi.
 - **Devices drop or fail to connect**: the onboard Wi-Fi of Raspberry Pis handles
   few devices well. A USB adapter that supports access point mode is more reliable.
   `log_level: debug` shows more of what hostapd does.
 
 ## DNS rewrite
 
-In the app's web UI, select **Edit device** for a client. Under **DNS**, choose
-**DNS Rewrite**, then add one or more rules:
+DNS rewrite is available in **router mode**. In the app's web UI, open the
+settings for the device that should use the rule. Under **DNS**, choose
+**DNS Rewrite**, then enter a domain and target IPv4 address, for example:
 
 ```text
 api.example.com -> 192.168.50.10
 ```
 
-Use **Add rule** to add a rule and the delete button to remove it. Select **Save**
-to apply the settings. Choose **Default DNS** to return that device to normal DNS.
+Use **Add rule** to add each rule and the delete button to remove one. Select
+**Save** to apply the settings; an entry left in the fields must first be added
+or cleared. Invalid domains, IPv4 addresses and duplicate domains are rejected.
+The IP address fields use a text keyboard so that periods can be entered on an
+iPhone. Choose **Default DNS** and save to return that device to normal DNS.
+
+The rule also matches subdomains: `api.example.com` matches both
+`api.example.com` and `device.api.example.com`. It rewrites IPv4 (A) answers;
+other query types, including IPv6 (AAAA), are forwarded normally.
+
+To direct a domain to a service on the Home Assistant host in the default router
+network, use `192.168.50.1` as the target. For a service on another device, use
+that device's reachable IPv4 address instead. A rewrite changes only DNS: it
+does not set a port, provide HTTPS or make an unavailable service reachable.
+For example, a Home Assistant web service on port 8123 would still be accessed
+as `http://api.example.com:8123`, subject to the service's own configuration.
+
+To check a rule, connect the configured client to the Wi-Fi and run, on that
+client, `nslookup api.example.com 192.168.50.1` (replace the address if you
+changed the router's address). The returned IPv4 address should be the rule's
+target. This checks the router directly; also run `nslookup api.example.com`
+without a server address to check the client's normal DNS path. A DNS cache
+may delay a change. Ordinary DNS must go to the Wi-Fi
+Router's gateway; a different `dns_servers` setting, a manually configured DNS
+server, or encrypted DNS such as DNS-over-HTTPS can bypass the rewrite. Some
+devices or apps use their own DNS or encrypted DNS and may therefore ignore it.
 
 The same edit dialog also contains the device's Internet setting, a block switch,
 and a Disconnect action. Settings are grouped under General, Network and Connection.
 
 Each device's DNS mode and rules are stored by MAC address in
-`/data/clients.json` and survive app restarts. A small local DNS proxy redirects
-only the selected device's DNS requests to itself; unmatched requests are forwarded
-to the existing dnsmasq service. No separate DNS server is installed.
+`/data/clients.json` and survive app restarts. For selected devices, ordinary
+TCP and UDP DNS requests sent to the router's gateway are redirected to a local
+DNS proxy; unmatched requests are forwarded to the existing dnsmasq service.
+No separate DNS server is installed.
 
 DNS rewriting applies in router mode, where dnsmasq serves DNS to Wi-Fi clients.
 Bridge mode keeps its existing behavior: dnsmasq does not provide DNS on the LAN.
+
+## Development
 
 Run the local tests with:
 
@@ -245,9 +279,6 @@ Open <http://127.0.0.1:8199>. The simulator includes connected, offline and bloc
 devices; renaming, reserving addresses, blocking, disconnecting and forgetting devices
 all work in memory and reset when the simulator stops. Use `--host` or `--port` to
 change the address.
-
-The web UI is available in English and German. Use the language selector in the
-header; the selection is saved in the browser.
 
 The device overview shows the effective Internet state next to the IP address.
 The label remains neutral; only the status badge is colored green or red.
