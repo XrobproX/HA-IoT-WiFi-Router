@@ -74,15 +74,16 @@ button, input, select { font: inherit; color: inherit; }
 
 /* Card and toolbar */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.dns-rule-form { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(160px, 1fr) auto;
+.dns-rule-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: end; gap: 10px; margin-top: 16px; }
-.dns-rule-form input { display: block; width: 100%; }
+.dns-rule-form input { display: block; width: 100%; min-width: 0; }
 .dns-rule-form button { border: 1px solid var(--line); background: var(--card); border-radius: 8px;
   padding: 7px 14px; cursor: pointer; }
 .dns-rules { border-top: 1px solid var(--line); margin-top: 16px; }
 .dns-rule { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto;
   align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .dns-rule:last-child { border-bottom: 0; }
+.dns-rule .mono { overflow-wrap: anywhere; min-width: 0; }
 .dns-arrow { color: var(--muted); }
 #edit-dns-rules .empty { padding: 12px 0 0; }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px;
@@ -140,6 +141,7 @@ table.clients { width: 100%; border-collapse: collapse; }
 /* Dialogs */
 dialog { border: 0; border-radius: 16px; padding: 22px; width: min(420px, 92vw);
   background: var(--card); color: var(--text); box-shadow: 0 12px 40px rgb(0 0 0 / .3); }
+#edit { width: min(720px, 92vw); }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
 dialog label { display: block; margin: 14px 0 0; font-weight: 500; }
 dialog label input { display: block; width: 100%; margin-top: 4px; }
@@ -151,7 +153,8 @@ dialog label input { display: block; width: 100%; margin-top: 4px; }
   padding: 12px 14px; cursor: pointer; text-align: left; }
 .config-action:hover { background: var(--bg); border-color: var(--accent); }
 .config-action span { color: var(--muted); font-size: 12px; }
-.settings-section { border: 0; border-top: 1px solid var(--line); margin: 18px 0 0; padding: 12px 0 0; }
+.settings-section { border: 0; border-top: 1px solid var(--line); margin: 18px 0 0; padding: 12px 0 0;
+  min-width: 0; }
 .settings-section legend { padding: 0 8px 0 0; font-weight: 600; color: var(--muted); }
 .settings-section .check-row { display: flex; align-items: flex-start; gap: 10px; }
 .settings-section .check-row input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }

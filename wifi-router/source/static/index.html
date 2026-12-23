@@ -78,7 +78,7 @@
         </label>
         <label><span data-i18n="reservedIp">Reserved IP address</span>
           <span class="with-button">
-            <input name="reserved_ip" data-i18n-placeholder="freeAddress" inputmode="decimal">
+            <input name="reserved_ip" data-i18n-placeholder="freeAddress" inputmode="text">
             <button type="button" class="link" id="use-current" data-i18n="useCurrent">Use current</button>
           </span>
         </label>
@@ -101,10 +101,13 @@
         <div id="edit-dns-rules" hidden>
           <p class="hint" data-i18n="rulesPerDevice">These rules apply only to this device.</p>
           <div class="dns-rule-form">
-            <input name="dns_domain" placeholder="api.example.com" data-i18n-aria="domain">
-            <input name="dns_ip" placeholder="192.168.50.10" inputmode="decimal" data-i18n-aria="targetIp">
+            <input name="dns_domain" placeholder="api.example.com" data-i18n-aria="domain"
+              autocapitalize="none" spellcheck="false">
+            <input name="dns_ip" placeholder="192.168.50.10" inputmode="text"
+              autocapitalize="none" spellcheck="false" data-i18n-aria="targetIp">
             <button type="button" id="dns-add-rule" data-i18n="addRule">Add rule</button>
           </div>
+          <p class="form-error" id="edit-dns-error" role="alert" hidden></p>
           <div class="dns-rules" id="edit-dns-rule-list"></div>
           <p class="empty" id="edit-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
         </div>
