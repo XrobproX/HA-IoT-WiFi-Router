@@ -111,8 +111,15 @@ class Router:
         netsetup.wait_unmanaged(cfg.interface)
         netsetup.setup_address(cfg)
         if cfg.channel == 0:
-            cfg.channel = channel_scan.choose(cfg.interface, cfg.band, cfg.country,
-                                              cfg.zigbee_channel)
+            try:
+                cfg.channel = channel_scan.choose(cfg.interface, cfg.band, cfg.country,
+                                                  cfg.zigbee_channel)
+            except RuntimeError as err:
+                cfg.channel = 6 if cfg.band == "2.4" else 36
+                log.warning("Automatic channel selection failed: %s; trying fallback channel "
+                            "%s (%s GHz). The adapter and regulatory domain must allow this "
+                            "channel; Wi-Fi and Zigbee interference were not assessed.",
+                            err, cfg.channel, cfg.band)
         if cfg.mode == "bridge":
             log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
                      f"({cfg.band} GHz), bridged to the LAN {cfg.network} on {self.upstream}: "

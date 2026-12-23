@@ -254,6 +254,30 @@ BSS 00:11:22:33:44:66(on wlan0)
                     else:
                         choose.assert_called_once_with("wlan0", "2.4", "", 15)
 
+    def test_router_uses_fallback_when_automatic_selection_fails(self):
+        for band, expected in (("2.4", 6), ("5", 36)):
+            with self.subTest(band=band), tempfile.TemporaryDirectory() as directory:
+                options = cfg(band=band, zigbee_channel=15)
+                with unittest.mock.patch("router.netsetup") as network, \
+                     unittest.mock.patch("router.channel_scan.choose",
+                                         side_effect=RuntimeError("scan unsupported")) as choose, \
+                     unittest.mock.patch("router.Process"), \
+                     unittest.mock.patch("router.dns_proxy.DnsProxy"), \
+                     unittest.mock.patch.object(Router, "_wait_for_hostapd"), \
+                     unittest.mock.patch("router.threading.Thread"), \
+                     self.assertLogs("router", level="WARNING") as logs:
+                    network.addresses.return_value = []
+                    network.default_route_interface.return_value = None
+                    router = Router(options, data_dir=directory, run_dir=directory)
+                    router.start()
+                    choose.assert_called_once_with("wlan0", band, "", 15)
+                    with open(router.paths["hostapd_conf"]) as conf:
+                        self.assertIn(f"channel={expected}\n", conf.read())
+                    self.assertEqual(options.channel, expected)
+                    self.assertIn("scan unsupported", " ".join(logs.output))
+                    self.assertIn(f"fallback channel {expected}", " ".join(logs.output))
+                    self.assertIn("Zigbee interference were not assessed", " ".join(logs.output))
+
 
 class TestDnsmasq(unittest.TestCase):
     def test_conf(self):
