@@ -128,7 +128,9 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 ## Options
 
-Each option is described in the Configuration tab. Some details:
+Each option is described in the Configuration tab. Labels and descriptions use
+German when Home Assistant is set to German and English for other languages.
+The country dropdown names remain in German. Some details:
 
 - `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
   `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are

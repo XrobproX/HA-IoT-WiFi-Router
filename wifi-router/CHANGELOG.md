@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.6] German configuration labels
+
+- Translate all configuration labels and descriptions into German.
+- Keep English as the fallback for other Home Assistant languages.
+
 ## [1.2.5] Optional configuration
 
 - Move the upstream interface, device trackers, extra hostapd and dnsmasq

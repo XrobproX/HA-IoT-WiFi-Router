@@ -1,5 +1,21 @@
 ---
 configuration:
+  interface:
+    name: WLAN-Schnittstelle
+    description: >-
+      WLAN-Adapter für den Zugangspunkt, zum Beispiel wlan0. Ist die Schnittstelle
+      falsch, zeigt das Protokoll die gefundenen Adapter.
+  ssid:
+    name: Netzwerkname (SSID)
+    description: Name des WLAN-Netzwerks mit bis zu 32 Bytes.
+  passphrase:
+    name: WLAN-Passwort
+    description: WLAN-Passwort (WPA2) mit 8 bis 63 Zeichen.
+  band:
+    name: Frequenzband
+    description: >-
+      2,4 GHz hat eine größere Reichweite und wird von den meisten IoT-Geräten
+      verwendet. 5 GHz ist schneller, sofern der Adapter es als Zugangspunkt unterstützt.
   channel_24:
     name: WLAN-Kanal für 2,4 GHz
     description: >-
@@ -25,3 +41,80 @@ configuration:
       Es beeinflusst die erlaubten WLAN-Kanäle und Sendeleistungen;
       Adapter und Linux müssen den Code unterstützen. none übernimmt keine eigene
       Ländereinstellung.
+  hide_ssid:
+    name: Netzwerknamen verbergen
+    description: Der Netzwerkname wird nicht gesendet; Geräte müssen ihn zum Verbinden kennen.
+  mode:
+    name: Betriebsmodus
+    description: >-
+      router: Die Geräte erhalten ein eigenes Netzwerk hinter Home Assistant (NAT).
+      bridge: Die Geräte befinden sich im LAN und erhalten LAN-Adressen. Lege dafür
+      einen DHCP-Bereich fest, den der Router nicht vergibt. Siehe Dokumentation.
+  address:
+    name: Adresse
+    description: >-
+      Router-Modus: Adresse von Home Assistant im WLAN und Gateway des Netzwerks.
+      Verwende ein anderes Netzwerk als dein LAN, zum Beispiel 192.168.50.1,
+      wenn das LAN 192.168.1.x verwendet.
+  netmask:
+    name: Netzmaske
+    description: >-
+      Router-Modus: Größe des WLAN-Netzwerks. 255.255.255.0 ermöglicht 254 Adressen.
+  dhcp_start:
+    name: Erste DHCP-Adresse
+    description: >-
+      Beginn des Adressbereichs für Geräte. Standard ist .100 in einem /24-Netzwerk.
+      Im Bridge-Modus erforderlich; verwende eine LAN-Adresse, die der Router nicht vergibt.
+  dhcp_end:
+    name: Letzte DHCP-Adresse
+    description: >-
+      Ende des Adressbereichs für Geräte. Standard ist .200 in einem /24-Netzwerk.
+      Im Bridge-Modus erforderlich.
+  lease_hours:
+    name: DHCP-Lease-Dauer (Stunden)
+    description: >-
+      Wie lange ein Gerät seine Adresse behält, bevor es sie erneuern muss.
+      Standard sind 24 Stunden.
+  dns_servers:
+    name: DNS-Server
+    description: >-
+      DNS-Server für die Geräte. Standard ist Home Assistant, das auch Gerätenamen
+      wie kitchen-lamp.lan auflöst; im Bridge-Modus ist es dein Router.
+  client_internet:
+    name: Internetzugriff
+    description: >-
+      Erlaubt Geräten den Zugriff auf das Internet. Ist die Option aus, können
+      IoT-Geräte keine Verbindung ins Internet aufbauen. Der Zugriff kann auf der
+      App-Seite für jedes Gerät einzeln erlaubt oder blockiert werden.
+  client_lan:
+    name: LAN-Zugriff
+    description: >-
+      Erlaubt Geräten den Zugriff auf dein LAN, etwa auf Computer oder Drucker.
+      Das LAN kann die Geräte weiterhin erreichen, zum Beispiel für deren Webseite.
+      Home Assistant und seine Apps sind immer erreichbar.
+  client_isolation:
+    name: Geräteisolierung
+    description: Verhindert, dass WLAN-Geräte einander erreichen.
+  upstream_interface:
+    name: Upstream-Schnittstelle
+    description: >-
+      Schnittstelle zum LAN und Internet. Standard ist die Schnittstelle der
+      Standardroute, zum Beispiel eth0 oder end0.
+  device_trackers:
+    name: Geräte-Tracker
+    description: >-
+      Erstellt für jedes Gerät einen Home-Assistant-Geräte-Tracker, der bei einer
+      Verbindung zu Hause anzeigt. Benötigt MQTT, zum Beispiel die Mosquitto-Broker-App.
+  hostapd_options:
+    name: Zusätzliche hostapd-Optionen
+    description: >-
+      Zusätzliche Zeilen für die hostapd-Konfiguration, zum Beispiel
+      "ht_capab=[HT40+]". Sie überschreiben die Einstellungen der App.
+  dnsmasq_options:
+    name: Zusätzliche dnsmasq-Optionen
+    description: >-
+      Zusätzliche Zeilen für die dnsmasq-Konfiguration, zum Beispiel
+      "address=/printer.lan/192.168.50.10".
+  log_level:
+    name: Protokollierungsstufe
+    description: Legt fest, wie ausführlich protokolliert wird.
