@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.4] Delete offline devices
+
+- Keep deleted offline devices out of the list even while their old DHCP leases
+  remain, and show them again when they reconnect.
+- Label the device action as Delete and remove its DNS rewrite firewall rule.
+
 ## [1.2.3] DNS rewrite form improvements
 
 - Make device settings and DNS rule controls fit on desktop and mobile screens.

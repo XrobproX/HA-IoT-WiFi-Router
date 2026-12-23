@@ -35,6 +35,7 @@ class ClientStore:
         self.clock = clock
         # {mac: {name, reserved_ip, blocked, internet, hostname, first_seen, last_seen}}
         self.clients = {}
+        self.forgotten = set()
         self._load()
 
     def _load(self):
@@ -44,6 +45,7 @@ class ClientStore:
             with open(self.path) as f:
                 data = json.load(f)
             self.clients = {normalize_mac(mac): c for mac, c in data.get("clients", {}).items()}
+            self.forgotten = {normalize_mac(mac) for mac in data.get("forgotten", [])}
         except (OSError, ValueError, AttributeError) as err:
             log.warning(f"Ignoring unreadable {self.path}: {err}")
 
@@ -52,7 +54,8 @@ class ClientStore:
             return
         tmp = f"{self.path}.tmp"
         with open(tmp, "w") as f:
-            json.dump({"clients": self.clients}, f, indent=1, sort_keys=True)
+            json.dump({"clients": self.clients, "forgotten": sorted(self.forgotten)},
+                      f, indent=1, sort_keys=True)
         os.replace(tmp, self.path)
 
     def backup(self):
@@ -81,6 +84,7 @@ class ClientStore:
                 raise ValueError(f"backup: settings for '{mac}' must be an object")
             candidate.update(mac, settings, cfg)
         self.clients = candidate.clients
+        self.forgotten.difference_update(self.clients)
         self.save()
 
     def get(self, mac):
@@ -135,6 +139,7 @@ class ClientStore:
             if client.get(key, SETTINGS[key]) != value:
                 client[key] = value
                 changed.append(key)
+        self.forgotten.discard(mac)
         self.save()
         return changed
 
@@ -175,7 +180,9 @@ class ClientStore:
         return ip
 
     def forget(self, mac):
-        self.clients.pop(normalize_mac(mac), None)
+        mac = normalize_mac(mac)
+        self.clients.pop(mac, None)
+        self.forgotten.add(mac)
         self.save()
 
     def seen(self, stations, leases):
@@ -184,6 +191,9 @@ class ClientStore:
         now = self.clock()
         new = False
         for mac in stations:
+            if mac in self.forgotten:
+                self.forgotten.remove(mac)
+                new = True
             client = self.clients.get(mac)
             if client is None:
                 client = self.clients[mac] = {"first_seen": now}
@@ -201,6 +211,8 @@ class ClientStore:
         """All known clients, connected first, as dicts for the UI and sensors."""
         result = []
         for mac in set(self.clients) | set(stations) | set(leases):
+            if mac in self.forgotten and mac not in stations:
+                continue
             c = self.get(mac)
             sta = stations.get(mac)
             lease = leases.get(mac, {})

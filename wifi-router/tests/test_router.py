@@ -594,8 +594,48 @@ class TestClients(unittest.TestCase):
         self.assertEqual(os.stat(self.path).st_mtime_ns, 0)
         self.assertNotEqual(mtime, 0)
 
+    def test_forget_hides_lease_until_reconnection_even_after_restart(self):
+        mac = "aa:00:00:00:00:01"
+        other = "aa:00:00:00:00:02"
+        leases = {
+            mac: {"ip": "11.0.0.101", "hostname": "lamp", "expiry": 0},
+            other: {"ip": "11.0.0.102", "hostname": "plug", "expiry": 0},
+        }
+        self.store.update(mac, {"name": "Custom name", "dns": "rewrite"}, self.cfg)
+        self.store.forget(mac)
+        self.assertEqual([c["mac"] for c in self.store.merged({}, leases)], [other])
+        self.assertNotIn(mac, self.store.backup()["clients"])
+
+        restarted = ClientStore(self.path, clock=lambda: self.now)
+        restarted.seen({}, leases)
+        self.assertEqual([c["mac"] for c in restarted.merged({}, leases)], [other])
+        restarted.seen({mac: {}}, leases)
+        client = next(c for c in restarted.merged({mac: {}}, leases) if c["mac"] == mac)
+        self.assertTrue(client["online"])
+        self.assertEqual((client["custom_name"], client["dns"]), ("", "default"))
+        self.assertNotIn(mac, ClientStore(self.path).forgotten)
+
+    def test_restore_and_update_unhide_forgotten_devices(self):
+        mac = "aa:00:00:00:00:01"
+        leases = {mac: {"ip": "11.0.0.101", "hostname": "lamp", "expiry": 0}}
+        self.store.forget(mac)
+        self.store.restore({"version": 1, "clients": {mac: {"name": "Restored"}}}, self.cfg)
+        self.assertEqual(self.store.merged({}, leases)[0]["name"], "Restored")
+        self.store.forget(mac)
+        self.store.update(mac, {"name": "Updated"}, self.cfg)
+        self.assertEqual(ClientStore(self.path).merged({}, leases)[0]["name"], "Updated")
+
 
 class TestRouterClientConfig(unittest.TestCase):
+    def test_forget_removes_dns_firewall_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            router = Router(cfg(), data_dir=tmp, run_dir=tmp)
+            mac = "aa:00:00:00:00:01"
+            router.store.update(mac, {"dns": "rewrite"}, router.cfg)
+            router.firewall = unittest.mock.Mock()
+            router.forget(mac)
+            router.firewall.apply.assert_called_once_with(router.cfg, None, {}, [])
+
     def test_restore_applies_client_services(self):
         with tempfile.TemporaryDirectory() as tmp:
             run_dir = os.path.join(tmp, "run")

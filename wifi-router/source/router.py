@@ -344,7 +344,7 @@ class Router:
             if was["blocked"]:
                 self._write_deny_file()
                 self.ctrl.allow(mac)
-            if was["internet"] != "default":
+            if was["internet"] != "default" or was["dns"] == "rewrite":
                 self._apply_firewall()
             self._write_hosts_file()
             if self.dnsmasq:

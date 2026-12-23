@@ -22,7 +22,7 @@ controls for each.
   - rename a device: its name also becomes its DNS name, e.g. `kitchen-lamp.lan`;
   - reserve its address;
   - set its internet access;
-  - disconnect it, block it from connecting, or forget it.
+  - disconnect it, block it from connecting, or delete it while offline.
 - **Home Assistant entities** through MQTT: the number of connected devices, the
   access point's state, and optionally a device tracker for each device.
 - **Per-device DNS rewrite**: selected devices can map domains to IPv4 addresses
@@ -109,6 +109,12 @@ consequences:
 
 The app's firewall rules only handle traffic between the Wi-Fi and the LAN or the
 internet, in chains of their own (`WIFI-ROUTER`), and are removed when the app stops.
+
+To delete a device, disconnect it and select **All** in the device overview.
+Use its delete button and confirm. Its settings and any block are removed, and
+it reappears if it connects again. To prevent an old DHCP lease from bringing it
+back before then, the app retains its MAC address as a deletion marker until it
+reconnects.
 
 ## Home Assistant entities
 
