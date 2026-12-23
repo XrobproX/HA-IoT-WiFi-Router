@@ -138,10 +138,13 @@ Each option is described in the Configuration tab. Some details:
   not change your Zigbee channel. Select `none` if unknown or not in use. It
   has no effect on 5 GHz or fixed Wi-Fi channels.
 - Automatic selection requires an adapter and driver that support scanning.
-  If the scan or channel detection fails, startup fails with an error in the
-  log; choose a fixed channel if scanning is not supported. The scan does not
-  detect every source of interference and the selected channel is not
-  guaranteed to be the best. Channels are not changed while the app is running.
+  If the scan or channel detection fails, the app logs the error and tries
+  channel 6 on 2.4 GHz or 36 on 5 GHz. This fallback does not account for
+  nearby Wi-Fi or the Zigbee channel, and the access point cannot start if the
+  adapter or regulatory domain disallows it. Choose a fixed supported channel
+  if necessary. A successful scan does not detect every source of interference,
+  so the selected channel is not guaranteed to be the best. Channels are not
+  changed while the app is running.
 - `country_select`: choose your location, e.g. `DE (Deutschland)` for Germany.
   The dropdown names are in German; the app passes only the two-letter code to
   Linux and hostapd. The adapter and Linux must support it. `none` leaves the

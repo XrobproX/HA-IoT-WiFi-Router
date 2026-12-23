@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.2] Automatic channel fallback
+
+- If automatic channel selection fails, try channel 6 on 2.4 GHz or channel 36
+  on 5 GHz and log the cause. The fallback must still be permitted by the
+  adapter and regulatory domain.
+
 ## [1.2.1] Automatic channel selection fix
 
 - Recognizes the decimal frequency format reported by newer versions of `iw`.
