@@ -40,6 +40,15 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(c.channel, 0)
         self.assertFalse(c.client_internet)
 
+    def test_optional_advanced_options_keep_defaults_and_configured_values(self):
+        c = cfg()
+        self.assertEqual((c.upstream_interface, c.device_trackers, c.log_level), ("", False, "info"))
+        self.assertEqual((c.hostapd_options, c.dnsmasq_options), ([], []))
+        c = cfg(upstream_interface="eth0", device_trackers=True, log_level="debug",
+                hostapd_options=["wmm_enabled=0"], dnsmasq_options=["log-queries"])
+        self.assertEqual((c.upstream_interface, c.device_trackers, c.log_level), ("eth0", True, "debug"))
+        self.assertEqual((c.hostapd_options, c.dnsmasq_options), (["wmm_enabled=0"], ["log-queries"]))
+
     def test_channel_options(self):
         self.assertEqual(cfg(channel_24="auto", channel_5="36").channel, 0)
         self.assertEqual(cfg(channel_24="11", channel_5="40").channel, 11)

@@ -130,6 +130,12 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 Each option is described in the Configuration tab. Some details:
 
+- `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
+  `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are
+  optional. Use **Show unused optional configuration options** to display them.
+  Already configured options may remain visible. If unset, DHCP leases last
+  24 hours, the default-route interface is used, trackers are disabled, no extra
+  configuration lines are added and logging is set to `info`.
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
   scans when it starts and logs the detected channels and its choice.

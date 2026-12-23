@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.5] Optional configuration
+
+- Move the upstream interface, device trackers, extra hostapd and dnsmasq
+  options, and log level to optional configuration.
+
 ## [1.2.4] Delete offline devices
 
 - Keep deleted offline devices out of the list even while their old DHCP leases
