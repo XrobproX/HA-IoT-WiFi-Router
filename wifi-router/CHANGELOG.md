@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.7] DNS rewrite logging
+
+- Log successful DNS rewrites and failures in the add-on log without making
+  additional upstream DNS requests.
+- Handle DNS-over-TCP requests received in multiple segments.
+
 ## [1.2.6] German configuration labels
 
 - Translate all configuration labels and descriptions into German.
