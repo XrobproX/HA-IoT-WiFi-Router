@@ -5,6 +5,7 @@ import json
 import os
 import signal
 import socket
+import struct
 import sys
 import tempfile
 import threading
@@ -45,11 +46,28 @@ class TestConfig(unittest.TestCase):
     def test_optional_advanced_options_keep_defaults_and_configured_values(self):
         c = cfg()
         self.assertEqual((c.upstream_interface, c.device_trackers, c.log_level), ("", False, "info"))
+        self.assertEqual(c.lan_dns_rewrites, [])
         self.assertEqual((c.hostapd_options, c.dnsmasq_options), ([], []))
         c = cfg(upstream_interface="eth0", device_trackers=True, log_level="debug",
                 hostapd_options=["wmm_enabled=0"], dnsmasq_options=["log-queries"])
         self.assertEqual((c.upstream_interface, c.device_trackers, c.log_level), ("eth0", True, "debug"))
         self.assertEqual((c.hostapd_options, c.dnsmasq_options), (["wmm_enabled=0"], ["log-queries"]))
+
+    def test_lan_dns_rewrites_are_validated_and_normalized(self):
+        rules = [{"domain": " API-R.HA-KP.DE. ", "ip": "192.168.50.1"}]
+        self.assertEqual(cfg(lan_dns_rewrites=rules).lan_dns_rewrites, [
+            {"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"},
+        ])
+        for rules in (
+                "api-r.ha-kp.de",
+                [{"domain": "bad_domain", "ip": "192.168.50.1"}],
+                [{"domain": "api-r.ha-kp.de", "ip": "invalid"}],
+                [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"},
+                 {"domain": "API-R.HA-KP.DE", "ip": "192.168.50.2"}],
+                [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1", "extra": True}],
+        ):
+            with self.subTest(rules=rules), self.assertRaises(ConfigError):
+                cfg(lan_dns_rewrites=rules)
 
     def test_channel_options(self):
         self.assertEqual(cfg(channel_24="auto", channel_5="36").channel, 0)
@@ -289,6 +307,35 @@ BSS 00:11:22:33:44:66(on wlan0)
                     self.assertIn(f"fallback channel {expected}", " ".join(logs.output))
                     self.assertIn("Zigbee interference were not assessed", " ".join(logs.output))
 
+    def test_lan_dns_listener_uses_upstream_ip_without_changing_iot_listener(self):
+        with tempfile.TemporaryDirectory() as directory:
+            options = cfg(channel_24="6", lan_dns_rewrites=[
+                {"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"},
+            ])
+            with unittest.mock.patch("router.netsetup") as network, \
+                 unittest.mock.patch("router.Process"), \
+                 unittest.mock.patch("router.firewall.Firewall"), \
+                 unittest.mock.patch("router.firewall.detect_iptables", return_value="iptables-nft"), \
+                 unittest.mock.patch("router.dns_proxy.DnsProxy") as proxy, \
+                 unittest.mock.patch.object(Router, "_wait_for_hostapd"), \
+                 unittest.mock.patch("router.threading.Thread"):
+                network.addresses.return_value = [
+                    ("eth0", ipaddress.IPv4Interface("192.168.1.10/24")),
+                ]
+                network.interface_address.return_value = ipaddress.IPv4Interface(
+                    "192.168.1.10/24")
+                network.default_route_interface.return_value = "eth0"
+                router = Router(options, data_dir=directory, run_dir=directory)
+                router.start()
+                router.stop()
+
+            self.assertEqual(proxy.call_count, 2)
+            self.assertEqual(proxy.call_args_list[0].args[0], "192.168.50.1")
+            lan_proxy = proxy.call_args_list[1]
+            self.assertEqual(lan_proxy.args[0], "192.168.1.10")
+            self.assertEqual(lan_proxy.kwargs, {"port": 53, "forward_unmatched": False})
+            self.assertEqual(lan_proxy.args[1]("192.168.1.20"), options.lan_dns_rewrites)
+
 
 class TestDnsmasq(unittest.TestCase):
     def test_conf(self):
@@ -341,10 +388,18 @@ class TestDnsProxy(unittest.TestCase):
         self.assertIsNotNone(dns_proxy.rewrite_response(self.query("api.example.com"), rules))
         self.assertIsNone(dns_proxy.rewrite_response(self.query("example.net"), rules))
 
-    def handler(self, protocol, packet, rules):
+    def test_refused_response_preserves_query_and_sets_refused_code(self):
+        packet = self.query("other.example.com")
+        response = dns_proxy.refused_response(packet)
+        self.assertEqual(response[:2], packet[:2])
+        self.assertEqual(struct.unpack("!H", response[2:4])[0] & 0xF, 5)
+        self.assertEqual(response[12:], packet[12:])
+
+    def handler(self, protocol, packet, rules, forward_unmatched=True):
         client = ("192.168.50.187", 49152)
         server = unittest.mock.Mock()
         server.rules.return_value = rules
+        server.forward_unmatched = forward_unmatched
         sock = unittest.mock.Mock()
         if protocol == "UDP":
             handler = dns_proxy._UDPHandler.__new__(dns_proxy._UDPHandler)
@@ -395,6 +450,18 @@ class TestDnsProxy(unittest.TestCase):
                         sock.sendto.assert_called_once_with(b"forwarded", handler.client_address)
                     else:
                         sock.sendall.assert_called_once_with(b"\x00\x09forwarded")
+
+    def test_lan_listener_refuses_unconfigured_names_without_forwarding(self):
+        packet = self.query("other.example.com")
+        for protocol in ("UDP", "TCP"):
+            with self.subTest(protocol=protocol):
+                handler, server, sock = self.handler(protocol, packet, [], forward_unmatched=False)
+                handler.handle()
+                server.forward.assert_not_called()
+                server.forward_tcp.assert_not_called()
+                response = (sock.sendto.call_args.args[0] if protocol == "UDP"
+                            else sock.sendall.call_args.args[0][2:])
+                self.assertEqual(struct.unpack("!H", response[2:4])[0] & 0xF, 5)
 
     def test_failed_rewrites_log_warning_without_success(self):
         packet = self.query("api-r.ha-kp.de")
@@ -466,6 +533,36 @@ class TestDnsProxy(unittest.TestCase):
                     thread.join()
         self.assertEqual(rules.call_args_list,
                          [unittest.mock.call("127.0.0.1"), unittest.mock.call("127.0.0.1")])
+
+    def test_isolated_dns_proxy_answers_rules_and_refuses_other_names_over_udp_and_tcp(self):
+        rules = [{"domain": "api-r.ha-kp.de", "ip": "192.168.50.1"}]
+        proxy = dns_proxy.DnsProxy("127.0.0.1", lambda _address: rules, port=0,
+                                   forward_unmatched=False)
+        proxy.start()
+        try:
+            for protocol, server in zip(("UDP", "TCP"), proxy._servers):
+                with self.subTest(protocol=protocol):
+                    for domain, expected_rcode in (("api-r.ha-kp.de", 0), ("other.example.com", 5)):
+                        with socket.socket(socket.AF_INET,
+                                           socket.SOCK_DGRAM if protocol == "UDP"
+                                           else socket.SOCK_STREAM) as client:
+                            client.settimeout(3)
+                            client.connect(server.server_address)
+                            query = self.query(domain)
+                            if protocol == "UDP":
+                                client.sendall(query)
+                                response = client.recv(4096)
+                            else:
+                                client.sendall(len(query).to_bytes(2, "big") + query)
+                                length = int.from_bytes(dns_proxy._recv_exact(client, 2), "big")
+                                response = dns_proxy._recv_exact(client, length)
+                        self.assertEqual(struct.unpack("!H", response[2:4])[0] & 0xF,
+                                         expected_rcode)
+                        if expected_rcode == 0:
+                            self.assertEqual(response[-4:],
+                                             ipaddress.IPv4Address("192.168.50.1").packed)
+        finally:
+            proxy.stop()
 
 
 class TestFirewall(unittest.TestCase):

@@ -81,6 +81,7 @@ class Router:
         self.hostapd = None
         self.dnsmasq = None
         self.dns_proxy = None
+        self.lan_dns_proxy = None
         self.ctrl = hostapd.HostapdControl(f"{self.paths['ctrl_dir']}/{cfg.interface}")
         self.started_at = None
         self.error = None
@@ -149,6 +150,25 @@ class Router:
                 str(cfg.gateway),
                 lambda address: self.store.dns_rewrite_rules_for_ip(address, self._leases))
             self.dns_proxy.start()
+        if cfg.lan_dns_rewrites:
+            lan_address = netsetup.interface_address(self.upstream, host_addresses) \
+                if self.upstream else None
+            if lan_address is None:
+                log.warning("LAN DNS rewrites are configured, but no IPv4 address was found "
+                            "on the upstream interface")
+            else:
+                proxy = dns_proxy.DnsProxy(
+                    str(lan_address.ip), lambda _address: cfg.lan_dns_rewrites,
+                    port=53, forward_unmatched=False)
+                try:
+                    proxy.start()
+                except OSError as err:
+                    proxy.stop()
+                    log.warning("Could not start the LAN DNS listener on %s:53: %s",
+                                lan_address.ip, err)
+                else:
+                    self.lan_dns_proxy = proxy
+                    log.info("LAN DNS rewrite listener on %s:53", lan_address.ip)
 
         self._write(self.paths["hostapd_conf"],
                     hostapd.hostapd_conf(cfg, self.paths["ctrl_dir"], self.paths["deny"]))
@@ -194,6 +214,8 @@ class Router:
                 proc.stop()
         if self.dns_proxy:
             self.dns_proxy.stop()
+        if self.lan_dns_proxy:
+            self.lan_dns_proxy.stop()
         if self.firewall:
             self.firewall.remove()
         for iface, old in self._proxy_arp.items():
@@ -239,6 +261,15 @@ class Router:
             log.warning("DNS proxy stopped, restarting")
             self.dns_proxy.stop()
             self.dns_proxy.start()
+        if self.lan_dns_proxy and not self.lan_dns_proxy.running() and not self.stopping.is_set():
+            log.warning("LAN DNS listener stopped, restarting")
+            self.lan_dns_proxy.stop()
+            try:
+                self.lan_dns_proxy.start()
+            except OSError as err:
+                self.lan_dns_proxy.stop()
+                self.lan_dns_proxy = None
+                log.warning("Could not restart the LAN DNS listener: %s", err)
         if self.cfg.mode == "bridge" and not self.stopping.is_set():
             # The routes are gone when hostapd restarts the interface
             netsetup.add_pool_routes(self.cfg)

@@ -5,6 +5,8 @@ import json
 import re
 from dataclasses import dataclass, field
 
+from dnsmasq import validate_domain, validate_ip
+
 MODES = ("router", "bridge")
 BANDS = ("2.4", "5")
 
@@ -35,6 +37,7 @@ class Config:
     client_lan: bool = False
     # "" = the interface of the default route
     upstream_interface: str = ""
+    lan_dns_rewrites: list = field(default_factory=list)
     # Bridge mode: the LAN's router, found when starting
     lan_gateway: ipaddress.IPv4Address = None
     device_trackers: bool = False
@@ -81,6 +84,28 @@ def _lines(options, key):
         if "\n" in line or "\r" in line:
             raise ConfigError(f"{key}: one line per entry")
     return lines
+
+
+def _lan_dns_rewrites(options):
+    """Validate DNS rewrite records exposed on the LAN-side DNS listener."""
+    value = options.get("lan_dns_rewrites") or []
+    if not isinstance(value, list):
+        raise ConfigError("lan_dns_rewrites: expected a list")
+    rules = []
+    domains = set()
+    for rule in value:
+        if not isinstance(rule, dict) or set(rule) != {"domain", "ip"}:
+            raise ConfigError("lan_dns_rewrites: each rule needs domain and ip")
+        try:
+            domain = validate_domain(rule["domain"])
+            address = validate_ip(rule["ip"])
+        except ValueError as err:
+            raise ConfigError(f"lan_dns_rewrites: {err}") from None
+        if domain in domains:
+            raise ConfigError(f"lan_dns_rewrites: duplicate domain '{domain}'")
+        domains.add(domain)
+        rules.append({"domain": domain, "ip": address})
+    return rules
 
 
 def default_dhcp_range(address):
@@ -173,6 +198,7 @@ def parse(options):
         dns_servers=dns_servers, client_internet=_bool(options, "client_internet"),
         client_lan=_bool(options, "client_lan"),
         upstream_interface=_str(options, "upstream_interface"),
+        lan_dns_rewrites=_lan_dns_rewrites(options),
         device_trackers=_bool(options, "device_trackers"),
         hostapd_options=_lines(options, "hostapd_options"),
         dnsmasq_options=_lines(options, "dnsmasq_options"),

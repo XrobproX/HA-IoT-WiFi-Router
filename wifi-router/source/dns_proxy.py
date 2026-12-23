@@ -55,6 +55,17 @@ def rewrite_response(packet, rules):
     return header + question + answer + ipaddress.IPv4Address(target).packed
 
 
+def refused_response(packet):
+    """Return a DNS REFUSED response for a valid query."""
+    query = parse_query(packet)
+    if query is None:
+        return None
+    request_flags = struct.unpack("!H", packet[2:4])[0]
+    flags = 0x8085 | (request_flags & 0x0100)
+    header = packet[:2] + struct.pack("!HHHHH", flags, 1, 0, 0, 0)
+    return header + query[2]
+
+
 def _rewrite(packet, server, client_ip):
     try:
         return rewrite_response(packet, server.rules(client_ip)), False
@@ -98,7 +109,8 @@ class _UDPHandler(socketserver.BaseRequestHandler):
             return
         rewritten = response is not None
         if response is None:
-            response = self.server.forward(packet)
+            response = (self.server.forward(packet) if self.server.forward_unmatched
+                        else refused_response(packet))
         if response:
             try:
                 sock.sendto(response, self.client_address)
@@ -131,7 +143,8 @@ class _TCPHandler(socketserver.BaseRequestHandler):
             return
         rewritten = response is not None
         if response is None:
-            response = self.server.forward_tcp(packet)
+            response = (self.server.forward_tcp(packet) if self.server.forward_unmatched
+                        else refused_response(packet))
         if response:
             try:
                 self.request.sendall(struct.pack("!H", len(response)) + response)
@@ -148,10 +161,11 @@ class _Server(socketserver.ThreadingMixIn):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, handler, rules, upstream):
+    def __init__(self, address, handler, rules, upstream, forward_unmatched=True):
         super().__init__(address, handler)
         self._rules = rules
         self._upstream = upstream
+        self.forward_unmatched = forward_unmatched
 
     def rules(self, address):
         return self._rules(address)
@@ -192,18 +206,21 @@ class _TCPServer(_Server, socketserver.TCPServer):
 
 
 class DnsProxy:
-    """Proxy DNS on gateway:5353 and forward unmatched requests to dnsmasq."""
+    """DNS listener that rewrites matches and forwards or refuses other queries."""
 
-    def __init__(self, address, rules):
+    def __init__(self, address, rules, port=PORT, forward_unmatched=True):
         self.address = address
+        self.port = port
         self.rules = rules
+        self.forward_unmatched = forward_unmatched
         self._servers = []
         self._threads = []
 
     def start(self):
         upstream = ("127.0.0.1", UPSTREAM_PORT)
         for server_class, handler in ((_UDPServer, _UDPHandler), (_TCPServer, _TCPHandler)):
-            server = server_class((self.address, PORT), handler, self.rules, upstream)
+            server = server_class((self.address, self.port), handler, self.rules, upstream,
+                                  self.forward_unmatched)
             thread = threading.Thread(target=server.serve_forever, daemon=True)
             server.server_activate()
             thread.start()

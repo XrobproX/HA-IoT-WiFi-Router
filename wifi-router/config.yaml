@@ -1,6 +1,6 @@
 ---
 name: Wi-Fi Router
-version: 1.2.7
+version: 1.2.8
 slug: wifi-router
 description: >-
   Wi-Fi access point for your IoT devices, with DHCP, internet and LAN control per
@@ -45,6 +45,7 @@ options:
   client_lan: false
   client_isolation: false
   dns_servers: []
+  lan_dns_rewrites: []
 schema:
   interface: str
   ssid: str
@@ -113,6 +114,9 @@ schema:
   client_internet: bool
   client_lan: bool
   client_isolation: bool
+  lan_dns_rewrites:
+    - domain: str
+      ip: str
   upstream_interface: str?
   device_trackers: bool?
   hostapd_options:

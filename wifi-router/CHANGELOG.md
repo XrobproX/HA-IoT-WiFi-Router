@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.8] LAN DNS rewrites
+
+- Optionally answer configured DNS rewrites on the Home Assistant LAN address,
+  separately from per-device IoT DNS.
+
 ## [1.2.7] DNS rewrite logging
 
 - Log successful DNS rewrites and failures in the add-on log without making

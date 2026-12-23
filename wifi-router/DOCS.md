@@ -245,6 +245,30 @@ directly without making an additional upstream DNS query. INFO entries require
 `log_level: info` or `debug`. A successful send does not prove that the client
 received or used the answer.
 
+## LAN DNS rewrites
+
+To answer selected DNS names for devices on the wired home LAN without changing
+the IoT Wi-Fi DNS behavior, configure `lan_dns_rewrites` in the add-on options:
+
+```yaml
+lan_dns_rewrites:
+  - domain: api-r.ha-kp.de
+    ip: 192.168.50.1
+```
+
+The add-on listens for DNS over UDP and TCP on port 53 at the IPv4 address of
+its upstream (LAN) interface. Home-LAN devices must query that Home Assistant
+address directly, or their DNS resolver must forward the configured names to
+it. This listener answers only configured records; unrelated queries receive
+DNS `REFUSED` and are not forwarded. The setting is independent of per-device
+IoT rewrite rules and defaults to an empty list.
+
+If another service, such as AdGuard Home, already occupies that LAN address on
+port 53, the LAN listener logs a warning and does not start; the IoT DNS
+listeners continue to run. DNS resolution alone does not ensure that the
+returned address is reachable from the home LAN; routing and service access
+must also be configured.
+
 DNS rewriting applies in router mode, where dnsmasq serves DNS to Wi-Fi clients.
 Bridge mode keeps its existing behavior: dnsmasq does not provide DNS on the LAN.
 
