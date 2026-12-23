@@ -5,9 +5,6 @@ adapter (the onboard one of a Raspberry Pi, or a USB dongle). Devices get their
 addresses from it, and a page in Home Assistant lists them, with router-like
 controls for each.
 
-It replaces the Hassio Hotspot and Linux Router apps, which this repository no
-longer has: see [moving from them](#moving-from-hassio-hotspot-or-linux-router).
-
 ![The app's page](resources/screenshot.png)
 
 ## Features
@@ -48,9 +45,9 @@ longer has: see [moving from them](#moving-from-hassio-hotspot-or-linux-router).
 For the entities, install the Mosquitto broker app: the Wi-Fi Router finds it by
 itself.
 
-Only one app can use a Wi-Fi adapter: stop any other access point app (Hassio
-Hotspot, Linux Router, ...) first. A Wi-Fi adapter used for the access point can't
-connect Home Assistant to another Wi-Fi network at the same time.
+Only one app can use a Wi-Fi adapter: stop any other access point app first.
+A Wi-Fi adapter used for the access point can't connect Home Assistant to
+another Wi-Fi network at the same time.
 
 ## Modes
 
@@ -163,30 +160,6 @@ Each option is described in the Configuration tab. Some details:
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
   override the app's, e.g. `ht_capab=[HT40+]` for hostapd.
-
-## Moving from Hassio Hotspot or Linux Router
-
-The old apps keep running where they are installed, but get no more updates.
-Note their options, uninstall the old app, then set the Wi-Fi Router's options:
-
-| Hassio Hotspot | Linux Router | Wi-Fi Router |
-| --- | --- | --- |
-| `ssid` | `ssid` | `ssid` |
-| `wpa_passphrase` | `passphrase` | `passphrase` |
-| `channel` | `channel` | `channel_24` or `channel_5` |
-| `interface` | `interface` | `interface` |
-| `address`, `netmask` | `address` | `address`, `netmask` |
-| `internet_interface` | | `upstream_interface` |
-| `allow_internet` | `allow_internet` | `client_internet` |
-| | `allow_lan` | `client_lan` |
-| `hide_ssid` | `hide_ssid` | `hide_ssid` |
-| `dhcp_start`, `dhcp_end` | | `dhcp_start`, `dhcp_end` |
-| `dhcp_dns` | | `dns_servers` |
-| `lease_time` (seconds) | | `lease_hours` |
-| `static_leases` | | Reserve the address on the page |
-
-With the same name, passphrase and addresses, the devices reconnect by
-themselves. Once they have, reserve the addresses your static leases gave.
 
 ## Troubleshooting
 
