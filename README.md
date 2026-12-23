@@ -1,11 +1,7 @@
-# hassio-addons
+# Home Assistant Wi-Fi Router
 
-Apps (add-ons) for Home Assistant OS.
-
-| App | Description |
-| --- | --- |
-| [Telegraf2Hassio](telegraf2hassio) | Show the metrics Telegraf collects on your servers as Home Assistant sensors |
-| [Wi-Fi Router](wifi-router) | Wi-Fi access point for your IoT devices, with a page listing them and internet and LAN control per device |
+A Home Assistant OS add-on that creates a Wi-Fi access point for IoT devices.
+See the [Wi-Fi Router documentation](wifi-router) for setup and features.
 
 ## Installation
 
