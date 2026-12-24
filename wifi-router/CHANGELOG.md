@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.2.9] LAN DNS IPv6 query fix
+
+- Return an empty successful AAAA answer for configured LAN IPv4 rewrites.
+- Keep IoT Wi-Fi DNS behavior unchanged.
+
 ## [1.2.8] LAN DNS rewrites
 
 - Optionally answer configured DNS rewrites on the Home Assistant LAN address,

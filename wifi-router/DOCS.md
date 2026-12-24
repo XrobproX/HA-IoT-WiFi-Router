@@ -259,9 +259,10 @@ lan_dns_rewrites:
 The add-on listens for DNS over UDP and TCP on port 53 at the IPv4 address of
 its upstream (LAN) interface. Home-LAN devices must query that Home Assistant
 address directly, or their DNS resolver must forward the configured names to
-it. This listener answers only configured records; unrelated queries receive
-DNS `REFUSED` and are not forwarded. The setting is independent of per-device
-IoT rewrite rules and defaults to an empty list.
+it. Configured names and their subdomains return the configured IPv4 address
+for A queries and `NOERROR` with no answers for AAAA queries. Other query types
+and unrelated names receive DNS `REFUSED` and are not forwarded. The setting is
+independent of per-device IoT rewrite rules and defaults to an empty list.
 
 If another service, such as AdGuard Home, already occupies that LAN address on
 port 53, the LAN listener logs a warning and does not start; the IoT DNS

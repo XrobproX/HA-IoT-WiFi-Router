@@ -372,9 +372,10 @@ class TestDnsmasq(unittest.TestCase):
 
 class TestDnsProxy(unittest.TestCase):
     @staticmethod
-    def query(domain):
+    def query(domain, qtype=1, qclass=1):
         labels = b"".join(bytes([len(label)]) + label.encode() for label in domain.split("."))
-        return b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00" + labels + b"\x00\x00\x01\x00\x01"
+        return (b"\x12\x34\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00" + labels + b"\x00"
+                + struct.pack("!HH", qtype, qclass))
 
     def test_rewrites_matching_domain_only(self):
         rules = [{"domain": "api.example.com", "ip": "192.168.50.10"}]
@@ -463,6 +464,36 @@ class TestDnsProxy(unittest.TestCase):
                             else sock.sendall.call_args.args[0][2:])
                 self.assertEqual(struct.unpack("!H", response[2:4])[0] & 0xF, 5)
 
+    def test_lan_aaaa_nodata_is_scoped_to_matching_in_names(self):
+        rules = [{"domain": "api-r.ha-kp.de", "ip": "192.168.2.48"}]
+        cases = (
+            ("API-R.HA-KP.DE", 28, 1, 0),
+            ("device.api-r.ha-kp.de", 28, 1, 0),
+            ("notapi-r.ha-kp.de", 28, 1, 5),
+            ("other.example.com", 28, 1, 5),
+            ("api-r.ha-kp.de", 15, 1, 5),
+            ("api-r.ha-kp.de", 28, 3, 5),
+        )
+        for protocol in ("UDP", "TCP"):
+            for domain, qtype, qclass, rcode in cases:
+                with self.subTest(protocol=protocol, domain=domain, qtype=qtype, qclass=qclass):
+                    packet = self.query(domain, qtype, qclass)
+                    handler, server, sock = self.handler(
+                        protocol, packet, rules, forward_unmatched=False)
+                    handler.handle()
+                    response = (sock.sendto.call_args.args[0] if protocol == "UDP"
+                                else sock.sendall.call_args.args[0][2:])
+                    txid, flags, questions, answers, authority, additional = struct.unpack(
+                        "!HHHHHH", response[:12])
+                    self.assertEqual(txid, 0x1234)
+                    self.assertEqual(flags & 0x8000, 0x8000)
+                    self.assertEqual(flags & 0x0100, 0x0100)
+                    self.assertEqual(flags & 0xF, rcode)
+                    self.assertEqual((questions, answers, authority, additional), (1, 0, 0, 0))
+                    self.assertEqual(response[12:], packet[12:])
+                    server.forward.assert_not_called()
+                    server.forward_tcp.assert_not_called()
+
     def test_failed_rewrites_log_warning_without_success(self):
         packet = self.query("api-r.ha-kp.de")
         for protocol in ("UDP", "TCP"):
@@ -542,13 +573,16 @@ class TestDnsProxy(unittest.TestCase):
         try:
             for protocol, server in zip(("UDP", "TCP"), proxy._servers):
                 with self.subTest(protocol=protocol):
-                    for domain, expected_rcode in (("api-r.ha-kp.de", 0), ("other.example.com", 5)):
+                    for domain, qtype, expected_rcode in (
+                            ("api-r.ha-kp.de", 1, 0),
+                            ("api-r.ha-kp.de", 28, 0),
+                            ("other.example.com", 28, 5)):
                         with socket.socket(socket.AF_INET,
                                            socket.SOCK_DGRAM if protocol == "UDP"
                                            else socket.SOCK_STREAM) as client:
                             client.settimeout(3)
                             client.connect(server.server_address)
-                            query = self.query(domain)
+                            query = self.query(domain, qtype)
                             if protocol == "UDP":
                                 client.sendall(query)
                                 response = client.recv(4096)
@@ -558,9 +592,12 @@ class TestDnsProxy(unittest.TestCase):
                                 response = dns_proxy._recv_exact(client, length)
                         self.assertEqual(struct.unpack("!H", response[2:4])[0] & 0xF,
                                          expected_rcode)
-                        if expected_rcode == 0:
+                        if qtype == 1:
                             self.assertEqual(response[-4:],
                                              ipaddress.IPv4Address("192.168.50.1").packed)
+                        elif expected_rcode == 0:
+                            self.assertEqual(struct.unpack("!H", response[6:8])[0], 0)
+                            self.assertEqual(response[12:], query[12:])
         finally:
             proxy.stop()
 

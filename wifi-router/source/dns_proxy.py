@@ -36,6 +36,10 @@ def parse_query(packet):
     return ".".join(labels).lower(), qtype, packet[12:offset + 4]
 
 
+def _matches_domain(domain, rule):
+    return domain == rule["domain"] or domain.endswith("." + rule["domain"])
+
+
 def rewrite_response(packet, rules):
     """Return a DNS A response for a matching query, or None."""
     query = parse_query(packet)
@@ -44,8 +48,7 @@ def rewrite_response(packet, rules):
     domain, qtype, question = query
     if qtype != 1:
         return None
-    target = next((rule["ip"] for rule in rules
-                   if domain == rule["domain"] or domain.endswith("." + rule["domain"])), None)
+    target = next((rule["ip"] for rule in rules if _matches_domain(domain, rule)), None)
     if target is None:
         return None
     request_flags = struct.unpack("!H", packet[2:4])[0]
@@ -64,6 +67,19 @@ def refused_response(packet):
     flags = 0x8085 | (request_flags & 0x0100)
     header = packet[:2] + struct.pack("!HHHHH", flags, 1, 0, 0, 0)
     return header + query[2]
+
+
+def lan_unmatched_response(packet, server, client_ip):
+    """Return NODATA for a configured IPv4-only name's AAAA query, or REFUSED."""
+    query = parse_query(packet)
+    if query is not None:
+        domain, qtype, question = query
+        if qtype == 28 and question[-2:] == b"\x00\x01" and any(
+                _matches_domain(domain, rule) for rule in server.rules(client_ip)):
+            request_flags = struct.unpack("!H", packet[2:4])[0]
+            flags = 0x8400 | (request_flags & 0x0100)
+            return packet[:2] + struct.pack("!HHHHH", flags, 1, 0, 0, 0) + question
+    return refused_response(packet)
 
 
 def _rewrite(packet, server, client_ip):
@@ -110,7 +126,7 @@ class _UDPHandler(socketserver.BaseRequestHandler):
         rewritten = response is not None
         if response is None:
             response = (self.server.forward(packet) if self.server.forward_unmatched
-                        else refused_response(packet))
+                        else lan_unmatched_response(packet, self.server, client_ip))
         if response:
             try:
                 sock.sendto(response, self.client_address)
@@ -144,7 +160,7 @@ class _TCPHandler(socketserver.BaseRequestHandler):
         rewritten = response is not None
         if response is None:
             response = (self.server.forward_tcp(packet) if self.server.forward_unmatched
-                        else refused_response(packet))
+                        else lan_unmatched_response(packet, self.server, client_ip))
         if response:
             try:
                 self.request.sendall(struct.pack("!H", len(response)) + response)
