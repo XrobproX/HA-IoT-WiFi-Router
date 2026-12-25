@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source"))
 
 import channel_scan  # noqa: E402
 import config  # noqa: E402
+import countries  # noqa: E402
 import dnsmasq  # noqa: E402
 import dns_proxy  # noqa: E402
 import dns_probe  # noqa: E402
@@ -191,6 +192,32 @@ BSS 00:11:22:33:44:66(on wlan0)
         self.assertEqual(channel_scan.available_channels(self.PHY, "2.4"),
                          {1: 2412, 6: 2437})
         self.assertEqual(channel_scan.available_channels(self.PHY, "5"), {36: 5180})
+
+    def test_channel_inspection_requires_matching_regulatory_domain(self):
+        phy = ("Supported interface modes:\n * managed\n * AP\n" + self.PHY
+               + "\n * 2417 MHz [2] (20 dBm)\n * 5220 MHz [44] (no-IR)\n")
+        reg = "global\ncountry DE: DFS-ETSI\n\nphy#0 (self-managed)\ncountry DE: DFS-ETSI\n"
+        with unittest.mock.patch.object(channel_scan, "_iw",
+                                        side_effect=["wiphy 0", reg, phy]) as iw:
+            self.assertEqual(channel_scan.inspect_channels("wlan0", "DE"),
+                             {"2.4": [1, 2, 6], "5": [36]})
+        self.assertEqual(iw.call_args_list, [
+            unittest.mock.call("dev", "wlan0", "info"),
+            unittest.mock.call("reg", "get"),
+            unittest.mock.call("phy", "phy0", "info"),
+        ])
+        for bad_reg in ("global\ncountry US: DFS-FCC\n",
+                        "global\ncountry DE: DFS-ETSI\nphy#0 (self-managed)\ncountry US: DFS-FCC\n",
+                        "global\ncountry DE: DFS-ETSI\nphy#0 (self-managed)\n"):
+            with self.subTest(reg=bad_reg), \
+                    unittest.mock.patch.object(channel_scan, "_iw",
+                                               side_effect=["wiphy 0", bad_reg]), \
+                    self.assertRaises(RuntimeError):
+                channel_scan.inspect_channels("wlan0", "DE")
+        with unittest.mock.patch.object(channel_scan, "_iw",
+                                        side_effect=["wiphy 0", reg, self.PHY]), \
+                self.assertRaisesRegex(RuntimeError, "AP-mode"):
+            channel_scan.inspect_channels("wlan0", "DE")
 
     def test_available_channels_with_decimal_iw_frequencies(self):
         phy = """
@@ -484,7 +511,7 @@ class TestRouterSettingsStore(unittest.TestCase):
             "channel_24": "auto",
             "channel_5": "auto",
             "zigbee_channel": "none",
-            "country_select": "none",
+            "country_select": "DE (Deutschland)",
             "hide_ssid": False,
             "mode": "router",
             "address": "192.168.50.1",
@@ -503,6 +530,7 @@ class TestRouterSettingsStore(unittest.TestCase):
             store = router_settings.RouterSettingsStore(
                 os.path.join(directory, "router-settings.json"), legacy)
             self.assertEqual(store.get()["passphrase"], "secret123")
+            self.assertEqual(store.get()["country_select"], "DE (Deutschland)")
             self.assertEqual(store.get()["hostapd_options"], ["wmm_enabled=0", "ieee80211n=0"])
             self.assertEqual(store.get()["dnsmasq_options"], ["log-queries"])
             with open(store.path) as file:
@@ -545,6 +573,72 @@ class TestRouterSettingsStore(unittest.TestCase):
                 self.assertEqual(file.read(), "{broken")
 
 
+class TestUpgradeMigration(unittest.TestCase):
+    def test_direct_upgrade_from_1_2_9_preserves_router_dns_and_clients(self):
+        legacy = TestRouterSettingsStore().legacy_options(
+            interface="wlan2", ssid="Existing IoT", passphrase="existing-password",
+            band="5", channel_24="11", channel_5="44", country_select="DE (Deutschland)",
+            mode="bridge", dhcp_start="192.168.2.230", dhcp_end="192.168.2.250",
+            lease_hours=12, client_internet=True, client_lan=True, client_isolation=True,
+            upstream_interface="eth0", device_trackers=True,
+            hostapd_options=["wmm_enabled=0", "ignore_broadcast_ssid=1"],
+            dnsmasq_options=["log-queries", "dhcp-authoritative"],
+            dns_servers=["1.1.1.1"],
+            lan_dns_rewrites=[{"domain": "api.example.com", "ip": "192.168.2.48"}],
+        )
+        client = {
+            "name": "Sensor", "reserved_ip": "192.168.2.231", "blocked": True,
+            "internet": "deny", "dns": "rewrite",
+            "dns_rules": [{"domain": "device.example.com", "ip": "192.168.2.48"}],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "router-settings.json")
+            clients_path = os.path.join(directory, "clients.json")
+            with open(clients_path, "w") as file:
+                json.dump({"clients": {"aa:bb:cc:dd:ee:ff": client}}, file)
+            with open(clients_path, "rb") as file:
+                clients_before = file.read()
+            store = router_settings.RouterSettingsStore(path, legacy)
+            for key in router_settings.SETTINGS_KEYS:
+                if key in legacy:
+                    self.assertEqual(store.get()[key], legacy[key], key)
+            router = Router(config.parse({**legacy, **store.get()}),
+                            data_dir=directory, run_dir=directory)
+            self.assertEqual(router.dns_settings_store.get(), {
+                "dns_servers": legacy["dns_servers"],
+                "lan_dns_rewrites": legacy["lan_dns_rewrites"],
+            })
+            self.assertEqual(router.store.get("aa:bb:cc:dd:ee:ff"), client)
+            with open(clients_path, "rb") as file:
+                self.assertEqual(file.read(), clients_before)
+
+            restarted = router_settings.RouterSettingsStore(path, {})
+            router = Router(config.parse(restarted.get()),
+                            data_dir=directory, run_dir=directory)
+            self.assertEqual(restarted.get(), store.get())
+            self.assertEqual(router.dns_settings_store.get()["dns_servers"], ["1.1.1.1"])
+            self.assertEqual(router.dns_settings_store.get()["lan_dns_rewrites"],
+                             legacy["lan_dns_rewrites"])
+            self.assertEqual(router.store.get("aa:bb:cc:dd:ee:ff"), client)
+
+    def test_existing_dns_store_wins_over_stale_addon_options(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dns_path = os.path.join(directory, "dns-settings.json")
+            dns_store = dns_settings.DnsSettingsStore(dns_path, cfg())
+            dns_store.save({
+                "dns_servers": ["9.9.9.9"],
+                "lan_dns_rewrites": [{"domain": "current.example.com", "ip": "192.168.2.12"}],
+            })
+            legacy = TestRouterSettingsStore().legacy_options(
+                dns_servers=["1.1.1.1"],
+                lan_dns_rewrites=[{"domain": "old.example.com", "ip": "192.168.2.11"}])
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"), legacy)
+            router = Router(config.parse({**legacy, **store.get()}),
+                            data_dir=directory, run_dir=directory)
+            self.assertEqual(router.dns_settings_store.get(), dns_store.get())
+
+
 class TestRouterManager(unittest.TestCase):
     class FakeRouter:
         def __init__(self, cfg, **kwargs):
@@ -563,6 +657,44 @@ class TestRouterManager(unittest.TestCase):
 
         def supervise(self):
             pass
+
+    def test_valid_country_required_before_applying(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options(country_select="none"))
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            with unittest.mock.patch.object(manager.router, "start") as start:
+                with self.assertRaisesRegex(ConfigError, "country_select"):
+                    manager.start()
+                start.assert_not_called()
+            for value in ("none", None, "ZZ", "AN (Niederländische Antillen - ehemals)"):
+                candidate = store.get()
+                candidate["country_select"] = value
+                with self.subTest(value=value), self.assertRaisesRegex(ValueError, "country_select"):
+                    manager.apply_settings({"settings": candidate, "confirmed_start": True,
+                                            "confirm_host_risk": False})
+            self.assertEqual(store.get()["country_select"], "none")
+
+    def test_fixed_channel_must_be_verified_before_stopping_router(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            candidate = store.get()
+            candidate["channel_24"] = "11"
+            request = {"settings": candidate, "confirmed_start": True, "confirm_host_risk": False}
+            with unittest.mock.patch("router_manager.netsetup.wifi_interfaces", return_value=["wlan0"]), \
+                    unittest.mock.patch("router_manager.channel_scan.inspect_channels",
+                                        return_value={"2.4": [1, 6], "5": []}), \
+                    unittest.mock.patch.object(manager.router, "stop") as stop:
+                with self.assertRaisesRegex(ValueError, "not available"):
+                    manager.apply_settings(request)
+                stop.assert_not_called()
+                self.assertEqual(store.get()["channel_24"], "auto")
 
     def test_settings_apply_requires_explicit_risk_confirmation_and_commit(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -1671,6 +1803,23 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(json.loads(body)["counts"], {"online": 0})
         status, body = self.request("GET", "/api/dns")
         self.assertEqual(json.loads(body)["settings"], self.router.dns)
+
+    def test_countries_and_read_only_channel_inspection(self):
+        status, body = self.request("GET", "/api/countries")
+        self.assertEqual(status, 200)
+        codes = json.loads(body)["countries"]
+        self.assertEqual(set(codes), countries.COUNTRY_CODES)
+        self.assertIn("DE", codes)
+        self.assertNotIn("AN", codes)
+        with unittest.mock.patch("web.netsetup.wifi_interfaces", return_value=["wlan0"]), \
+                unittest.mock.patch("web.channel_scan.inspect_channels",
+                                     return_value={"2.4": [1, 6], "5": [36]}) as inspect:
+            status, body = self.request("GET", "/api/channels?interface=wlan0&country=DE")
+            self.assertEqual((status, json.loads(body)["channels"]),
+                             (200, {"2.4": [1, 6], "5": [36]}))
+            inspect.assert_called_once_with("wlan0", "DE")
+            self.assertEqual(self.request("GET", "/api/channels?interface=wlan0&country=ZZ")[0], 400)
+            self.assertEqual(self.request("GET", "/api/channels?interface=wlan9&country=DE")[0], 404)
 
     def test_server_can_serve_ui_before_router_is_attached(self):
         self.server.router = None

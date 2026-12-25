@@ -40,7 +40,11 @@ const TRANSLATIONS = {
     bridgeMode: "Bridge",
     channel24: "2.4 GHz channel",
     channel5: "5 GHz channel",
-    country: "Country code (optional, e.g. DE)",
+    country: "Wi-Fi country",
+    selectCountry: "Select country",
+    channelsUnverified: "Channels cannot be verified for this adapter and country. Apply Auto first, then check again.",
+    channelUnavailable: "Saved channel unavailable or unverified",
+    chooseAvailableChannel: "Choose Auto or a verified channel.",
     apAddress: "Access point address",
     netmask: "Netmask",
     dhcpStart: "DHCP start",
@@ -234,7 +238,11 @@ const TRANSLATIONS = {
     bridgeMode: "Bridge",
     channel24: "Kanal für 2,4 GHz",
     channel5: "Kanal für 5 GHz",
-    country: "Ländercode (optional, z. B. DE)",
+    country: "WLAN-Land",
+    selectCountry: "Land auswählen",
+    channelsUnverified: "Kanäle für Adapter und Land nicht prüfbar. Zuerst Auto anwenden und anschließend erneut prüfen.",
+    channelUnavailable: "Gespeicherter Kanal nicht verfügbar oder nicht geprüft",
+    chooseAvailableChannel: "Wähle Auto oder einen geprüften Kanal.",
     apAddress: "Access-Point-Adresse",
     netmask: "Netzmaske",
     dhcpStart: "DHCP-Start",
@@ -421,6 +429,11 @@ function applyTranslations() {
   document.querySelectorAll("[data-i18n-html]").forEach((node) => {
     node.innerHTML = t(node.dataset.i18nHtml);
   });
+  document.querySelectorAll(".router-field").forEach((wrapper) => {
+    const label = wrapper.querySelector("label [data-i18n]");
+    const button = wrapper.querySelector(".router-field-info-button");
+    if (label && button) button.setAttribute("aria-label", `${label.textContent} – Info`);
+  });
   if (state && $("edit-form")?.internet) {
     $("edit-form").internet.options[0].textContent = t("defaultWithState", {
       state: state.ap.client_internet ? t("alwaysAllow") : t("alwaysBlock"),
@@ -447,6 +460,9 @@ let adapterInventory = [];
 let currentSettings = null;
 let settingsTransaction = null;
 let transactionTimer = null;
+let countryCodes = null;
+let channelAvailability = null;
+let channelRequest = 0;
 
 // Formatting
 
@@ -666,6 +682,7 @@ async function refreshAdapters() {
   try {
     const result = await api("GET", "api/adapters");
     renderAdapters(result);
+    refreshChannels();
   } catch (err) {
     error.textContent = err.message;
     error.hidden = false;
@@ -736,6 +753,11 @@ function renderAdapters(result) {
 
 async function refreshRouterSettings() {
   try {
+    if (!countryCodes) {
+      const countries = await api("GET", "api/countries");
+      countryCodes = countries.countries;
+      renderCountries();
+    }
     const result = await api("GET", "api/settings");
     currentSettings = result.settings;
     fillRouterSettings(currentSettings);
@@ -746,11 +768,70 @@ async function refreshRouterSettings() {
     renderSettingsTransaction(result);
     const adapters = await api("GET", "api/adapters");
     renderAdapters(adapters);
+    refreshChannels();
   } catch (err) {
     $("settings-error").textContent = err.message;
     $("settings-error").hidden = false;
     await refreshAdapters();
   }
+}
+
+function renderCountries() {
+  const field = $("router-settings-form").elements.country_select;
+  const selected = field.value;
+  const names = typeof Intl.DisplayNames === "function"
+    ? new Intl.DisplayNames([language], { type: "region" }) : null;
+  const options = countryCodes.map((code) => ({
+    code, label: `${names?.of(code) || code} (${code})`,
+  })).sort((a, b) => a.label.localeCompare(b.label, language));
+  field.replaceChildren(el("option", { value: "", text: t("selectCountry") }),
+    ...options.map(({ code, label }) => el("option", { value: code, text: label })));
+  field.value = selected;
+}
+
+function renderChannelOptions() {
+  const form = $("router-settings-form");
+  for (const [band, name] of [["2.4", "channel_24"], ["5", "channel_5"]]) {
+    const field = form.elements[name];
+    const current = field.value;
+    for (const option of field.options) {
+      if (option.value === "auto") continue;
+      const available = channelAvailability?.[band]?.includes(Number(option.value)) || false;
+      option.hidden = !available && option.value !== current;
+      option.disabled = !available;
+      option.textContent = !available && option.value === current
+        ? `${option.value} – ${t("channelUnavailable")}` : option.value;
+    }
+    field.value = current;
+    const invalid = current !== "auto" && !channelAvailability?.[band]?.includes(Number(current));
+    field.setCustomValidity(invalid && form.elements.band.value === band
+      ? t("chooseAvailableChannel") : "");
+  }
+}
+
+async function refreshChannels() {
+  const request = ++channelRequest;
+  const form = $("router-settings-form");
+  channelAvailability = null;
+  renderChannelOptions();
+  const warning = $("channel-warning");
+  warning.textContent = t("channelsUnverified");
+  warning.hidden = false;
+  const country = form.elements.country_select.value;
+  const adapter = form.elements.interface.value;
+  if (!country || !adapter) return;
+  try {
+    const params = new URLSearchParams({ interface: adapter, country });
+    const result = await api("GET", `api/channels?${params}`);
+    if (request !== channelRequest) return;
+    channelAvailability = result.channels;
+    warning.hidden = !result.error;
+    if (result.error) warning.textContent = `${t("channelsUnverified")} ${result.error}`;
+  } catch (err) {
+    if (request !== channelRequest) return;
+    warning.textContent = `${t("channelsUnverified")} ${err.message}`;
+  }
+  renderChannelOptions();
 }
 
 function fillRouterSettings(settings) {
@@ -761,10 +842,108 @@ function fillRouterSettings(settings) {
     if (field.type === "checkbox") field.checked = Boolean(value);
     else if (Array.isArray(value)) field.value = value.join("\n");
     else if (key === "country_select" && typeof value === "string") {
-      field.value = value.match(/^([A-Z]{2}) \(/)?.[1] || value;
+      field.value = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
     } else field.value = value ?? "";
   }
+  updateRouterFields();
   $("settings-error").hidden = true;
+}
+
+function updateRouterFields() {
+  const form = $("router-settings-form");
+  for (const wrapper of form.querySelectorAll(".router-field")) {
+    const label = wrapper.querySelector("label");
+    const visible = (!label.dataset.mode || label.dataset.mode === form.elements.mode.value)
+      && (!label.dataset.band || label.dataset.band === form.elements.band.value);
+    wrapper.hidden = !visible;
+    for (const field of label.querySelectorAll("[data-required-when-visible]")) {
+      field.required = visible;
+    }
+    renderChannelOptions();
+  }
+}
+
+const ROUTER_FIELD_HELP = {
+  en: {
+    interface: "Select the adapter used for the access point. Applying changes restarts Wi-Fi services.",
+    ssid: "Network name shown to devices; up to 32 UTF-8 bytes.",
+    passphrase: "Wi-Fi password: 8–63 printable ASCII characters or 64 hexadecimal digits.",
+    band: "Select the Wi-Fi frequency band. The adapter must support it.",
+    mode: "Router creates a separate network; bridge uses a reserved range in the home network.",
+    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and local rules limit availability.",
+    channel_5: "Select a 5 GHz channel or Auto. Hardware and local rules limit availability.",
+    country_select: "Choose the country where the adapter operates. An incorrect country can prevent operation.",
+    address: "Gateway IPv4 address of the separate router-mode network.",
+    netmask: "IPv4 netmask of the separate router-mode network.",
+    dhcp_start: "First DHCP address. In bridge mode, reserve a range outside the LAN DHCP pool.",
+    dhcp_end: "Last DHCP address. In bridge mode, use an unused address in the home network.",
+    lease_hours: "How long a DHCP lease is valid, in hours; at least 1.",
+    upstream_interface: "Optional host interface for LAN and internet; empty uses the default route.",
+    hide_ssid: "Do not broadcast the network name. Devices must already know it.",
+    client_internet: "Allow clients to reach the internet unless overridden per device.",
+    client_lan: "Allow clients to initiate connections to the home network.",
+    client_isolation: "Prevent Wi-Fi clients from communicating directly with one another.",
+    zigbee_channel: "Optional Zigbee channel 11–26 considered when choosing a 2.4 GHz channel automatically.",
+    device_trackers: "Publish device trackers through Home Assistant MQTT discovery.",
+    hostapd_options: "Additional hostapd configuration lines, in order. Incorrect options can prevent startup.",
+    dnsmasq_options: "Additional dnsmasq configuration lines, in order. Incorrect options can prevent startup.",
+    log_level: "Minimum severity of messages written to the add-on log.",
+  },
+  de: {
+    interface: "Adapter für den Access Point. Beim Anwenden werden WLAN-Dienste neu gestartet.",
+    ssid: "Für Geräte sichtbarer WLAN-Name; höchstens 32 UTF-8-Bytes.",
+    passphrase: "WLAN-Passwort: 8–63 druckbare ASCII-Zeichen oder 64 Hexadezimalzeichen.",
+    band: "WLAN-Frequenzband auswählen. Der Adapter muss es unterstützen.",
+    mode: "Router erstellt ein eigenes Netz; Bridge nutzt einen reservierten Bereich im Heimnetz.",
+    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und örtliche Regeln begrenzen die Auswahl.",
+    channel_5: "5-GHz-Kanal oder Auto. Hardware und örtliche Regeln begrenzen die Auswahl.",
+    country_select: "Land auswählen, in dem der Adapter betrieben wird. Ein falsches Land kann den Betrieb verhindern.",
+    address: "IPv4-Gateway-Adresse des getrennten Netzwerks im Router-Modus.",
+    netmask: "IPv4-Netzmaske des getrennten Netzwerks im Router-Modus.",
+    dhcp_start: "Erste DHCP-Adresse. Im Bridge-Modus einen Bereich außerhalb des LAN-DHCP-Pools reservieren.",
+    dhcp_end: "Letzte DHCP-Adresse. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
+    lease_hours: "Gültigkeitsdauer einer DHCP-Lease in Stunden; mindestens 1.",
+    upstream_interface: "Optionales Host-Interface für LAN und Internet; leer nutzt die Standardroute.",
+    hide_ssid: "WLAN-Namen nicht aussenden. Geräte müssen ihn bereits kennen.",
+    client_internet: "Internetzugriff erlauben, sofern er nicht pro Gerät überschrieben wird.",
+    client_lan: "Geräten erlauben, Verbindungen ins Heimnetz aufzubauen.",
+    client_isolation: "Direkte Verbindungen zwischen WLAN-Geräten verhindern.",
+    zigbee_channel: "Optionaler Zigbee-Kanal 11–26 für die automatische 2,4-GHz-Kanalwahl.",
+    device_trackers: "Gerätetracker über Home Assistant MQTT Discovery veröffentlichen.",
+    hostapd_options: "Zusätzliche hostapd-Zeilen in Reihenfolge. Fehler können den Start verhindern.",
+    dnsmasq_options: "Zusätzliche dnsmasq-Zeilen in Reihenfolge. Fehler können den Start verhindern.",
+    log_level: "Mindestschwere der Meldungen im Add-on-Protokoll.",
+  },
+};
+
+function initializeRouterFieldHelp() {
+  const form = $("router-settings-form");
+  for (const label of form.querySelectorAll("label")) {
+    const field = label.querySelector("[name]");
+    if (!field || !ROUTER_FIELD_HELP.en[field.name]) continue;
+    const wrapper = document.createElement("div");
+    wrapper.className = "router-field";
+    label.before(wrapper);
+    wrapper.append(label);
+    if (field.required) field.dataset.requiredWhenVisible = "";
+    const button = el("button", { type: "button", class: "router-field-info-button", text: "ⓘ" });
+    button.addEventListener("click", () => {
+      const title = label.querySelector("[data-i18n]")?.textContent || field.name;
+      $("router-field-info-title").textContent = title;
+      $("router-field-info-text").textContent = ROUTER_FIELD_HELP[language][field.name];
+      $("router-field-info").showModal();
+    });
+    button.setAttribute("aria-label", `${label.querySelector("[data-i18n]")?.textContent || field.name} – Info`);
+    wrapper.append(button);
+  }
+  form.elements.mode.addEventListener("change", updateRouterFields);
+  form.elements.band.addEventListener("change", updateRouterFields);
+  form.elements.interface.addEventListener("change", refreshChannels);
+  form.elements.country_select.addEventListener("change", refreshChannels);
+  form.elements.channel_24.addEventListener("change", renderChannelOptions);
+  form.elements.channel_5.addEventListener("change", renderChannelOptions);
+  $("router-field-info-close").addEventListener("click", () => $("router-field-info").close());
+  updateRouterFields();
 }
 
 function collectRouterSettings() {
@@ -779,6 +958,8 @@ function collectRouterSettings() {
     else settings[field.name] = field.value.trim();
   }
   if (!settings.country_select) settings.country_select = "none";
+  if (currentSettings?.country_select?.match(/^([A-Z]{2})(?: \(|$)/)?.[1]
+      === settings.country_select) settings.country_select = currentSettings.country_select;
   if (!settings.zigbee_channel) settings.zigbee_channel = "none";
   return settings;
 }
@@ -789,7 +970,8 @@ function renderSettingsTransaction(result) {
   $("settings-transaction").hidden = !pending;
   $("apply-router-settings").hidden = pending;
   for (const field of $("router-settings-form").elements) {
-    if (field.id !== "confirm-settings" && field.id !== "rollback-settings") {
+    if (field.id !== "confirm-settings" && field.id !== "rollback-settings"
+        && !field.classList.contains("router-field-info-button")) {
       field.disabled = pending;
     }
   }
@@ -834,6 +1016,7 @@ async function confirmRouterSettings(keep) {
     currentSettings = result.settings;
     fillRouterSettings(currentSettings);
     renderSettingsTransaction(result);
+    refreshChannels();
     toast(t(keep ? "settingsKept" : "settingsRolledBack"));
     await refresh();
   } catch (err) {
@@ -1345,10 +1528,13 @@ $("restore-file").addEventListener("change", (event) => {
 $("language").addEventListener("change", (event) => {
   language = event.target.value;
   localStorage.setItem("wifi-router-language", language);
+  if (countryCodes) renderCountries();
   applyTranslations();
+  renderChannelOptions();
   if (state) render();
 });
 
+initializeRouterFieldHelp();
 applyTranslations();
 refresh();
 setInterval(() => {

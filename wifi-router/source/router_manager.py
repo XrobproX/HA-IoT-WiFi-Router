@@ -6,7 +6,9 @@ import secrets
 import threading
 import time
 
+import channel_scan
 import config
+import countries
 import netsetup
 from router import Router
 
@@ -53,6 +55,8 @@ class RouterManager:
 
     def start(self):
         with self.lock:
+            if self.router.cfg.country not in countries.COUNTRY_CODES:
+                raise config.ConfigError("country_select: select a valid Wi-Fi country code")
             self.router.start()
 
     def stop(self):
@@ -107,14 +111,24 @@ class RouterManager:
             if self.pending:
                 raise ValueError("settings: another change is awaiting confirmation")
             candidate = self.settings_store.validate(request["settings"])
+            candidate_cfg = config.parse(candidate)
+            if candidate_cfg.country not in countries.COUNTRY_CODES:
+                raise ValueError("country_select: select a valid Wi-Fi country code")
             if (candidate == self.settings_store.get()
                     and self.router.hostapd and self.router.hostapd.running()):
                 return {"settings": self.settings_store.get(), "transaction": None,
                         "ap_running": True}
-            candidate_cfg = config.parse(candidate)
             if candidate_cfg.interface not in netsetup.wifi_interfaces():
                 raise ValueError(
                     f"interface '{candidate_cfg.interface}' is not currently available")
+            if candidate_cfg.channel:
+                try:
+                    channels = channel_scan.inspect_channels(candidate_cfg.interface,
+                                                              candidate_cfg.country)
+                except (OSError, RuntimeError) as err:
+                    raise ValueError(f"channel: could not verify availability: {err}") from err
+                if candidate_cfg.channel not in channels[candidate_cfg.band]:
+                    raise ValueError("channel: not available for the selected adapter and country")
             adapters = {
                 item["name"]: item
                 for item in netsetup.wifi_adapter_statuses()["interfaces"]

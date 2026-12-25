@@ -103,7 +103,7 @@
               <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
                 <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
             </label>
-            <label><span data-i18n="channel24">2.4 GHz channel</span>
+            <label data-band="2.4"><span data-i18n="channel24">2.4 GHz channel</span>
               <select name="channel_24">
                 <option value="auto">Auto</option>
                 <option value="1">1</option><option value="2">2</option><option value="3">3</option>
@@ -113,7 +113,7 @@
                 <option value="13">13</option><option value="14">14</option>
               </select>
             </label>
-            <label><span data-i18n="channel5">5 GHz channel</span>
+            <label data-band="5"><span data-i18n="channel5">5 GHz channel</span>
               <select name="channel_5">
                 <option value="auto">Auto</option>
                 <option value="36">36</option><option value="40">40</option><option value="44">44</option>
@@ -132,12 +132,12 @@
               </select>
             </label>
             <label><span data-i18n="country">Country code</span>
-              <input name="country_select" maxlength="32" placeholder="DE (Deutschland)">
+              <select name="country_select" required><option value="" data-i18n="selectCountry">Select country</option></select>
             </label>
-            <label><span data-i18n="apAddress">Access point address</span>
+            <label data-mode="router"><span data-i18n="apAddress">Access point address</span>
               <input name="address" inputmode="text" required>
             </label>
-            <label><span data-i18n="netmask">Netmask</span>
+            <label data-mode="router"><span data-i18n="netmask">Netmask</span>
               <input name="netmask" inputmode="text" required>
             </label>
             <label><span data-i18n="dhcpStart">DHCP start</span>
@@ -153,6 +153,7 @@
               <input name="upstream_interface">
             </label>
           </div>
+          <p class="hint" id="channel-warning" role="status" hidden></p>
           <div class="router-checks">
             <label class="check-row"><input name="hide_ssid" type="checkbox">
               <span data-i18n="hideSsid">Hide SSID</span></label>
@@ -165,7 +166,7 @@
           </div>
           <details class="expert-settings">
             <summary data-i18n="expertOptions">Expert options</summary>
-            <label><span data-i18n="zigbeeChannel">Zigbee channel (optional)</span>
+            <label data-band="2.4"><span data-i18n="zigbeeChannel">Zigbee channel (optional)</span>
               <input name="zigbee_channel" placeholder="none or 11–26"></label>
             <label><span data-i18n="deviceTrackers">Publish device trackers to Home Assistant</span>
               <input name="device_trackers" type="checkbox"></label>
@@ -200,6 +201,12 @@
       </div>
     </section>
   </main>
+
+  <dialog id="router-field-info" aria-labelledby="router-field-info-title">
+    <h2 id="router-field-info-title"></h2>
+    <p id="router-field-info-text"></p>
+    <div class="buttons"><button type="button" class="secondary" id="router-field-info-close" data-i18n="close">Close</button></div>
+  </dialog>
 
   <main id="dns-page" hidden>
     <section class="card dns-page-card">

@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.0] Dynamic router settings and regulatory channels
+
+- Show Router settings according to the selected network mode and Wi-Fi band,
+  with touch-friendly information for each setting.
+- Require a Wi-Fi country selection and retain existing configured countries.
+  Existing installations without a country must select one before AP startup.
+- Offer fixed channels only when the effective regulatory domain and adapter
+  confirm their availability.
+
 ## [1.4.0] Web-managed router settings
 
 - Start Home Assistant Ingress before bringing up the access point so the UI

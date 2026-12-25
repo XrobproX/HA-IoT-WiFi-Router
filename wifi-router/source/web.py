@@ -7,7 +7,10 @@ import os
 import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
+import channel_scan
+import countries
 import netsetup
 from router_manager import HostConnectionConfirmationRequired
 
@@ -58,7 +61,23 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._allowed():
             return
-        path = self.path.split("?")[0].rstrip("/") or "/"
+        url = urlsplit(self.path)
+        path = url.path.rstrip("/") or "/"
+        if path == "/api/countries":
+            return self._send(200, {"countries": sorted(countries.COUNTRY_CODES)})
+        if path == "/api/channels":
+            query = parse_qs(url.query)
+            interface = query.get("interface", [""])[0]
+            country = query.get("country", [""])[0]
+            if (not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", interface)
+                    or country not in countries.COUNTRY_CODES):
+                return self._send(400, {"error": "Select an adapter and a valid country"})
+            if interface not in netsetup.wifi_interfaces():
+                return self._send(404, {"error": "Wi-Fi adapter is not available"})
+            try:
+                return self._send(200, {"channels": channel_scan.inspect_channels(interface, country)})
+            except (OSError, RuntimeError) as err:
+                return self._send(200, {"channels": {"2.4": [], "5": []}, "error": str(err)})
         if path == "/api/adapters":
             configured = (self.router.cfg.interface if self.router
                           else self.server.configured_interface)

@@ -11,6 +11,13 @@ AUTO_CHANNELS = {
     # Avoid DFS channels: they require radar detection and can delay startup.
     "5": (36, 40, 44, 48, 149, 153, 157, 161, 165, 169, 173, 177),
 }
+MANUAL_CHANNELS = {
+    # Channel 14 requires 802.11b, while hostapd is configured for 802.11g/n.
+    "2.4": frozenset(range(1, 14)),
+    "5": frozenset((36, 40, 44, 48, 52, 56, 60, 64, 100, 104, 108, 112, 116,
+                    120, 124, 128, 132, 136, 140, 144, 149, 153, 157, 161, 165,
+                    169, 173, 177)),
+}
 
 
 def _iw(*args):
@@ -38,6 +45,46 @@ def available_channels(phy_info, band):
                 and not any(flag in flags for flag in ("disabled", "no ir", "radar"))):
             channels[channel] = frequency
     return channels
+
+
+def inspect_channels(interface, country):
+    """Read currently effective regulatory and PHY restrictions without changing them."""
+    info = _iw("dev", interface, "info")
+    phy = re.search(r"(?m)^\s*wiphy\s+(\d+)\s*$", info)
+    if not phy:
+        raise RuntimeError("Cannot determine the adapter's PHY")
+    regulatory = _iw("reg", "get")
+    global_part = re.split(r"(?m)^phy#\d+", regulatory, maxsplit=1)[0]
+    global_country = re.search(r"(?m)^country\s+([A-Z0-9]{2}):", global_part)
+    if not global_country or global_country[1] != country:
+        raise RuntimeError("Selected country is not the currently effective regulatory domain")
+    phy_part = re.search(rf"(?ms)^phy#{phy[1]}\b[^\n]*\n(.*?)(?=^phy#\d+|\Z)", regulatory)
+    if phy_part:
+        phy_country = re.search(r"(?m)^country\s+([A-Z0-9]{2}):", phy_part[1])
+        if not phy_country or phy_country[1] != country:
+            raise RuntimeError("Adapter regulatory domain differs from the selected country")
+    phy_info = _iw("phy", f"phy{phy[1]}", "info")
+    modes = re.search(r"Supported interface modes:\s*((?:\n\s+\*.*)+)", phy_info)
+    if not modes or not re.search(r"(?m)^\s+\*\s+AP\s*$", modes[1]):
+        raise RuntimeError("Adapter AP-mode support is unavailable or not reported")
+    channels = {"2.4": [], "5": []}
+    for line in phy_info.splitlines():
+        match = re.match(r"\s*\*\s+(\d+)(?:\.0+)?\s+MHz\s+\[(\d+)\](.*)", line)
+        if not match:
+            continue
+        frequency, channel = int(match[1]), int(match[2])
+        if _channel_for_frequency(frequency) != channel:
+            continue
+        if any(flag in match[3].lower() for flag in
+               ("disabled", "no ir", "no-ir", "radar", "no 20mhz")):
+            continue
+        for band, allowed in MANUAL_CHANNELS.items():
+            if channel in allowed and ((band == "2.4" and 2400 <= frequency < 2500)
+                                       or (band == "5" and 5000 <= frequency < 5900)):
+                channels[band].append(channel)
+    if not any(channels.values()):
+        raise RuntimeError("Adapter reported no verifiable access-point channels")
+    return {band: sorted(set(values)) for band, values in channels.items()}
 
 
 def scan_networks(output):

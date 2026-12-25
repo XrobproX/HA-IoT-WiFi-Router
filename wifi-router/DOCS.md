@@ -153,6 +153,24 @@ that, this persistent file is authoritative. Do not remove the legacy app
 options before a tested follow-up migration release. The old DNS options are
 handled by the existing one-time DNS migration.
 
+Supervisor retains saved user options internally, but validates them against
+the current schema when writing `/data/options.json` at app startup. Unknown
+keys are omitted from that file. Removing the schema before a first migration
+would therefore prevent a direct upgrade from reading those values. An
+intermediate release alone cannot protect users who skip it, and the
+Supervisor's breaking-version mechanism only prevents automatic updates.
+Do not remove the schema until a migration path independent of removed
+options has been implemented and tested on Home Assistant OS.
+
+Versions before 1.2.1 used `country` and a single `channel`; these were
+removed from the schema in 1.2.1. The current migration cannot guarantee
+recovery of those values when upgrading directly from those versions.
+Do not assume that old values are present in `/data/options.json`.
+
+Supervisor implementation:
+[`AppOptions.__call__`](https://github.com/home-assistant/supervisor/blob/2fe5dc9784a53e9e3a47f1d08da0c063322a7f00/supervisor/apps/options.py),
+[`App.write_options` and `auto_update_available`](https://github.com/home-assistant/supervisor/blob/2fe5dc9784a53e9e3a47f1d08da0c063322a7f00/supervisor/apps/app.py).
+
 The Router page includes:
 
 - Wi-Fi adapter, SSID, password, band, channel and country.
@@ -177,6 +195,12 @@ Existing option details:
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
   scans when it starts and logs the detected channels and its choice.
+  The web UI lists fixed channels only when the selected country matches the
+  currently effective regulatory domain and the adapter reports the channel
+  usable for an access point. DFS, disabled and no-IR channels are omitted.
+  If the domain cannot be checked or does not yet match, apply `auto` first
+  and reopen the Router page to refresh the list. A saved unavailable channel
+  is retained but must be replaced with `auto` or a verified channel to apply.
   It considers channels 1, 6 and 11 on 2.4 GHz and supported non-DFS channels on
   5 GHz, excluding channels the adapter or regulatory domain disallows.
   **Breaking change in 1.2.1:** the old `channel` setting is replaced by these
@@ -198,10 +222,13 @@ Existing option details:
   if necessary. A successful scan does not detect every source of interference,
   so the selected channel is not guaranteed to be the best. Channels are not
   changed while the app is running.
-- `country_select`: choose your location, e.g. `DE (Deutschland)` for Germany.
-  The dropdown names are in German; the app passes only the two-letter code to
-  Linux and hostapd. The adapter and Linux must support it. `none` leaves the
-  existing regulatory setting unchanged. **Breaking change in 1.2.1:** the old
+- `country_select`: choose the actual location in the Router page, e.g. Germany
+  (`DE`). A valid ISO alpha-2 code is required when applying settings. The app
+  passes only that code to Linux and hostapd; the adapter and Linux must support
+  it. Existing selections are migrated from the app options, or retained from
+  previously saved web settings. If an existing installation has `none`, its
+  settings are retained but the access point will not start until a country is
+  selected on the Router page. **Breaking change in 1.2.1:** the old
   `country` option is replaced and must be selected again after updating.
   Supervisor may warn about the old option until the app configuration is saved.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
