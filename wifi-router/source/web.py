@@ -55,6 +55,10 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?")[0].rstrip("/") or "/"
         if path == "/api/state":
             return self._send(200, self.router.state())
+        if path == "/api/dns":
+            return self._send(200, self.router.dns_state())
+        if path == "/api/dns/config":
+            return self._send(200, self.router.export_dns_settings())
         if path == CLIENT_CONFIG_PATH:
             return self._send(200, self.router.export_clients())
         if path == "/":
@@ -79,6 +83,27 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(err)})
             except OSError as err:
                 return self._send(503, {"error": f"access point not reachable: {err}"})
+        if path == "/api/dns/settings":
+            try:
+                result = self.router.update_dns_settings(self._body())
+                return self._send(200, result)
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
+        if path == "/api/dns/config":
+            try:
+                result = self.router.import_dns_settings(self._body())
+                return self._send(200, result)
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
+        if path == "/api/dns/diagnose":
+            try:
+                return self._send(200, self.router.diagnose_dns())
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
         match = CLIENT_PATH.match(path)
         if not match:
             return self._send(404, {"error": "not found"})

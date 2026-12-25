@@ -12,6 +12,8 @@ import channel_scan
 import config
 import dnsmasq
 import dns_proxy
+import dns_probe
+import dns_settings
 import firewall
 import hostapd
 import netsetup
@@ -67,11 +69,17 @@ class Router:
         self.paths = {
             "hostapd_conf": f"{run_dir}/hostapd.conf",
             "dnsmasq_conf": f"{run_dir}/dnsmasq.conf",
+            "dns_settings": f"{data_dir}/dns-settings.json",
             "ctrl_dir": "/run/hostapd",
             "deny": f"{data_dir}/blocked.txt",
             "hosts": f"{data_dir}/dhcp-hosts.txt",
             "leases": f"{data_dir}/dnsmasq.leases",
         }
+        self.dns_settings_store = dns_settings.DnsSettingsStore(
+            self.paths["dns_settings"], cfg)
+        settings = self.dns_settings_store.get()
+        self.cfg.dns_servers = settings["dns_servers"]
+        self.cfg.lan_dns_rewrites = settings["lan_dns_rewrites"]
         self.store = ClientStore(f"{data_dir}/clients.json")
         self.on_change = on_change or (lambda: None)
         self.lock = threading.RLock()
@@ -82,6 +90,10 @@ class Router:
         self.dnsmasq = None
         self.dns_proxy = None
         self.lan_dns_proxy = None
+        self.lan_dns_address = None
+        self.lan_dns_error = None
+        self.dnsmasq_error = None
+        self._lan_dns_retry_at = 0.0
         self.ctrl = hostapd.HostapdControl(f"{self.paths['ctrl_dir']}/{cfg.interface}")
         self.started_at = None
         self.error = None
@@ -150,25 +162,7 @@ class Router:
                 str(cfg.gateway),
                 lambda address: self.store.dns_rewrite_rules_for_ip(address, self._leases))
             self.dns_proxy.start()
-        if cfg.lan_dns_rewrites:
-            lan_address = netsetup.interface_address(self.upstream, host_addresses) \
-                if self.upstream else None
-            if lan_address is None:
-                log.warning("LAN DNS rewrites are configured, but no IPv4 address was found "
-                            "on the upstream interface")
-            else:
-                proxy = dns_proxy.DnsProxy(
-                    str(lan_address.ip), lambda _address: cfg.lan_dns_rewrites,
-                    port=53, forward_unmatched=False)
-                try:
-                    proxy.start()
-                except OSError as err:
-                    proxy.stop()
-                    log.warning("Could not start the LAN DNS listener on %s:53: %s",
-                                lan_address.ip, err)
-                else:
-                    self.lan_dns_proxy = proxy
-                    log.info("LAN DNS rewrite listener on %s:53", lan_address.ip)
+        self._configure_lan_dns(host_addresses)
 
         self._write(self.paths["hostapd_conf"],
                     hostapd.hostapd_conf(cfg, self.paths["ctrl_dir"], self.paths["deny"]))
@@ -238,6 +232,203 @@ class Router:
     def _write_hosts_file(self):
         self._write(self.paths["hosts"], dnsmasq.hosts_file(self.store.clients))
 
+    def _configure_lan_dns(self, host_addresses=None):
+        if not self.cfg.lan_dns_rewrites:
+            if self.lan_dns_proxy:
+                self.lan_dns_proxy.stop()
+                self.lan_dns_proxy = None
+            self.lan_dns_address = None
+            self.lan_dns_error = None
+            return
+        if self.lan_dns_proxy and self.lan_dns_proxy.running():
+            return
+        if host_addresses is None:
+            try:
+                host_addresses = netsetup.addresses()
+            except (OSError, RuntimeError) as err:
+                self.lan_dns_address = None
+                self.lan_dns_error = str(err)
+                log.warning("Could not inspect LAN addresses for the DNS listener: %s", err)
+                self._lan_dns_retry_at = time.monotonic() + 30
+                return
+        lan_address = netsetup.interface_address(self.upstream, host_addresses) \
+            if self.upstream else None
+        if lan_address is None:
+            self.lan_dns_address = None
+            self.lan_dns_error = "No IPv4 address found on the upstream interface"
+            log.warning("LAN DNS rewrites are configured, but no IPv4 address was found "
+                        "on the upstream interface")
+            self._lan_dns_retry_at = time.monotonic() + 30
+            return
+        address = str(lan_address.ip)
+        proxy = dns_proxy.DnsProxy(
+            address, lambda _client: self.cfg.lan_dns_rewrites,
+            port=53, forward_unmatched=False)
+        try:
+            proxy.start()
+        except OSError as err:
+            proxy.stop()
+            self.lan_dns_proxy = None
+            self.lan_dns_address = address
+            self.lan_dns_error = str(err)
+            log.warning("Could not start the LAN DNS listener on %s:53: %s", address, err)
+            self._lan_dns_retry_at = time.monotonic() + 30
+        else:
+            self.lan_dns_proxy = proxy
+            self.lan_dns_address = address
+            self.lan_dns_error = None
+            self._lan_dns_retry_at = 0.0
+            log.info("LAN DNS rewrite listener on %s:53", address)
+
+    def dns_state(self):
+        with self.lock:
+            servers = list(self.cfg.dns_servers)
+            rules = [dict(rule) for rule in self.cfg.lan_dns_rewrites]
+            dnsmasq_running = bool(self.dnsmasq and self.dnsmasq.running())
+            lan_running = bool(self.lan_dns_proxy and self.lan_dns_proxy.running())
+            lan_address = self.lan_dns_address
+            lan_error = self.lan_dns_error
+            dnsmasq_error = self.dnsmasq_error
+        if self.cfg.mode == "bridge":
+            iot = {"status": "unavailable", "message": "DNS service is disabled in bridge mode"}
+        elif not dnsmasq_running:
+            iot = {"status": "stopped", "message": dnsmasq_error or "dnsmasq is not running"}
+        else:
+            try:
+                dns_probe.resolve_a(str(self.cfg.gateway), "localhost")
+                iot = {"status": "working", "message": "DNS query answered by dnsmasq"}
+            except (OSError, ValueError) as err:
+                iot = {"status": "error", "message": f"DNS query failed: {err}"}
+        if not rules:
+            lan = {"status": "not_configured", "message": "No LAN rewrite rules configured"}
+        elif not lan_running:
+            lan = {"status": "error", "message": lan_error or "LAN DNS listener is not running"}
+        else:
+            lan = {"status": "running", "message": f"Listening on {lan_address}:53"}
+        return {
+            "settings": {"dns_servers": servers, "lan_dns_rewrites": rules},
+            "iot": {
+                **iot, "dnsmasq_running": dnsmasq_running,
+                "dns_servers": servers,
+                "rewrite_bypass_warning": bool(servers) and self.cfg.mode == "router",
+            },
+            "lan": {**lan, "listener_running": lan_running, "address": lan_address},
+        }
+
+    def diagnose_dns(self):
+        with self.lock:
+            rules = [dict(rule) for rule in self.cfg.lan_dns_rewrites]
+            lan_address = self.lan_dns_address
+            lan_running = bool(self.lan_dns_proxy and self.lan_dns_proxy.running())
+
+        def check_resolver(server):
+            results = []
+            for rule in rules:
+                try:
+                    answers = dns_probe.resolve_a(server, rule["domain"])
+                    ok = rule["ip"] in answers
+                    results.append({
+                        "domain": rule["domain"], "expected": rule["ip"],
+                        "answers": answers, "status": "ok" if ok else "mismatch",
+                    })
+                except (OSError, ValueError) as err:
+                    results.append({
+                        "domain": rule["domain"], "expected": rule["ip"],
+                        "answers": [], "status": "error", "message": str(err),
+                    })
+            if not rules:
+                return {"status": "not_configured", "checks": []}
+            statuses = {item["status"] for item in results}
+            status = "working" if statuses == {"ok"} else "error"
+            return {"status": status, "checks": results}
+
+        if lan_running and lan_address:
+            direct = check_resolver(lan_address)
+        elif rules:
+            direct = {
+                "status": "unavailable", "checks": [{
+                    "domain": rule["domain"], "expected": rule["ip"], "answers": [],
+                    "status": "unavailable",
+                    "message": self.lan_dns_error or "LAN DNS listener is not running",
+                } for rule in rules],
+            }
+        else:
+            direct = {"status": "not_configured", "checks": []}
+
+        home_assistant = check_resolver("172.30.32.3")
+        try:
+            reachable = dns_probe.check_tcp("192.168.2.48", 555)
+            roborock = {"status": "reachable" if reachable else "unreachable"}
+        except OSError as err:
+            roborock = {"status": "unreachable", "message": str(err)}
+        return {
+            "lan_listener": direct,
+            "home_assistant_resolver": home_assistant,
+            "roborock_server": roborock,
+        }
+
+    def update_dns_settings(self, changes):
+        with self.lock:
+            previous = self.dns_settings_store.get()
+            if (not isinstance(changes, dict) or not changes
+                    or set(changes) - {"dns_servers", "lan_dns_rewrites"}):
+                raise ValueError("dns settings: expected dns_servers or lan_dns_rewrites")
+            candidate = dns_settings.normalize({**previous, **changes})
+            if candidate == previous:
+                return self.dns_state()
+            self.dns_settings_store.save(candidate)
+            self.cfg.dns_servers = candidate["dns_servers"]
+            self.cfg.lan_dns_rewrites = candidate["lan_dns_rewrites"]
+            if candidate["dns_servers"] != previous["dns_servers"] and self.dnsmasq:
+                process = self.dnsmasq
+                try:
+                    self._write(self.paths["dnsmasq_conf"],
+                                dnsmasq.dnsmasq_conf(
+                                    self.cfg, self.paths["leases"], self.paths["hosts"],
+                                    self.upstream))
+                    process.stop()
+                    replacement = Process(
+                        "dnsmasq", ["dnsmasq", "--keep-in-foreground",
+                                     f"--conf-file={self.paths['dnsmasq_conf']}"])
+                    replacement.start()
+                    self.dnsmasq = replacement
+                    self.dnsmasq_error = None
+                except (OSError, RuntimeError) as err:
+                    self.dns_settings_store.save(previous)
+                    self.cfg.dns_servers = previous["dns_servers"]
+                    self.cfg.lan_dns_rewrites = previous["lan_dns_rewrites"]
+                    try:
+                        self._write(self.paths["dnsmasq_conf"],
+                                    dnsmasq.dnsmasq_conf(
+                                        self.cfg, self.paths["leases"], self.paths["hosts"],
+                                        self.upstream))
+                        if not process.running():
+                            process.start()
+                        self.dnsmasq = process
+                    except (OSError, RuntimeError) as rollback_err:
+                        self.dnsmasq_error = f"{err}; rollback failed: {rollback_err}"
+                        log.error("Could not restore previous dnsmasq configuration: %s",
+                                  rollback_err)
+                    else:
+                        self.dnsmasq_error = str(err)
+                    raise RuntimeError(f"Could not apply IoT DNS settings: {err}") from err
+            if candidate["lan_dns_rewrites"] != previous["lan_dns_rewrites"]:
+                self._configure_lan_dns()
+        self.on_change()
+        return self.dns_state()
+
+    def export_dns_settings(self):
+        return {"version": 1, **self.dns_settings_store.get()}
+
+    def import_dns_settings(self, data):
+        if (not isinstance(data, dict) or set(data) != {
+                "version", "dns_servers", "lan_dns_rewrites"} or data.get("version") != 1):
+            raise ValueError("DNS backup: expected a version 1 DNS settings file")
+        return self.update_dns_settings({
+            "dns_servers": data.get("dns_servers"),
+            "lan_dns_rewrites": data.get("lan_dns_rewrites"),
+        })
+
     def _apply_firewall(self):
         if self.firewall:
             self.firewall.apply(self.cfg, self.upstream,
@@ -269,7 +460,15 @@ class Router:
             except OSError as err:
                 self.lan_dns_proxy.stop()
                 self.lan_dns_proxy = None
+                self.lan_dns_error = str(err)
+                self._lan_dns_retry_at = time.monotonic() + 30
                 log.warning("Could not restart the LAN DNS listener: %s", err)
+            else:
+                self.lan_dns_error = None
+                self._lan_dns_retry_at = 0.0
+        if (self.cfg.lan_dns_rewrites and not self.lan_dns_proxy
+                and not self.stopping.is_set() and time.monotonic() >= self._lan_dns_retry_at):
+            self._configure_lan_dns()
         if self.cfg.mode == "bridge" and not self.stopping.is_set():
             # The routes are gone when hostapd restarts the interface
             netsetup.add_pool_routes(self.cfg)

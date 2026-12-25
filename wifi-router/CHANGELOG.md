@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0] DNS management
+
+- Manage IoT DNS servers and LAN DNS rewrites separately in the web interface,
+  with DNS settings backup and restore.
+- Import existing DNS options once and preserve per-device rewrite settings.
+- Show separate LAN listener, Home Assistant resolver, and Roborock server
+  diagnostics without modifying Home Assistant's DNS configuration.
+- Replace the per-device DNS dropdown with a rewrite checkbox and warn when
+  custom IoT DNS servers may bypass rewrites.
+
 ## [1.2.9] LAN DNS IPv6 query fix
 
 - Return an empty successful AAAA answer for configured LAN IPv4 rewrites.

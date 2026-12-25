@@ -19,6 +19,8 @@ import channel_scan  # noqa: E402
 import config  # noqa: E402
 import dnsmasq  # noqa: E402
 import dns_proxy  # noqa: E402
+import dns_probe  # noqa: E402
+import dns_settings  # noqa: E402
 import firewall  # noqa: E402
 import hostapd  # noqa: E402
 import mqtt_ha  # noqa: E402
@@ -368,6 +370,72 @@ class TestDnsmasq(unittest.TestCase):
         self.assertEqual(leases["aa:bb:cc:dd:ee:01"], {"ip": "11.0.0.101", "hostname": "lamp", "expiry": 1796610000})
         self.assertEqual(leases["aa:bb:cc:dd:ee:02"]["hostname"], "")
         self.assertEqual(len(leases), 2)
+
+
+class TestDnsSettings(unittest.TestCase):
+    def test_migrate_legacy_values_once_and_keep_explicit_empty_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            legacy = cfg(dns_servers=["1.1.1.1"], lan_dns_rewrites=[
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ])
+            store = dns_settings.DnsSettingsStore(os.path.join(directory, "dns-settings.json"),
+                                                  legacy)
+            self.assertEqual(store.get(), {
+                "dns_servers": ["1.1.1.1"],
+                "lan_dns_rewrites": [{"domain": "api.example.com", "ip": "192.168.2.48"}],
+            })
+            store.save({"dns_servers": [], "lan_dns_rewrites": []})
+            restarted = dns_settings.DnsSettingsStore(
+                os.path.join(directory, "dns-settings.json"),
+                cfg(dns_servers=["9.9.9.9"], lan_dns_rewrites=[
+                    {"domain": "old.example.com", "ip": "192.168.2.10"},
+                ]))
+            self.assertEqual(restarted.get(), {"dns_servers": [], "lan_dns_rewrites": []})
+
+    def test_invalid_settings_do_not_replace_saved_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "dns-settings.json")
+            store = dns_settings.DnsSettingsStore(path, cfg())
+            with self.assertRaisesRegex(ValueError, "valid IPv4"):
+                store.save({"dns_servers": ["bad"], "lan_dns_rewrites": []})
+            self.assertEqual(dns_settings.DnsSettingsStore(path, cfg()).get(),
+                             {"dns_servers": [], "lan_dns_rewrites": []})
+
+    def test_corrupt_persistent_settings_are_not_replaced_by_legacy_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "dns-settings.json")
+            with open(path, "w") as f:
+                f.write("{broken")
+            with self.assertRaisesRegex(ValueError, "Could not read DNS settings"):
+                dns_settings.DnsSettingsStore(path, cfg(dns_servers=["1.1.1.1"]))
+            with open(path) as f:
+                self.assertEqual(f.read(), "{broken")
+
+    def test_resolve_a_parses_a_dns_response(self):
+        server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        server.bind(("127.0.0.1", 0))
+        port = server.getsockname()[1]
+        thread = threading.Thread(target=lambda: self._answer_dns(server), daemon=True)
+        thread.start()
+        try:
+            self.assertEqual(dns_probe.resolve_a("127.0.0.1", "api.example.com", port=port),
+                             ["192.168.2.48"])
+        finally:
+            server.close()
+            thread.join(timeout=1)
+
+    @staticmethod
+    def _answer_dns(server):
+        query, address = server.recvfrom(4096)
+        offset = 12
+        while query[offset]:
+            offset += query[offset] + 1
+        question_end = offset + 5
+        response = (query[:2] + struct.pack("!HHHHH", 0x8180, 1, 1, 0, 0)
+                    + query[12:question_end] + b"\xc0\x0c"
+                    + struct.pack("!HHIH", 1, 1, 60, 4)
+                    + ipaddress.IPv4Address("192.168.2.48").packed)
+        server.sendto(response, address)
 
 
 class TestDnsProxy(unittest.TestCase):
@@ -897,6 +965,163 @@ class TestClients(unittest.TestCase):
         self.assertEqual(ClientStore(self.path).merged({}, leases)[0]["name"], "Updated")
 
 
+class TestRouterDnsSettings(unittest.TestCase):
+    def test_runtime_settings_persist_without_replacing_device_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(), data_dir=directory, run_dir=directory)
+            mac = "aa:00:00:00:00:01"
+            router.store.update(mac, {
+                "dns": "rewrite",
+                "dns_rules": [{"domain": "device.example.com", "ip": "192.168.50.10"}],
+            }, router.cfg)
+            with unittest.mock.patch.object(router, "_configure_lan_dns") as configure:
+                result = router.update_dns_settings({
+                    "dns_servers": ["1.1.1.1", "9.9.9.9"],
+                    "lan_dns_rewrites": [
+                        {"domain": "api.example.com", "ip": "192.168.2.48"},
+                    ],
+                })
+            self.assertEqual(router.cfg.dns_servers, ["1.1.1.1", "9.9.9.9"])
+            configure.assert_called_once_with()
+            self.assertEqual(result["settings"]["lan_dns_rewrites"], [
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ])
+            restarted = Router(cfg(), data_dir=directory, run_dir=directory)
+            client = restarted.store.get(mac)
+            self.assertEqual(client["dns"], "rewrite")
+            self.assertEqual(client["dns_rules"], [
+                {"domain": "device.example.com", "ip": "192.168.50.10"},
+            ])
+            self.assertEqual(restarted.cfg.dns_servers, ["1.1.1.1", "9.9.9.9"])
+
+    def test_partial_settings_update_preserves_the_other_dns_section(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(dns_servers=["9.9.9.9"], lan_dns_rewrites=[
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ]), data_dir=directory, run_dir=directory)
+            router.update_dns_settings({"dns_servers": ["1.1.1.1"]})
+            self.assertEqual(router.dns_settings_store.get(), {
+                "dns_servers": ["1.1.1.1"],
+                "lan_dns_rewrites": [
+                    {"domain": "api.example.com", "ip": "192.168.2.48"},
+                ],
+            })
+
+    def test_iot_dns_update_restarts_only_dnsmasq_with_new_dhcp_option(self):
+        class FakeProcess:
+            def __init__(self):
+                self.active = True
+                self.started = False
+
+            def running(self):
+                return self.active
+
+            def stop(self):
+                self.active = False
+
+            def start(self):
+                self.active = True
+                self.started = True
+
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(), data_dir=directory, run_dir=directory)
+            old_process = FakeProcess()
+            router.dnsmasq = old_process
+            replacement = FakeProcess()
+            with unittest.mock.patch("router.Process", return_value=replacement):
+                router.update_dns_settings({
+                    "dns_servers": ["1.1.1.1"],
+                    "lan_dns_rewrites": [],
+                })
+            self.assertFalse(old_process.active)
+            self.assertTrue(replacement.started)
+            with open(router.paths["dnsmasq_conf"]) as conf:
+                self.assertIn("dhcp-option=option:dns-server,1.1.1.1", conf.read())
+
+    def test_failed_iot_dns_restart_restores_previous_settings(self):
+        class FakeProcess:
+            def __init__(self):
+                self.active = True
+
+            def running(self):
+                return self.active
+
+            def stop(self):
+                self.active = False
+
+            def start(self):
+                self.active = True
+
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(dns_servers=["9.9.9.9"]), data_dir=directory,
+                            run_dir=directory)
+            process = FakeProcess()
+            router.dnsmasq = process
+            replacement = unittest.mock.Mock()
+            replacement.start.side_effect = OSError("dnsmasq failed")
+            with unittest.mock.patch("router.Process", return_value=replacement):
+                with self.assertRaisesRegex(RuntimeError, "Could not apply IoT DNS"):
+                    router.update_dns_settings({
+                        "dns_servers": ["1.1.1.1"],
+                        "lan_dns_rewrites": [],
+                    })
+            self.assertEqual(router.cfg.dns_servers, ["9.9.9.9"])
+            self.assertTrue(process.active)
+            self.assertEqual(router.dns_settings_store.get()["dns_servers"], ["9.9.9.9"])
+
+    def test_diagnostic_checks_listener_resolver_and_server_independently(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(lan_dns_rewrites=[
+                {"domain": "api-r.ha-kp.de", "ip": "192.168.2.48"},
+            ]), data_dir=directory, run_dir=directory)
+            router.lan_dns_address = "192.168.2.48"
+            router.lan_dns_proxy = unittest.mock.Mock()
+            router.lan_dns_proxy.running.return_value = True
+
+            def resolve(server, domain):
+                if server == "172.30.32.3":
+                    raise socket.timeout("resolver timed out")
+                return ["192.168.2.48"]
+
+            with unittest.mock.patch("router.dns_probe.resolve_a", side_effect=resolve), \
+                 unittest.mock.patch("router.dns_probe.check_tcp", return_value=True):
+                result = router.diagnose_dns()
+            self.assertEqual(result["lan_listener"]["status"], "working")
+            self.assertEqual(result["home_assistant_resolver"]["status"], "error")
+            self.assertEqual(result["home_assistant_resolver"]["checks"][0]["status"], "error")
+            self.assertEqual(result["roborock_server"]["status"], "reachable")
+
+    def test_dns_state_reports_listener_bind_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(lan_dns_rewrites=[
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ]), data_dir=directory, run_dir=directory)
+            router.lan_dns_error = "Address already in use"
+            self.assertEqual(router.dns_state()["lan"]["status"], "error")
+            self.assertIn("Address already in use", router.dns_state()["lan"]["message"])
+
+    def test_lan_dns_bind_error_is_reported_without_losing_rules(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(lan_dns_rewrites=[
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ]), data_dir=directory, run_dir=directory)
+            router.upstream = "eth0"
+            with unittest.mock.patch("router.netsetup.addresses", return_value=[]), \
+                 unittest.mock.patch("router.netsetup.interface_address",
+                                     return_value=ipaddress.IPv4Interface("192.168.2.48/24")), \
+                 unittest.mock.patch("router.dns_proxy.DnsProxy") as proxy, \
+                 self.assertLogs("router", level="WARNING") as logs:
+                proxy.return_value.start.side_effect = OSError("Address already in use")
+                router._configure_lan_dns()
+            self.assertIn("Address already in use", " ".join(logs.output))
+            self.assertIsNone(router.lan_dns_proxy)
+            self.assertEqual(router.lan_dns_error, "Address already in use")
+            self.assertEqual(router.dns_settings_store.get()["lan_dns_rewrites"], [
+                {"domain": "api.example.com", "ip": "192.168.2.48"},
+            ])
+            self.assertEqual(router.dns_state()["lan"]["status"], "error")
+
+
 class TestRouterClientConfig(unittest.TestCase):
     def test_forget_removes_dns_firewall_rules(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -959,12 +1184,45 @@ class FakeRouter:
     def __init__(self):
         self.updates = []
         self.backup = {"version": 1, "clients": {}}
+        self.dns = {"dns_servers": [], "lan_dns_rewrites": []}
 
     def state(self):
         return {
             "clients": [],
             "counts": {"online": 0},
         }
+
+    def dns_state(self):
+        return {
+            "settings": self.dns,
+            "iot": {"status": "working", "message": "ok", "rewrite_bypass_warning": False},
+            "lan": {"status": "not_configured", "message": "none"},
+        }
+
+    def update_dns_settings(self, changes):
+        if not changes or set(changes) - {"dns_servers", "lan_dns_rewrites"}:
+            raise ValueError("invalid DNS settings")
+        self.dns = {**self.dns, **changes}
+        return self.dns_state()
+
+    def diagnose_dns(self):
+        return {
+            "lan_listener": {"status": "working", "checks": []},
+            "home_assistant_resolver": {"status": "error", "checks": []},
+            "roborock_server": {"status": "reachable"},
+        }
+
+    def export_dns_settings(self):
+        return {"version": 1, **self.dns}
+
+    def import_dns_settings(self, data):
+        if not isinstance(data, dict) or data.get("version") != 1:
+            raise ValueError("invalid DNS backup")
+        self.dns = {
+            "dns_servers": data["dns_servers"],
+            "lan_dns_rewrites": data["lan_dns_rewrites"],
+        }
+        return self.dns_state()
 
     def update_client(self, mac, changes):
         if "bad" in changes:
@@ -1016,6 +1274,8 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(self.request("GET", "/../config.py")[0], 404)
         status, body = self.request("GET", "/api/state")
         self.assertEqual(json.loads(body)["counts"], {"online": 0})
+        status, body = self.request("GET", "/api/dns")
+        self.assertEqual(json.loads(body)["settings"], self.router.dns)
 
     def test_web_interface_translations(self):
         with open(os.path.join(os.path.dirname(__file__), "..", "source", "static", "app.js")) as f:
@@ -1041,6 +1301,12 @@ class TestWeb(unittest.TestCase):
         self.assertIn('id="restore-config"', page)
         self.assertIn('id="config-menu"', page)
         self.assertIn('id="config"', page)
+        self.assertIn('id="dns-page"', page)
+        self.assertIn('id="diagnostic-direct"', page)
+        self.assertIn('id="diagnostic-ha"', page)
+        self.assertIn('id="diagnostic-roborock"', page)
+        self.assertIn('DNS-Rewrite für dieses Gerät aktivieren', app)
+        self.assertIn('deviceRewriteBridgeWarning', app)
 
     def test_client_actions(self):
         mac = "aa:00:00:00:00:01"
@@ -1060,6 +1326,26 @@ class TestWeb(unittest.TestCase):
         status, body = self.request("POST", f"/api/clients/{mac}", changes)
         self.assertEqual((status, json.loads(body)), (200, {"changed": ["dns", "dns_rules"]}))
         self.assertEqual(self.router.updates[-1], (mac, changes))
+
+    def test_global_dns_settings_and_three_diagnostics(self):
+        settings = {
+            "dns_servers": ["1.1.1.1"],
+            "lan_dns_rewrites": [{"domain": "api.example.com", "ip": "192.168.2.48"}],
+        }
+        status, body = self.request("POST", "/api/dns/settings", settings)
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["settings"], settings)
+        status, body = self.request("POST", "/api/dns/settings", {"unexpected": []})
+        self.assertEqual(status, 400)
+        status, body = self.request("POST", "/api/dns/diagnose", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(set(json.loads(body)), {
+            "lan_listener", "home_assistant_resolver", "roborock_server",
+        })
+        status, body = self.request("GET", "/api/dns/config")
+        self.assertEqual(json.loads(body), {"version": 1, **settings})
+        status, body = self.request("POST", "/api/dns/config", {"version": 2})
+        self.assertEqual(status, 400)
 
     def test_client_config_backup_and_restore(self):
         status, body = self.request("GET", "/api/clients/config")

@@ -29,17 +29,20 @@ def main():
     logging.getLogger().setLevel(LOG_LEVELS.get(cfg.log_level, logging.INFO))
 
     changed = threading.Event()
-    router = Router(cfg, data_dir=os.environ.get("DATA_DIR", "/data"), on_change=changed.set)
+    router = None
     stopping = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stopping.set())
     signal.signal(signal.SIGINT, lambda *_: stopping.set())
 
     entities = mqtt_ha.HAEntities(cfg, os.environ.get("APP_VERSION", "dev"))
     try:
+        router = Router(cfg, data_dir=os.environ.get("DATA_DIR", "/data"),
+                        on_change=changed.set)
         router.start()
-    except (ConfigError, RuntimeError, OSError) as err:
+    except (ConfigError, RuntimeError, OSError, ValueError) as err:
         log.error(f"Could not start the access point: {err}")
-        router.stop()
+        if router:
+            router.stop()
         return 1
 
     # Ingress reaches an app with host networking on the hassio network's

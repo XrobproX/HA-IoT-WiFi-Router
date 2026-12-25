@@ -170,8 +170,9 @@ The country dropdown names remain in German. Some details:
   Supervisor may warn about the old option until the app configuration is saved.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
-- `dns_servers`: DNS servers handed out to clients by DHCP. Leave the list empty
-  to use the router's address; see [DNS rewrite](#dns-rewrite) if using rewrites.
+- `dns_servers` and `lan_dns_rewrites`: legacy options imported once into the
+  web UI's DNS settings on first startup after upgrading. Manage DNS in the
+  web UI afterward; changes to these old options are not imported again.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
@@ -193,9 +194,21 @@ The country dropdown names remain in German. Some details:
 
 ## DNS rewrite
 
-DNS rewrite is available in **router mode**. In the app's web UI, open the
-settings for the device that should use the rule. Under **DNS**, choose
-**DNS Rewrite**, then enter a domain and target IPv4 address, for example:
+Global DNS settings are managed on the **DNS** page in the app's web UI. The
+**IoT DNS** section configures the DNS servers given to Wi-Fi clients by DHCP.
+Leave the server list empty to distribute the IoT gateway. Custom DNS servers
+can bypass per-device rewrites; the web UI warns when any are configured.
+The DNS page also provides a separate backup and restore for these global DNS
+settings; device backups remain separate.
+
+The **LAN DNS** section manages rewrite rules for the wired home network. It is
+separate from IoT DNS and does not change Home Assistant's system DNS settings.
+The LAN listener answers only configured names and is not a general-purpose
+resolver.
+
+Per-device DNS rewrite is available in **router mode**. In the device editor,
+enable **DNS rewrite for this device**, then enter a domain and target IPv4
+address, for example:
 
 ```text
 api.example.com -> 192.168.50.10
@@ -205,9 +218,10 @@ Use **Add rule** to add each rule and the delete button to remove one. Select
 **Save** to apply the settings; an entry left in the fields must first be added
 or cleared. Invalid domains, IPv4 addresses and duplicate domains are rejected.
 The IP address fields use a text keyboard so that periods can be entered on an
-iPhone. Choose **Default DNS** and save to return that device to normal DNS.
+iPhone. Disable the checkbox and save to return that device to normal DNS.
 
-The rule also matches subdomains: `api.example.com` matches both
+The checkbox controls whether rules are active; turning it off does not delete
+the saved rules. The rule also matches subdomains: `api.example.com` matches both
 `api.example.com` and `device.api.example.com`. It rewrites IPv4 (A) answers;
 other query types, including IPv6 (AAAA), are forwarded normally.
 
@@ -245,30 +259,35 @@ directly without making an additional upstream DNS query. INFO entries require
 `log_level: info` or `debug`. A successful send does not prove that the client
 received or used the answer.
 
-## LAN DNS rewrites
+## LAN DNS diagnostics
 
-To answer selected DNS names for devices on the wired home LAN without changing
-the IoT Wi-Fi DNS behavior, configure `lan_dns_rewrites` in the add-on options:
+The DNS page reports the LAN listener state and provides three independent
+checks:
 
-```yaml
-lan_dns_rewrites:
-  - domain: api-r.ha-kp.de
-    ip: 192.168.50.1
-```
+1. A direct query to the LAN DNS listener for every configured rewrite.
+2. A query through Home Assistant's internal resolver at `172.30.32.3`, checking
+   whether each configured name resolves to the expected address.
+3. A TCP connection check to the Roborock Local Server at
+   `192.168.2.48:555`.
+
+These results are separate: a working listener does not guarantee that
+Home Assistant's resolver forwards requests to it, and successful DNS
+resolution does not guarantee that the Roborock service is reachable. The
+resolver check can report that it is unavailable from the add-on environment.
+Diagnostics do not modify Home Assistant's DNS configuration.
 
 The add-on listens for DNS over UDP and TCP on port 53 at the IPv4 address of
 its upstream (LAN) interface. Home-LAN devices must query that Home Assistant
 address directly, or their DNS resolver must forward the configured names to
 it. Configured names and their subdomains return the configured IPv4 address
 for A queries and `NOERROR` with no answers for AAAA queries. Other query types
-and unrelated names receive DNS `REFUSED` and are not forwarded. The setting is
-independent of per-device IoT rewrite rules and defaults to an empty list.
+and unrelated names receive DNS `REFUSED` and are not forwarded.
 
 If another service, such as AdGuard Home, already occupies that LAN address on
-port 53, the LAN listener logs a warning and does not start; the IoT DNS
-listeners continue to run. DNS resolution alone does not ensure that the
-returned address is reachable from the home LAN; routing and service access
-must also be configured.
+port 53, the listener cannot start. The settings page reports the error and
+keeps the configured rules so the listener can be retried after the conflict is
+resolved. DNS resolution alone does not ensure that the returned address is
+reachable; routing and service access must also be configured.
 
 DNS rewriting applies in router mode, where dnsmasq serves DNS to Wi-Fi clients.
 Bridge mode keeps its existing behavior: dnsmasq does not provide DNS on the LAN.

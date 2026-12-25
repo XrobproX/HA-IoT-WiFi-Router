@@ -73,10 +73,15 @@ configuration:
     name: DHCP lease time (hours)
     description: How long a device keeps its address before renewing it. Default 24.
   dns_servers:
-    name: DNS servers
+    name: Legacy DNS servers option (imported once)
     description: >-
-      DNS servers to give to the devices. Default: Home Assistant itself, which also
-      resolves device names (e.g. kitchen-lamp.lan); in bridge mode, your router.
+      Imported once into the web UI DNS page on first startup after updating.
+      Manage DNS servers there afterward.
+  lan_dns_rewrites:
+    name: Legacy LAN DNS rewrites (imported once)
+    description: >-
+      Imported once into the web UI DNS page on first startup after updating.
+      Manage LAN DNS rewrites there afterward.
   client_internet:
     name: Internet access
     description: >-

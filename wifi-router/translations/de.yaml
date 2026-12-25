@@ -76,10 +76,15 @@ configuration:
       Wie lange ein Gerät seine Adresse behält, bevor es sie erneuern muss.
       Standard sind 24 Stunden.
   dns_servers:
-    name: DNS-Server
+    name: Veraltete DNS-Server-Option (wird einmalig importiert)
     description: >-
-      DNS-Server für die Geräte. Standard ist Home Assistant, das auch Gerätenamen
-      wie kitchen-lamp.lan auflöst; im Bridge-Modus ist es dein Router.
+      Wird beim ersten Start nach dem Update einmalig in die DNS-Seite der
+      Weboberfläche übernommen. Danach DNS-Server dort verwalten.
+  lan_dns_rewrites:
+    name: Veraltete LAN-DNS-Rewrites (werden einmalig importiert)
+    description: >-
+      Wird beim ersten Start nach dem Update einmalig in die DNS-Seite der
+      Weboberfläche übernommen. Danach LAN-DNS-Rewrites dort verwalten.
   client_internet:
     name: Internetzugriff
     description: >-

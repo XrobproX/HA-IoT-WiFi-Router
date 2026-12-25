@@ -29,6 +29,12 @@
 
   <div class="error-banner" id="error" hidden></div>
 
+  <nav class="page-nav" id="page-nav" aria-label="Pages">
+    <button type="button" class="active" data-page="devices" data-i18n="devicesPage">Devices</button>
+    <button type="button" data-page="dns" data-i18n="dnsPage">DNS</button>
+  </nav>
+
+  <main id="devices-page">
   <section class="stats">
     <div class="stat"><span class="value" id="count-online">–</span><span class="label" data-i18n="connected">Connected</span></div>
     <div class="stat"><span class="value" id="count-known">–</span><span class="label" data-i18n="knownDevices">Known devices</span></div>
@@ -66,6 +72,84 @@
   </section>
 
   <p class="footnote" data-i18n-html="footnote"></p>
+  </main>
+
+  <main id="dns-page" hidden>
+    <section class="card dns-page-card">
+      <div class="dns-section">
+        <h2 data-i18n="iotDnsTitle">IoT DNS</h2>
+        <p class="hint" data-i18n="iotDnsHint">DNS servers provided to Wi-Fi devices by DHCP.</p>
+        <p class="notice" id="rewrite-bypass-warning" data-i18n="rewriteBypassWarning" hidden></p>
+        <div id="iot-dns-list" class="dns-rules"></div>
+        <form id="iot-dns-form" class="dns-rule-form">
+          <label><span data-i18n="dnsServer">DNS server IPv4 address</span>
+            <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1"
+              autocapitalize="none" spellcheck="false">
+          </label>
+          <button type="submit" data-i18n="addServer">Add server</button>
+        </form>
+        <p class="hint" data-i18n="emptyDnsServers">Leave the list empty to use the IoT gateway.</p>
+        <p class="form-error" id="iot-dns-error" role="alert" hidden></p>
+        <div class="dns-status">
+          <strong data-i18n="iotDnsStatus">IoT DNS status</strong>
+          <span id="iot-dns-status"></span>
+        </div>
+        <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
+      </div>
+
+      <div class="dns-section">
+        <h2 data-i18n="lanDnsTitle">LAN DNS</h2>
+        <p class="hint" data-i18n="lanDnsHint">Answers only for configured names; other names are not forwarded.</p>
+        <div id="lan-dns-list" class="dns-rules"></div>
+        <form id="lan-dns-form" class="dns-rule-form">
+          <label><span data-i18n="domain">Domain</span>
+            <input id="lan-dns-domain" placeholder="api.example.com" autocapitalize="none" spellcheck="false">
+          </label>
+          <label><span data-i18n="targetIp">Target IP</span>
+            <input id="lan-dns-ip" placeholder="192.168.2.48" inputmode="text"
+              autocapitalize="none" spellcheck="false">
+          </label>
+          <button type="submit" id="lan-dns-add" data-i18n="addRule">Add rule</button>
+          <button type="button" id="lan-dns-cancel" class="secondary" data-i18n="cancelEdit" hidden>Cancel edit</button>
+        </form>
+        <p class="form-error" id="lan-dns-error" role="alert" hidden></p>
+        <div class="dns-status">
+          <strong data-i18n="lanDnsStatus">LAN DNS listener</strong>
+          <span id="lan-dns-status"></span>
+        </div>
+        <div class="diagnostics">
+          <div>
+            <strong data-i18n="directDnsCheck">1. Direct LAN DNS listener</strong>
+            <p id="diagnostic-direct" class="hint" data-i18n="notChecked">Not checked yet.</p>
+          </div>
+          <div>
+            <strong data-i18n="haDnsCheck">2. Home Assistant DNS resolver (172.30.32.3)</strong>
+            <p id="diagnostic-ha" class="hint" data-i18n="notChecked">Not checked yet.</p>
+          </div>
+          <div>
+            <strong data-i18n="roborockCheck">3. Roborock Local Server (192.168.2.48:555)</strong>
+            <p id="diagnostic-roborock" class="hint" data-i18n="notChecked">Not checked yet.</p>
+          </div>
+        </div>
+        <button type="button" class="secondary" id="run-dns-diagnostics" data-i18n="runDiagnostics">
+          Run diagnostics
+        </button>
+        <p class="hint" data-i18n="noHaDnsChange">
+          Diagnostics do not change Home Assistant's DNS configuration.
+        </p>
+        <div class="dns-backup-tools">
+          <button type="button" class="secondary" id="backup-dns" data-i18n="backupDns">
+            Download DNS backup
+          </button>
+          <button type="button" class="secondary" id="restore-dns" data-i18n="restoreDns">
+            Restore DNS backup
+          </button>
+          <input type="file" id="restore-dns-file" accept=".json,application/json" hidden>
+        </div>
+        <button type="button" class="primary-button" id="save-lan-dns" data-i18n="save">Save</button>
+      </div>
+    </section>
+  </main>
 
   <dialog id="edit">
     <form method="dialog" id="edit-form">
@@ -92,12 +176,10 @@
             <option value="deny" data-i18n="alwaysBlock">Always block</option>
           </select>
         </label>
-        <label><span data-i18n="dns">DNS</span>
-          <select name="dns">
-            <option value="default" data-i18n="defaultDns">Default DNS</option>
-            <option value="rewrite" data-i18n="dnsRewrite">DNS Rewrite</option>
-          </select>
+        <label class="check-row dns-toggle"><input type="checkbox" name="dns">
+          <span data-i18n="enableDeviceRewrite">Enable DNS rewrite for this device</span>
         </label>
+        <p class="hint" id="edit-dns-warning" data-i18n="deviceRewriteBridgeWarning" hidden></p>
         <div id="edit-dns-rules" hidden>
           <p class="hint" data-i18n="rulesPerDevice">These rules apply only to this device.</p>
           <div class="dns-rule-form">
