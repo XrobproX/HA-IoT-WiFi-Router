@@ -574,7 +574,7 @@ class TestRouterSettingsStore(unittest.TestCase):
 
 
 class TestUpgradeMigration(unittest.TestCase):
-    def test_direct_upgrade_from_1_2_9_preserves_router_dns_and_clients(self):
+    def test_web_managed_router_dns_and_clients_survive_empty_options(self):
         legacy = TestRouterSettingsStore().legacy_options(
             interface="wlan2", ssid="Existing IoT", passphrase="existing-password",
             band="5", channel_24="11", channel_5="44", country_select="DE (Deutschland)",
@@ -620,6 +620,23 @@ class TestUpgradeMigration(unittest.TestCase):
             self.assertEqual(router.dns_settings_store.get()["lan_dns_rewrites"],
                              legacy["lan_dns_rewrites"])
             self.assertEqual(router.store.get("aa:bb:cc:dd:ee:ff"), client)
+
+    def test_new_install_with_no_addon_options_can_be_configured(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "router-settings.json")
+            store = router_settings.RouterSettingsStore(path, {})
+            settings = store.get()
+            self.assertEqual(settings["interface"], "")
+            self.assertEqual(settings["country_select"], "none")
+            self.assertGreaterEqual(len(settings["passphrase"]), 8)
+            settings.update({"interface": "wlan0", "country_select": "DE"})
+            store.save(settings)
+            restarted = router_settings.RouterSettingsStore(path, {})
+            self.assertEqual(restarted.get(), settings)
+            router = Router(config.parse(restarted.get()),
+                            data_dir=directory, run_dir=directory)
+            self.assertEqual(router.dns_settings_store.get(),
+                             {"dns_servers": [], "lan_dns_rewrites": []})
 
     def test_existing_dns_store_wins_over_stale_addon_options(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -865,7 +882,7 @@ class TestMainStartup(unittest.TestCase):
                 unittest.mock.patch("main.web.set_router"), \
                 unittest.mock.patch("main.web.set_configured_interface"), \
                 unittest.mock.patch("main.config.load_options",
-                                    return_value=TestRouterSettingsStore().legacy_options()), \
+                                    side_effect=AssertionError("app options must not be read")), \
                 unittest.mock.patch("main.config.parse", return_value=cfg_value), \
                 unittest.mock.patch("main.RouterManager", FailedManager), \
                 unittest.mock.patch("main.mqtt_ha.HAEntities", Entities), \

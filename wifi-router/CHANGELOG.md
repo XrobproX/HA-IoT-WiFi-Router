@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.0.0] Web-only configuration
+
+- **Breaking:** Remove all add-on configuration options. Manage router and DNS
+  settings in the web UI. Existing web-managed settings remain in `/data`.
+- Legacy add-on options are no longer imported. Installations without migrated
+  router or DNS settings must configure them again. Back up or note settings
+  before upgrading.
+
 ## [1.5.0] Dynamic router settings and regulatory channels
 
 - Show Router settings according to the selected network mode and Wi-Fi band,

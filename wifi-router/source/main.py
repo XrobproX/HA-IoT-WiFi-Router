@@ -30,10 +30,9 @@ def main():
 
     try:
         data_dir = os.environ.get("DATA_DIR", "/data")
-        legacy = config.load_options(os.environ.get("OPTIONS_FILE", "/data/options.json"))
         settings_store = router_settings.RouterSettingsStore(
-            os.path.join(data_dir, "router-settings.json"), legacy)
-        cfg = config.parse({**legacy, **settings_store.get()})
+            os.path.join(data_dir, "router-settings.json"), {})
+        cfg = config.parse(settings_store.get())
     except (ConfigError, OSError) as err:
         log.error(f"Invalid configuration: {err}")
         web.set_startup_error(web_server, str(err))

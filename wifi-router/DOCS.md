@@ -38,9 +38,9 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
-2. Open the app's web UI, select a detected adapter on the **Router** page, set
-   the Wi-Fi name and password, and choose **Apply and test**. Keep the settings
-   only after the access point starts successfully.
+2. Open the app's web UI, select a detected adapter and country on the
+   **Router** page, set the Wi-Fi name and password, and choose **Apply and
+   test**. Keep the settings only after the access point starts successfully.
 3. The web UI is started independently from the access point. If no adapter is
    available, connect one, refresh the adapter list and select it without
    restarting the app.
@@ -59,11 +59,11 @@ such a selection can interrupt Home Assistant's network connectivity. USB
 devices still need to be detected and supported by Home Assistant OS; the app
 does not enable blanket USB access.
 
-Router settings are migrated once from the app options and stored in
-`/data/router-settings.json`. A new installation receives a random
-installation-specific Wi-Fi password if none is configured. Changes are first
-applied temporarily and require confirmation within two minutes. If the app
-restarts before confirmation, the last saved settings are loaded again.
+Router settings are stored in `/data/router-settings.json`. A new installation
+receives a random installation-specific Wi-Fi password if none is configured.
+Changes are first applied temporarily and require confirmation within two
+minutes. If the app restarts before confirmation, the last saved settings are
+loaded again.
 
 ## Modes
 
@@ -147,29 +147,17 @@ LAN DNS rewrites remain separated on the **DNS** page. Existing DNS values are
 preserved in `/data/dns-settings.json`; device records and per-device rewrites
 remain in `/data/clients.json`.
 
-The app options are retained as migration compatibility inputs. On first
-startup, the app copies their values into `/data/router-settings.json`; after
-that, this persistent file is authoritative. Do not remove the legacy app
-options before a tested follow-up migration release. The old DNS options are
-handled by the existing one-time DNS migration.
+**Breaking change in 2.0.0:** The add-on configuration options have been
+removed and are no longer imported. Installations with web-managed router and
+DNS settings keep their existing files. If either settings file is missing,
+its settings must be configured again; legacy add-on values are not restored.
+Before updating, back up or note your router and DNS settings. Device records
+in `/data/clients.json` are not modified by this change.
 
-Supervisor retains saved user options internally, but validates them against
-the current schema when writing `/data/options.json` at app startup. Unknown
-keys are omitted from that file. Removing the schema before a first migration
-would therefore prevent a direct upgrade from reading those values. An
-intermediate release alone cannot protect users who skip it, and the
-Supervisor's breaking-version mechanism only prevents automatic updates.
-Do not remove the schema until a migration path independent of removed
-options has been implemented and tested on Home Assistant OS.
-
-Versions before 1.2.1 used `country` and a single `channel`; these were
-removed from the schema in 1.2.1. The current migration cannot guarantee
-recovery of those values when upgrading directly from those versions.
-Do not assume that old values are present in `/data/options.json`.
-
-Supervisor implementation:
-[`AppOptions.__call__`](https://github.com/home-assistant/supervisor/blob/2fe5dc9784a53e9e3a47f1d08da0c063322a7f00/supervisor/apps/options.py),
-[`App.write_options` and `auto_update_available`](https://github.com/home-assistant/supervisor/blob/2fe5dc9784a53e9e3a47f1d08da0c063322a7f00/supervisor/apps/app.py).
+The Supervisor filters removed options from `/data/options.json` and may log
+warnings about old options still stored internally. Version 2.0.0 is marked as
+breaking to prevent automatic updates across it; manual updates can still skip
+versions and will not import the old options.
 
 The Router page includes:
 
@@ -186,11 +174,11 @@ start succeeds. A detected adapter whose AP mode cannot be checked is shown as
 unknown, not as supported. Successful operation is reported only after a
 confirmed hostapd start; the UI does not claim that every client can connect.
 
-Existing option details:
+Setting details:
 
 - `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
   `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are
-  migrated as-is when present. Defaults remain a 24-hour lease, the
+  managed on the Router page. Defaults remain a 24-hour lease, the
   default-route interface, disabled trackers, no extra lines and `info` logs.
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
@@ -204,9 +192,7 @@ Existing option details:
   It considers channels 1, 6 and 11 on 2.4 GHz and supported non-DFS channels on
   5 GHz, excluding channels the adapter or regulatory domain disallows.
   **Breaking change in 1.2.1:** the old `channel` setting is replaced by these
-  two settings and existing installations use `auto` after updating. Reselect
-  any desired fixed channel. Supervisor may warn about the old option until the
-  app configuration is saved. Select a channel supported by your adapter and
+  two settings. Select a channel supported by your adapter and
   permitted in your country.
 - `zigbee_channel`: select your Zigbee channel 11–26 or `none` (the default).
   In automatic 2.4 GHz mode,
@@ -225,17 +211,12 @@ Existing option details:
 - `country_select`: choose the actual location in the Router page, e.g. Germany
   (`DE`). A valid ISO alpha-2 code is required when applying settings. The app
   passes only that code to Linux and hostapd; the adapter and Linux must support
-  it. Existing selections are migrated from the app options, or retained from
-  previously saved web settings. If an existing installation has `none`, its
-  settings are retained but the access point will not start until a country is
-  selected on the Router page. **Breaking change in 1.2.1:** the old
-  `country` option is replaced and must be selected again after updating.
-  Supervisor may warn about the old option until the app configuration is saved.
+  it. Previously saved web settings are retained. If an existing installation
+  has `none`, its settings are retained but the access point will not start
+  until a country is selected on the Router page.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
-- `dns_servers` and `lan_dns_rewrites`: legacy options imported once into the
-  web UI's DNS settings on first startup after upgrading. Manage DNS in the
-  web UI afterward; changes to these old options are not imported again.
+- `dns_servers` and `lan_dns_rewrites`: managed separately on the DNS page.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
