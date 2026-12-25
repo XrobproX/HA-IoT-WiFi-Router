@@ -96,9 +96,12 @@ class Router:
         self._lan_dns_retry_at = 0.0
         self.ctrl = hostapd.HostapdControl(f"{self.paths['ctrl_dir']}/{cfg.interface}")
         self.started_at = None
+        self.adapter_tested = False
         self.error = None
         # Bridge mode: {interface: proxy_arp value before}
         self._proxy_arp = {}
+        self._interface_prepared = False
+        self._pool_routes_added = False
         self._stations = {}
         self._leases = {}
         self._polled = 0.0
@@ -123,6 +126,7 @@ class Router:
         netsetup.set_managed(cfg.interface, False)
         netsetup.wait_unmanaged(cfg.interface)
         netsetup.setup_address(cfg)
+        self._interface_prepared = True
         if cfg.channel == 0:
             try:
                 cfg.channel = channel_scan.choose(cfg.interface, cfg.band, cfg.country,
@@ -185,11 +189,12 @@ class Router:
         if cfg.mode == "bridge":
             for iface in (self.upstream, cfg.interface):
                 self._proxy_arp[iface] = netsetup.set_proxy_arp(iface, 1)
-            netsetup.add_pool_routes(cfg)
+            self._add_pool_routes()
 
         threading.Thread(target=self.ctrl.listen, args=(self._event, self.stopping),
                          daemon=True).start()
         self.started_at = time.time()
+        self.adapter_tested = True
 
     def _wait_for_hostapd(self, timeout=15):
         deadline = time.monotonic() + timeout
@@ -214,10 +219,15 @@ class Router:
             self.firewall.remove()
         for iface, old in self._proxy_arp.items():
             netsetup.restore_proxy_arp(iface, old)
+        if self._pool_routes_added:
+            netsetup.remove_pool_routes(self.cfg)
+            self._pool_routes_added = False
         # The interface stays unmanaged by NetworkManager until the next
         # reboot: handing it back makes NetworkManager scan on it, which
         # keeps hostapd from starting right after (e.g. on a restart).
-        netsetup.teardown_address(self.cfg.interface)
+        if self._interface_prepared:
+            netsetup.teardown_address(self.cfg.interface)
+            self._interface_prepared = False
 
     @staticmethod
     def _write(path, text):
@@ -437,6 +447,10 @@ class Router:
 
     # Running
 
+    def _add_pool_routes(self):
+        netsetup.add_pool_routes(self.cfg)
+        self._pool_routes_added = True
+
     def supervise(self):
         """Restart a daemon that stopped. Raises when one keeps failing."""
         for proc in (self.dnsmasq, self.hostapd):
@@ -471,7 +485,7 @@ class Router:
             self._configure_lan_dns()
         if self.cfg.mode == "bridge" and not self.stopping.is_set():
             # The routes are gone when hostapd restarts the interface
-            netsetup.add_pool_routes(self.cfg)
+            self._add_pool_routes()
 
     def _event(self, event):
         kind, _, mac = event.partition(" ")

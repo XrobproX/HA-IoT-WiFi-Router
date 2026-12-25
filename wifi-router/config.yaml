@@ -1,6 +1,6 @@
 ---
 name: Wi-Fi Router
-version: 1.3.0
+version: 1.4.0
 slug: wifi-router
 description: >-
   Wi-Fi access point for your IoT devices, with DHCP, internet and LAN control per
@@ -29,7 +29,7 @@ ingress_port: 8199
 panel_icon: mdi:router-wireless
 panel_title: Wi-Fi Router
 options:
-  interface: wlan0
+  interface: ""
   ssid: ""
   passphrase: ""
   band: "2.4"

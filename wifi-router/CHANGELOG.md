@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0] Web-managed router settings
+
+- Start Home Assistant Ingress before bringing up the access point so the UI
+  stays available when Wi-Fi startup fails or no adapter is present.
+- Discover and inspect Wi-Fi adapters on demand without changing their network
+  state; show AP capability, prior successful starts, and possible host-route
+  conflicts separately.
+- Migrate router settings to `/data/router-settings.json`, generate a
+  persistent random password when needed, and apply changes as a timed
+  confirmation transaction with rollback.
+- Keep legacy app options available as migration inputs and preserve expert
+  hostapd/dnsmasq option ordering.
+
 ## [1.3.0] DNS management
 
 - Manage IoT DNS servers and LAN DNS rewrites separately in the web interface,

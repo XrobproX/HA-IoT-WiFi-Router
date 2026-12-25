@@ -10,6 +10,63 @@ const TRANSLATIONS = {
     connected: "Connected",
     devicesPage: "Devices",
     dnsPage: "DNS",
+    routerPage: "Router",
+    wirelessAdapters: "Wireless adapters",
+    adapterDiscoveryHint: "Detection and AP-mode checks do not change adapter or host network settings.",
+    refreshAdapters: "Refresh adapters",
+    adapterRecognized: "Detected",
+    adapterMissing: "Not available",
+    adapterAvailable: "Available",
+    adapterNotAvailable: "Not available",
+    adapterAvailabilityUnknown: "Availability not verified",
+    adapterApSupported: "AP mode supported",
+    adapterApUnsupported: "AP mode not supported",
+    adapterApUnknown: "AP mode not verifiable",
+    adapterUntested: "Not tested",
+    adapterTestedNotRunning: "Tested, not currently running",
+    adapterUsable: "Successfully started before",
+    adapterHostRisk: "May be used for the Home Assistant host network",
+    adapterHostSafe: "No active host route or address detected",
+    adapterInspectError: "Could not fully inspect host network usage: {error}",
+    adapterSupportError: "AP mode check unavailable: {error}",
+    routerSettings: "Wi-Fi router settings",
+    routerSettingsHint: "Changes restart Wi-Fi services, not the add-on. Confirm the new setup before the timer expires.",
+    wifiAdapter: "Wi-Fi adapter",
+    ssidLabel: "Wi-Fi name (SSID)",
+    passphrase: "Wi-Fi password",
+    band: "Wi-Fi band",
+    mode: "Network mode",
+    routerMode: "Router",
+    bridgeMode: "Bridge",
+    channel24: "2.4 GHz channel",
+    channel5: "5 GHz channel",
+    country: "Country code (optional, e.g. DE)",
+    apAddress: "Access point address",
+    netmask: "Netmask",
+    dhcpStart: "DHCP start",
+    dhcpEnd: "DHCP end",
+    leaseHours: "DHCP lease (hours)",
+    upstreamInterface: "Upstream interface (optional)",
+    hideSsid: "Hide SSID",
+    allowInternet: "Allow internet access",
+    allowLan: "Allow access to the home network",
+    clientIsolation: "Isolate Wi-Fi clients",
+    expertOptions: "Expert options",
+    zigbeeChannel: "Zigbee channel (optional)",
+    deviceTrackers: "Publish device trackers to Home Assistant",
+    hostapdOptions: "Additional hostapd options",
+    dnsmasqOptions: "Additional dnsmasq options",
+    logLevel: "Log level",
+    applyAndTest: "Apply and test",
+    confirmSettingsTitle: "Confirm network settings",
+    keepSettings: "Keep settings",
+    rollback: "Roll back",
+    hostRiskConfirmation: "This adapter may be used by the Home Assistant host. Applying it can interrupt Home Assistant's network connection. Continue?",
+    settingsApplied: "Settings are running temporarily. Confirm them before the timer expires.",
+    settingsKept: "Router settings saved.",
+    settingsRolledBack: "Previous router settings restored.",
+    transactionSeconds: "Automatic rollback in {seconds} seconds unless you keep these settings.",
+    adapterSelectUnavailable: "Saved adapter: {name} (not currently detected)",
     iotDnsTitle: "IoT DNS",
     iotDnsHint: "DNS servers provided to Wi-Fi devices by DHCP.",
     dnsServer: "DNS server IPv4 address",
@@ -147,6 +204,63 @@ const TRANSLATIONS = {
     connected: "Verbunden",
     devicesPage: "Geräte",
     dnsPage: "DNS",
+    routerPage: "Router",
+    wirelessAdapters: "WLAN-Adapter",
+    adapterDiscoveryHint: "Erkennung und AP-Modus-Prüfung ändern weder den Adapter noch die Netzwerkeinstellungen des Hosts.",
+    refreshAdapters: "Adapter aktualisieren",
+    adapterRecognized: "Erkannt",
+    adapterMissing: "Nicht verfügbar",
+    adapterAvailable: "Verfügbar",
+    adapterNotAvailable: "Nicht verfügbar",
+    adapterAvailabilityUnknown: "Verfügbarkeit nicht geprüft",
+    adapterApSupported: "AP-Modus unterstützt",
+    adapterApUnsupported: "AP-Modus nicht unterstützt",
+    adapterApUnknown: "AP-Modus nicht prüfbar",
+    adapterUntested: "Noch nicht getestet",
+    adapterTestedNotRunning: "Getestet, aktuell nicht gestartet",
+    adapterUsable: "Zuvor erfolgreich gestartet",
+    adapterHostRisk: "Könnte für die Netzwerkverbindung von Home Assistant verwendet werden",
+    adapterHostSafe: "Keine aktive Host-Route oder IP-Adresse erkannt",
+    adapterInspectError: "Host-Netzwerknutzung nicht vollständig prüfbar: {error}",
+    adapterSupportError: "AP-Modus-Prüfung nicht verfügbar: {error}",
+    routerSettings: "WLAN-Router-Einstellungen",
+    routerSettingsHint: "Änderungen starten die WLAN-Dienste neu, nicht das Add-on. Bestätige die neue Konfiguration vor Ablauf der Frist.",
+    wifiAdapter: "WLAN-Adapter",
+    ssidLabel: "WLAN-Name (SSID)",
+    passphrase: "WLAN-Passwort",
+    band: "WLAN-Band",
+    mode: "Netzwerkmodus",
+    routerMode: "Router",
+    bridgeMode: "Bridge",
+    channel24: "Kanal für 2,4 GHz",
+    channel5: "Kanal für 5 GHz",
+    country: "Ländercode (optional, z. B. DE)",
+    apAddress: "Access-Point-Adresse",
+    netmask: "Netzmaske",
+    dhcpStart: "DHCP-Start",
+    dhcpEnd: "DHCP-Ende",
+    leaseHours: "DHCP-Lease (Stunden)",
+    upstreamInterface: "Upstream-Interface (optional)",
+    hideSsid: "SSID verbergen",
+    allowInternet: "Internetzugriff erlauben",
+    allowLan: "Zugriff auf das Heimnetz erlauben",
+    clientIsolation: "WLAN-Geräte voneinander isolieren",
+    expertOptions: "Expertenoptionen",
+    zigbeeChannel: "Zigbee-Kanal (optional)",
+    deviceTrackers: "Geräte-Tracker an Home Assistant senden",
+    hostapdOptions: "Zusätzliche hostapd-Optionen",
+    dnsmasqOptions: "Zusätzliche dnsmasq-Optionen",
+    logLevel: "Protokollierungsstufe",
+    applyAndTest: "Anwenden und testen",
+    confirmSettingsTitle: "Netzwerkeinstellungen bestätigen",
+    keepSettings: "Einstellungen behalten",
+    rollback: "Zurückrollen",
+    hostRiskConfirmation: "Dieser Adapter wird möglicherweise von Home Assistant für die Host-Netzwerkverbindung verwendet. Die Anwendung kann diese Verbindung unterbrechen. Fortfahren?",
+    settingsApplied: "Einstellungen sind vorläufig aktiv. Bestätige sie vor Ablauf der Frist.",
+    settingsKept: "Router-Einstellungen gespeichert.",
+    settingsRolledBack: "Vorherige Router-Einstellungen wiederhergestellt.",
+    transactionSeconds: "Automatischer Rollback in {seconds} Sekunden, falls du diese Einstellungen nicht bestätigst.",
+    adapterSelectUnavailable: "Gespeicherter Adapter: {name} (aktuell nicht erkannt)",
     iotDnsTitle: "IoT-DNS",
     iotDnsHint: "DNS-Server, die WLAN-Geräte per DHCP erhalten.",
     dnsServer: "IPv4-Adresse des DNS-Servers",
@@ -329,6 +443,10 @@ let dnsRuntime = null;
 let lanDnsEditIndex = null;
 let iotDnsDirty = false;
 let lanDnsDirty = false;
+let adapterInventory = [];
+let currentSettings = null;
+let settingsTransaction = null;
+let transactionTimer = null;
 
 // Formatting
 
@@ -487,7 +605,11 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
+  if (!response.ok) {
+    const error = new Error(data.error || `${response.status} ${response.statusText}`);
+    error.responseData = data;
+    throw error;
+  }
   return data;
 }
 
@@ -533,6 +655,209 @@ async function refreshDns() {
   } catch (err) {
     $("iot-dns-error").textContent = err.message;
     $("iot-dns-error").hidden = false;
+  }
+}
+
+async function refreshAdapters() {
+  const button = $("refresh-adapters");
+  const error = $("adapter-error");
+  button.disabled = true;
+  error.hidden = true;
+  try {
+    const result = await api("GET", "api/adapters");
+    renderAdapters(result);
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderAdapters(result) {
+  adapterInventory = result.interfaces || [];
+  const error = $("adapter-error");
+  error.hidden = !result.error;
+  if (result.error) error.textContent = t("adapterInspectError", { error: result.error });
+  $("adapter-list").replaceChildren(...result.interfaces.map((adapter) => {
+    const apStatus = adapter.ap_mode_supported === true ? t("adapterApSupported")
+      : adapter.ap_mode_supported === false ? t("adapterApUnsupported")
+        : t("adapterApUnknown");
+    const testedStatus = adapter.usable ? t("adapterUsable")
+      : adapter.tested ? t("adapterTestedNotRunning") : t("adapterUntested");
+    const items = [
+      el("span", { class: adapter.recognized ? "tag ok" : "tag bad",
+        text: adapter.recognized ? t("adapterRecognized") : t("adapterMissing") }),
+      el("span", {
+        class: adapter.availability_status === "available" ? "tag ok"
+          : adapter.availability_status === "unavailable" ? "tag bad" : "tag",
+        text: adapter.availability_status === "available" ? t("adapterAvailable")
+          : adapter.availability_status === "unavailable" ? t("adapterNotAvailable")
+            : t("adapterAvailabilityUnknown"),
+      }),
+      el("span", { class: adapter.ap_mode_supported === true ? "tag ok"
+        : adapter.ap_mode_supported === false ? "tag bad" : "tag",
+      text: apStatus }),
+      el("span", { class: adapter.usable ? "tag ok" : "tag", text: testedStatus }),
+      el("span", {
+        class: adapter.host_connection_risk ? "hint bad" : "hint",
+        text: adapter.host_connection_risk ? t("adapterHostRisk") : t("adapterHostSafe"),
+      }),
+    ];
+    if (adapter.support_error) {
+      items.push(el("p", { class: "hint", text: t("adapterSupportError", {
+        error: adapter.support_error,
+      }) }));
+    }
+    return el("div", { class: "adapter-card" },
+      el("strong", { class: "mono", text: adapter.name }),
+      el("div", { class: "adapter-statuses" }, ...items));
+  }));
+  const select = $("setting-interface");
+  if (select) {
+    const selected = currentSettings?.interface || select.value;
+    const options = adapterInventory.map((adapter) => el("option", {
+      value: adapter.name,
+      text: adapter.available ? adapter.name : t("adapterSelectUnavailable", {
+        name: adapter.name,
+      }),
+      disabled: !adapter.available,
+    }));
+    if (selected && !adapterInventory.some((adapter) => adapter.name === selected)) {
+      options.unshift(el("option", {
+        value: selected, text: t("adapterSelectUnavailable", { name: selected }),
+        disabled: true,
+      }));
+    }
+    select.replaceChildren(...options);
+    if (selected) select.value = selected;
+  }
+}
+
+async function refreshRouterSettings() {
+  try {
+    const result = await api("GET", "api/settings");
+    currentSettings = result.settings;
+    fillRouterSettings(currentSettings);
+    if (result.error) {
+      $("settings-error").textContent = result.error;
+      $("settings-error").hidden = false;
+    }
+    renderSettingsTransaction(result);
+    const adapters = await api("GET", "api/adapters");
+    renderAdapters(adapters);
+  } catch (err) {
+    $("settings-error").textContent = err.message;
+    $("settings-error").hidden = false;
+    await refreshAdapters();
+  }
+}
+
+function fillRouterSettings(settings) {
+  const form = $("router-settings-form");
+  for (const [key, value] of Object.entries(settings)) {
+    const field = form.elements.namedItem(key);
+    if (!field) continue;
+    if (field.type === "checkbox") field.checked = Boolean(value);
+    else if (Array.isArray(value)) field.value = value.join("\n");
+    else if (key === "country_select" && typeof value === "string") {
+      field.value = value.match(/^([A-Z]{2}) \(/)?.[1] || value;
+    } else field.value = value ?? "";
+  }
+  $("settings-error").hidden = true;
+}
+
+function collectRouterSettings() {
+  const form = $("router-settings-form");
+  const settings = {};
+  for (const field of form.elements) {
+    if (!field.name || field.type === "submit" || field.type === "button") continue;
+    if (field.type === "checkbox") settings[field.name] = field.checked;
+    else if (field.name === "hostapd_options" || field.name === "dnsmasq_options") {
+      settings[field.name] = field.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    } else if (field.name === "lease_hours") settings[field.name] = Number(field.value);
+    else settings[field.name] = field.value.trim();
+  }
+  if (!settings.country_select) settings.country_select = "none";
+  if (!settings.zigbee_channel) settings.zigbee_channel = "none";
+  return settings;
+}
+
+function renderSettingsTransaction(result) {
+  settingsTransaction = result.transaction;
+  const pending = Boolean(settingsTransaction);
+  $("settings-transaction").hidden = !pending;
+  $("apply-router-settings").hidden = pending;
+  for (const field of $("router-settings-form").elements) {
+    if (field.id !== "confirm-settings" && field.id !== "rollback-settings") {
+      field.disabled = pending;
+    }
+  }
+  if (pending) {
+    $("transaction-countdown").textContent = t("transactionSeconds", {
+      seconds: settingsTransaction.seconds_remaining,
+    });
+  }
+}
+
+async function submitRouterSettings(confirmHostRisk = false) {
+  $("settings-error").hidden = true;
+  const request = {
+    settings: collectRouterSettings(),
+    confirmed_start: true,
+    confirm_host_risk: confirmHostRisk,
+  };
+  try {
+    const result = await api("POST", "api/settings/apply", request);
+    currentSettings = result.settings;
+    renderSettingsTransaction(result);
+    if (settingsTransaction) toast(t("settingsApplied"));
+    else toast(t("settingsKept"));
+  } catch (err) {
+    if (err.responseData?.confirmation_required === "host_connection_risk"
+        && !confirmHostRisk) {
+      confirmAction(t("confirmSettingsTitle"), t("hostRiskConfirmation"),
+        t("applyAndTest"), () => submitRouterSettings(true));
+      return;
+    }
+    await refreshRouterSettings();
+    $("settings-error").textContent = err.message;
+    $("settings-error").hidden = false;
+  }
+}
+
+async function confirmRouterSettings(keep) {
+  if (!settingsTransaction) return;
+  try {
+    const endpoint = keep ? "api/settings/confirm" : "api/settings/rollback";
+    const result = await api("POST", endpoint, { transaction_id: settingsTransaction.id });
+    currentSettings = result.settings;
+    fillRouterSettings(currentSettings);
+    renderSettingsTransaction(result);
+    toast(t(keep ? "settingsKept" : "settingsRolledBack"));
+    await refresh();
+  } catch (err) {
+    $("settings-error").textContent = err.message;
+    $("settings-error").hidden = false;
+  }
+}
+
+async function pollSettingsTransaction() {
+  if (!settingsTransaction) return;
+  try {
+    const result = await api("GET", "api/settings");
+    const wasPending = Boolean(settingsTransaction);
+    if (!result.transaction) {
+      currentSettings = result.settings;
+      fillRouterSettings(currentSettings);
+      renderSettingsTransaction(result);
+      if (wasPending) toast(t(result.error ? "settingsRolledBack" : "settingsKept"));
+      return;
+    }
+    renderSettingsTransaction(result);
+  } catch (err) {
+    $("settings-error").textContent = err.message;
+    $("settings-error").hidden = false;
   }
 }
 
@@ -988,10 +1313,19 @@ $("page-nav")?.addEventListener("click", (event) => {
   const page = button.dataset.page;
   $("devices-page").hidden = page !== "devices";
   $("dns-page").hidden = page !== "dns";
+  $("router-page").hidden = page !== "router";
   document.querySelectorAll(".page-nav button").forEach((item) =>
     item.classList.toggle("active", item === button));
   if (page === "dns") refreshDns();
+  if (page === "router") refreshRouterSettings();
 });
+$("refresh-adapters").addEventListener("click", refreshAdapters);
+$("router-settings-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  submitRouterSettings();
+});
+$("confirm-settings").addEventListener("click", () => confirmRouterSettings(true));
+$("rollback-settings").addEventListener("click", () => confirmRouterSettings(false));
 $("search").addEventListener("input", () => state && render());
 $("config-menu").addEventListener("click", () => $("config").showModal());
 $("config-close").addEventListener("click", () => $("config").close());
@@ -1025,3 +1359,4 @@ setInterval(() => {
   if (!$("dns-page").hidden && !document.querySelector("dialog[open]")
       && !["INPUT", "BUTTON"].includes(document.activeElement?.tagName)) refreshDns();
 }, 15000);
+setInterval(pollSettingsTransaction, 2000);

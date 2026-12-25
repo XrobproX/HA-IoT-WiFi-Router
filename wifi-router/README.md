@@ -22,18 +22,19 @@ host and manage connected devices from its web UI.
    ```
 
    Install **Wi-Fi Router** from the app store.
-2. Open the app's **Configuration** tab. Set `interface` to the access-point
-   adapter (the default is `wlan0`), enter an `ssid` and a `passphrase` of
-   8–63 printable ASCII characters, and select your country in `country_select`.
-3. Keep `mode: router` for a separate network. Choose `band` supported by your
+2. Start the app and open its web UI. On the **Router** page, select a detected
+   Wi-Fi adapter, set the SSID and password, and choose **Apply and test**.
+   New installations receive a random persistent Wi-Fi password if none is set.
+3. Keep `mode: router` for a separate network. Choose a band supported by your
    adapter; the default is 2.4 GHz. The channel defaults to `auto`; optionally
    select your Zigbee channel to reduce overlap on 2.4 GHz.
-4. If `192.168.50.0/24` overlaps an existing network, change `address` and
-   `netmask` to an unused network. For example, `192.168.60.1` with
-   `255.255.255.0` uses `192.168.60.0/24`.
-5. Save the configuration, start the app and check its log for startup errors.
-   Select **Open web UI**, or enable **Show in sidebar**. Connect an IoT device
-   to the new Wi-Fi and check that it appears in the device list.
+4. If `192.168.50.0/24` overlaps an existing network, change the access point
+   address and netmask on the **Router** page. Confirm the new settings after
+   the access point starts. The app automatically restores the previous
+   settings if they are not confirmed within two minutes.
+5. Connect an IoT device to the new Wi-Fi and check that it appears in the
+   device list. If no adapter is available, connect one and refresh the adapter
+   list without restarting the app.
 
 By default, the gateway and DNS address is `192.168.50.1`; addresses are
 assigned from `192.168.50.100` to `192.168.50.200`. Internet and LAN access

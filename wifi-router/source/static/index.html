@@ -31,6 +31,7 @@
 
   <nav class="page-nav" id="page-nav" aria-label="Pages">
     <button type="button" class="active" data-page="devices" data-i18n="devicesPage">Devices</button>
+    <button type="button" data-page="router" data-i18n="routerPage">Router</button>
     <button type="button" data-page="dns" data-i18n="dnsPage">DNS</button>
   </nav>
 
@@ -72,6 +73,132 @@
   </section>
 
   <p class="footnote" data-i18n-html="footnote"></p>
+  </main>
+
+  <main id="router-page" hidden>
+    <section class="card dns-page-card">
+      <div class="dns-section">
+        <h2 data-i18n="routerSettings">WLAN router settings</h2>
+        <p class="hint" data-i18n="routerSettingsHint">
+          Changes restart the Wi-Fi services, not the add-on. Confirm the working setup before the timer expires.
+        </p>
+        <form id="router-settings-form">
+          <div class="router-settings-grid">
+            <label><span data-i18n="wifiAdapter">Wi-Fi adapter</span>
+              <select name="interface" id="setting-interface" required></select>
+            </label>
+            <button type="button" class="secondary" id="refresh-adapters" data-i18n="refreshAdapters">
+              Refresh adapters
+            </button>
+            <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
+              <input name="ssid" maxlength="32" required>
+            </label>
+            <label><span data-i18n="passphrase">Wi-Fi password</span>
+              <input name="passphrase" type="password" minlength="8" maxlength="64" required>
+            </label>
+            <label><span data-i18n="band">Band</span>
+              <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select>
+            </label>
+            <label><span data-i18n="mode">Network mode</span>
+              <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
+                <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
+            </label>
+            <label><span data-i18n="channel24">2.4 GHz channel</span>
+              <select name="channel_24">
+                <option value="auto">Auto</option>
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+                <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+                <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                <option value="13">13</option><option value="14">14</option>
+              </select>
+            </label>
+            <label><span data-i18n="channel5">5 GHz channel</span>
+              <select name="channel_5">
+                <option value="auto">Auto</option>
+                <option value="36">36</option><option value="40">40</option><option value="44">44</option>
+                <option value="48">48</option><option value="52">52</option><option value="56">56</option>
+                <option value="60">60</option><option value="64">64</option><option value="100">100</option>
+                <option value="104">104</option><option value="108">108</option>
+                <option value="112">112</option><option value="116">116</option>
+                <option value="120">120</option><option value="124">124</option>
+                <option value="128">128</option><option value="132">132</option>
+                <option value="136">136</option><option value="140">140</option>
+                <option value="144">144</option><option value="149">149</option>
+                <option value="153">153</option><option value="157">157</option>
+                <option value="161">161</option><option value="165">165</option>
+                <option value="169">169</option><option value="173">173</option>
+                <option value="177">177</option>
+              </select>
+            </label>
+            <label><span data-i18n="country">Country code</span>
+              <input name="country_select" maxlength="32" placeholder="DE (Deutschland)">
+            </label>
+            <label><span data-i18n="apAddress">Access point address</span>
+              <input name="address" inputmode="text" required>
+            </label>
+            <label><span data-i18n="netmask">Netmask</span>
+              <input name="netmask" inputmode="text" required>
+            </label>
+            <label><span data-i18n="dhcpStart">DHCP start</span>
+              <input name="dhcp_start" inputmode="text">
+            </label>
+            <label><span data-i18n="dhcpEnd">DHCP end</span>
+              <input name="dhcp_end" inputmode="text">
+            </label>
+            <label><span data-i18n="leaseHours">DHCP lease (hours)</span>
+              <input name="lease_hours" type="number" min="1" required>
+            </label>
+            <label><span data-i18n="upstreamInterface">Upstream interface (optional)</span>
+              <input name="upstream_interface">
+            </label>
+          </div>
+          <div class="router-checks">
+            <label class="check-row"><input name="hide_ssid" type="checkbox">
+              <span data-i18n="hideSsid">Hide SSID</span></label>
+            <label class="check-row"><input name="client_internet" type="checkbox">
+              <span data-i18n="allowInternet">Allow internet access</span></label>
+            <label class="check-row"><input name="client_lan" type="checkbox">
+              <span data-i18n="allowLan">Allow access to the home network</span></label>
+            <label class="check-row"><input name="client_isolation" type="checkbox">
+              <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
+          </div>
+          <details class="expert-settings">
+            <summary data-i18n="expertOptions">Expert options</summary>
+            <label><span data-i18n="zigbeeChannel">Zigbee channel (optional)</span>
+              <input name="zigbee_channel" placeholder="none or 11–26"></label>
+            <label><span data-i18n="deviceTrackers">Publish device trackers to Home Assistant</span>
+              <input name="device_trackers" type="checkbox"></label>
+            <label><span data-i18n="hostapdOptions">Additional hostapd options</span>
+              <textarea name="hostapd_options" rows="4"></textarea></label>
+            <label><span data-i18n="dnsmasqOptions">Additional dnsmasq options</span>
+              <textarea name="dnsmasq_options" rows="4"></textarea></label>
+            <label><span data-i18n="logLevel">Log level</span>
+              <select name="log_level"><option value="debug">Debug</option>
+                <option value="info">Info</option><option value="warning">Warning</option>
+                <option value="error">Error</option></select></label>
+          </details>
+          <div class="adapter-list" id="adapter-list"></div>
+          <p class="form-error" id="adapter-error" role="alert" hidden></p>
+          <p class="form-error" id="settings-error" role="alert" hidden></p>
+          <div class="transaction-banner" id="settings-transaction" hidden>
+            <strong data-i18n="confirmSettingsTitle">Confirm network settings</strong>
+            <p id="transaction-countdown" class="hint"></p>
+            <div class="buttons">
+              <button type="button" class="secondary" id="rollback-settings" data-i18n="rollback">
+                Roll back
+              </button>
+              <button type="button" class="primary-button" id="confirm-settings" data-i18n="keepSettings">
+                Keep settings
+              </button>
+            </div>
+          </div>
+          <button type="submit" class="primary-button" id="apply-router-settings" data-i18n="applyAndTest">
+            Apply and test
+          </button>
+        </form>
+      </div>
+    </section>
   </main>
 
   <main id="dns-page" hidden>

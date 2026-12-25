@@ -9,6 +9,7 @@ from dnsmasq import validate_domain, validate_ip
 
 MODES = ("router", "bridge")
 BANDS = ("2.4", "5")
+LOG_LEVELS = ("trace", "debug", "info", "notice", "warning", "error", "fatal")
 
 
 class ConfigError(ValueError):
@@ -79,7 +80,10 @@ def _ip(value, what):
 
 def _lines(options, key):
     """A list option of extra config lines: no newlines, which would inject more lines."""
-    lines = [str(v).strip() for v in options.get(key) or [] if str(v).strip()]
+    value = options.get(key) or []
+    if not isinstance(value, list):
+        raise ConfigError(f"{key}: expected a list of lines")
+    lines = [str(v).strip() for v in value if str(v).strip()]
     for line in lines:
         if "\n" in line or "\r" in line:
             raise ConfigError(f"{key}: one line per entry")
@@ -126,14 +130,17 @@ def default_dhcp_range(address):
 def parse(options):
     """Validate the options dict into a Config. Raises ConfigError."""
     interface = _str(options, "interface")
-    if not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", interface or "-"):
+    if interface and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", interface):
         raise ConfigError(f"interface: '{interface}' is not a network interface name")
 
     ssid = _str(options, "ssid")
     if not 1 <= len(ssid.encode()) <= 32 or "\n" in ssid:
         raise ConfigError("ssid: set the network name, up to 32 bytes")
 
-    passphrase = str(options.get("passphrase") or "")
+    raw_passphrase = options.get("passphrase")
+    if raw_passphrase is not None and not isinstance(raw_passphrase, str):
+        raise ConfigError("passphrase: expected text")
+    passphrase = str(raw_passphrase or "")
     if not (8 <= len(passphrase) <= 63 and passphrase.isascii() and passphrase.isprintable()) \
             and not re.fullmatch(r"[0-9a-fA-F]{64}", passphrase):
         raise ConfigError("passphrase: 8 to 63 characters (letters, digits, symbols), "
@@ -167,7 +174,7 @@ def parse(options):
     if selected_country == "none":
         country = ""
     else:
-        match = re.fullmatch(r"([A-Z]{2}) \([^\r\n()]+\)", selected_country)
+        match = re.fullmatch(r"([A-Z]{2})(?: \([^\r\n()]+\))?", selected_country)
         if not match:
             raise ConfigError("country_select: choose a country from the dropdown")
         country = match[1]
@@ -183,9 +190,19 @@ def parse(options):
     else:
         iface, start, end = _router_network(options)
 
-    lease_hours = int(options.get("lease_hours") or 24)
+    try:
+        lease_hours = int(options.get("lease_hours") or 24)
+    except (TypeError, ValueError):
+        raise ConfigError("lease_hours: expected a positive number of hours") from None
     if lease_hours < 1:
         raise ConfigError("lease_hours: at least 1")
+
+    upstream_interface = _str(options, "upstream_interface")
+    if upstream_interface and not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", upstream_interface):
+        raise ConfigError("upstream_interface: invalid network interface name")
+    log_level = _str(options, "log_level", "info")
+    if log_level not in LOG_LEVELS:
+        raise ConfigError(f"log_level: one of {', '.join(LOG_LEVELS)}")
 
     dns_servers = [str(_ip(s, "dns_servers")) for s in options.get("dns_servers") or []]
 
@@ -197,12 +214,12 @@ def parse(options):
         address=iface, dhcp_start=start, dhcp_end=end, lease_hours=lease_hours,
         dns_servers=dns_servers, client_internet=_bool(options, "client_internet"),
         client_lan=_bool(options, "client_lan"),
-        upstream_interface=_str(options, "upstream_interface"),
+        upstream_interface=upstream_interface,
         lan_dns_rewrites=_lan_dns_rewrites(options),
         device_trackers=_bool(options, "device_trackers"),
         hostapd_options=_lines(options, "hostapd_options"),
         dnsmasq_options=_lines(options, "dnsmasq_options"),
-        log_level=_str(options, "log_level", "info"),
+        log_level=log_level,
     )
 
 
@@ -271,5 +288,16 @@ def _router_network(options):
 
 
 def load(path="/data/options.json"):
-    with open(path) as f:
-        return parse(json.load(f))
+    return parse(load_options(path))
+
+
+def load_options(path="/data/options.json"):
+    """Read raw add-on options so persistent settings can migrate them first."""
+    try:
+        with open(path) as f:
+            options = json.load(f)
+    except (OSError, ValueError) as err:
+        raise ConfigError(f"Could not read options from {path}: {err}") from None
+    if not isinstance(options, dict):
+        raise ConfigError("options: expected a JSON object")
+    return options

@@ -38,11 +38,12 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
-2. In the app's **Configuration** tab, set the network name (`ssid`) and its
-   `passphrase`, and check `interface`: if it's wrong, the log lists the
-   Wi-Fi adapters found.
-3. Start the app, and open its page with **Open web UI**, or turn on **Show in
-   sidebar** to have it there.
+2. Open the app's web UI, select a detected adapter on the **Router** page, set
+   the Wi-Fi name and password, and choose **Apply and test**. Keep the settings
+   only after the access point starts successfully.
+3. The web UI is started independently from the access point. If no adapter is
+   available, connect one, refresh the adapter list and select it without
+   restarting the app.
 
 For the entities, install the Mosquitto broker app: the Wi-Fi Router finds it by
 itself.
@@ -50,6 +51,19 @@ itself.
 Only one app can use a Wi-Fi adapter: stop any other access point app first.
 A Wi-Fi adapter used for the access point can't connect Home Assistant to
 another Wi-Fi network at the same time.
+
+Adapter detection and AP-mode inspection do not change host networking. AP
+support reported by a driver is not a guarantee of successful operation. The
+app warns when an adapter has a host route or address; explicitly confirming
+such a selection can interrupt Home Assistant's network connectivity. USB
+devices still need to be detected and supported by Home Assistant OS; the app
+does not enable blanket USB access.
+
+Router settings are migrated once from the app options and stored in
+`/data/router-settings.json`. A new installation receives a random
+installation-specific Wi-Fi password if none is configured. Changes are first
+applied temporarily and require confirmation within two minutes. If the app
+restarts before confirmation, the last saved settings are loaded again.
 
 ## Modes
 
@@ -126,18 +140,40 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 - with `device_trackers` on, a device tracker for each device that has connected:
   _home_ while it is connected, with its IP and MAC address as attributes.
 
-## Options
+## Settings and migration
 
-Each option is described in the Configuration tab. Labels and descriptions use
-German when Home Assistant is set to German and English for other languages.
-The country dropdown names remain in German. Some details:
+Normal router settings are managed on the **Router** page. IoT DNS servers and
+LAN DNS rewrites remain separated on the **DNS** page. Existing DNS values are
+preserved in `/data/dns-settings.json`; device records and per-device rewrites
+remain in `/data/clients.json`.
+
+The app options are retained as migration compatibility inputs. On first
+startup, the app copies their values into `/data/router-settings.json`; after
+that, this persistent file is authoritative. Do not remove the legacy app
+options before a tested follow-up migration release. The old DNS options are
+handled by the existing one-time DNS migration.
+
+The Router page includes:
+
+- Wi-Fi adapter, SSID, password, band, channel and country.
+- Router/bridge mode, address, DHCP range and lease duration.
+- Internet, LAN and client-isolation policies.
+- An expert section for Zigbee channel, device trackers and extra
+  `hostapd`/`dnsmasq` lines. These lines retain their order and are still
+  appended after generated options, so existing overrides keep their effect.
+
+If no adapter is selected or detected, the web UI remains available and the
+access point stays stopped until a valid adapter is selected and a confirmed
+start succeeds. A detected adapter whose AP mode cannot be checked is shown as
+unknown, not as supported. Successful operation is reported only after a
+confirmed hostapd start; the UI does not claim that every client can connect.
+
+Existing option details:
 
 - `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
   `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are
-  optional. Use **Show unused optional configuration options** to display them.
-  Already configured options may remain visible. If unset, DHCP leases last
-  24 hours, the default-route interface is used, trackers are disabled, no extra
-  configuration lines are added and logging is set to `info`.
+  migrated as-is when present. Defaults remain a 24-hour lease, the
+  default-route interface, disabled trackers, no extra lines and `info` logs.
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
   scans when it starts and logs the detected channels and its choice.

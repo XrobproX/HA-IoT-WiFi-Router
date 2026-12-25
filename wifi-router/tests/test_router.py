@@ -9,6 +9,7 @@ import struct
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 import urllib.request
@@ -23,8 +24,11 @@ import dns_probe  # noqa: E402
 import dns_settings  # noqa: E402
 import firewall  # noqa: E402
 import hostapd  # noqa: E402
+import main  # noqa: E402
 import mqtt_ha  # noqa: E402
 import netsetup  # noqa: E402
+import router_manager  # noqa: E402
+import router_settings  # noqa: E402
 import web  # noqa: E402
 from clients import ClientStore  # noqa: E402
 from config import ConfigError  # noqa: E402
@@ -93,9 +97,10 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(cfg(country_select="DE (Deutschland)").country, "DE")
         self.assertEqual(cfg(country_select="AT (Österreich)").country, "AT")
         self.assertEqual(cfg(country="DE").country, "")
-        for value in ("DE", "de (Deutschland)", "DE (Deutschland)\nUS"):
+        for value in ("de (Deutschland)", "DE (Deutschland)\nUS"):
             with self.subTest(value=value), self.assertRaises(ConfigError):
                 cfg(country_select=value)
+        self.assertEqual(cfg(country_select="DE").country, "DE")
 
     def test_dhcp_range_follows_address(self):
         c = cfg(address="11.0.0.1")
@@ -370,6 +375,373 @@ class TestDnsmasq(unittest.TestCase):
         self.assertEqual(leases["aa:bb:cc:dd:ee:01"], {"ip": "11.0.0.101", "hostname": "lamp", "expiry": 1796610000})
         self.assertEqual(leases["aa:bb:cc:dd:ee:02"]["hostname"], "")
         self.assertEqual(len(leases), 2)
+
+
+class TestAdapterInspection(unittest.TestCase):
+    def test_adapter_inspection_distinguishes_capability_and_host_route_without_changes(self):
+        commands = []
+
+        def run(args, check=False):
+            commands.append(args)
+            if args[0] == "ip" and args[3] == "route" and args[1:3] == ["-j", "-4"]:
+                return unittest.mock.Mock(returncode=0, stdout='[{"dev":"eth0"}]', stderr="")
+            if args[0] == "ip" and args[3] == "addr" and args[1:3] == ["-j", "-4"]:
+                return unittest.mock.Mock(returncode=0, stdout='[{"ifname":"eth0","addr_info":[]}]',
+                                          stderr="")
+            if args[0] == "ip":
+                return unittest.mock.Mock(returncode=0, stdout="[]", stderr="")
+            if args[:3] == ["iw", "dev", "wlan1"]:
+                return unittest.mock.Mock(returncode=0, stdout="wiphy 0\n", stderr="")
+            return unittest.mock.Mock(
+                returncode=0,
+                stdout="Supported interface modes:\n\t\t * managed\n\t\t * AP\n",
+                stderr="")
+
+        with unittest.mock.patch.object(netsetup, "wifi_interfaces", return_value=["wlan1"]), \
+                unittest.mock.patch.object(netsetup, "_rfkill_blocked", return_value=False), \
+                unittest.mock.patch.object(netsetup, "run", side_effect=run):
+            result = netsetup.wifi_adapter_statuses("wlan0")
+
+        self.assertEqual(result["error"], None)
+        self.assertEqual(result["interfaces"], [{
+            "name": "wlan0", "recognized": False, "ap_mode_supported": None,
+            "support_error": None, "tested": False, "usable": False, "available": False,
+            "availability_status": "unavailable",
+            "availability_reason": "interface_not_detected",
+            "host_connection_risk": False, "host_connection_reasons": [],
+        }, {
+            "name": "wlan1", "recognized": True, "ap_mode_supported": True,
+            "support_error": None, "tested": False, "usable": False, "available": True,
+            "availability_status": "available",
+            "availability_reason": None,
+            "host_connection_risk": False, "host_connection_reasons": [],
+        }])
+        self.assertTrue(all(command[:2] != ["ip", "link"] for command in commands))
+
+    def test_adapter_inspection_warns_for_default_route_and_keeps_ap_unknown_on_iw_error(self):
+        def run(args, check=False):
+            if args[0] == "ip" and args[3] == "route" and args[1:3] == ["-j", "-4"]:
+                output = '[{"dev":"wlan1"}]'
+            elif args[0] == "ip" and args[3] == "addr" and args[1:3] == ["-j", "-4"]:
+                output = "[]"
+            elif args[0] == "ip":
+                output = "[]"
+            else:
+                raise RuntimeError("iw is unavailable")
+            return unittest.mock.Mock(returncode=0, stdout=output, stderr="")
+
+        with unittest.mock.patch.object(netsetup, "wifi_interfaces", return_value=["wlan1"]), \
+                unittest.mock.patch.object(netsetup, "_rfkill_blocked", return_value=None), \
+                unittest.mock.patch.object(netsetup, "run", side_effect=run):
+            adapter = netsetup.wifi_adapter_statuses()["interfaces"][0]
+        self.assertIsNone(adapter["ap_mode_supported"])
+        self.assertFalse(adapter["tested"])
+        self.assertTrue(adapter["host_connection_risk"])
+        self.assertEqual(adapter["host_connection_reasons"], ["default_route"])
+
+    def test_ipv6_link_local_address_alone_is_not_a_host_network_warning(self):
+        def run(args, check=False):
+            if args[:2] == ["iw", "dev"]:
+                output = "wiphy 0\n"
+            elif args[:2] == ["iw", "phy"]:
+                output = "Supported interface modes:\n\t\t * managed\n"
+            elif args[0] == "ip" and args[3] == "route":
+                output = "[]"
+            elif args[0] == "ip" and args[2] == "-6":
+                output = '[{"ifname":"wlan1","addr_info":[{"local":"fe80::1"}]}]'
+            else:
+                output = "[]"
+            return unittest.mock.Mock(returncode=0, stdout=output, stderr="")
+
+        with unittest.mock.patch.object(netsetup, "wifi_interfaces", return_value=["wlan1"]), \
+                unittest.mock.patch.object(netsetup, "_rfkill_blocked", return_value=False), \
+                unittest.mock.patch.object(netsetup, "run", side_effect=run):
+            adapter = netsetup.wifi_adapter_statuses()["interfaces"][0]
+        self.assertFalse(adapter["host_connection_risk"])
+        self.assertFalse(adapter["ap_mode_supported"])
+
+    def test_remove_bridge_routes_only_targets_the_access_point_device(self):
+        calls = []
+
+        def run(args, check=False):
+            calls.append(args)
+            return unittest.mock.Mock(returncode=0, stdout="", stderr="")
+
+        bridge = cfg(mode="bridge", dhcp_start="10.0.0.230", dhcp_end="10.0.0.250")
+        bridge.address = ipaddress.IPv4Interface("10.0.0.5/24")
+        with unittest.mock.patch.object(netsetup, "run", side_effect=run):
+            netsetup.remove_pool_routes(bridge)
+        self.assertTrue(calls)
+        self.assertTrue(all(call[:3] == ["ip", "route", "del"] for call in calls))
+        self.assertTrue(all(call[-2:] == ["dev", "wlan0"] for call in calls))
+
+
+class TestRouterSettingsStore(unittest.TestCase):
+    def legacy_options(self, **changes):
+        return {
+            **BASE,
+            "band": "2.4",
+            "channel_24": "auto",
+            "channel_5": "auto",
+            "zigbee_channel": "none",
+            "country_select": "none",
+            "hide_ssid": False,
+            "mode": "router",
+            "address": "192.168.50.1",
+            "netmask": "255.255.255.0",
+            "client_internet": False,
+            "client_lan": False,
+            "client_isolation": False,
+            "hostapd_options": ["wmm_enabled=0", "ieee80211n=0"],
+            "dnsmasq_options": ["log-queries"],
+            **changes,
+        }
+
+    def test_migration_preserves_secrets_and_expert_option_order(self):
+        with tempfile.TemporaryDirectory() as directory:
+            legacy = self.legacy_options()
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"), legacy)
+            self.assertEqual(store.get()["passphrase"], "secret123")
+            self.assertEqual(store.get()["hostapd_options"], ["wmm_enabled=0", "ieee80211n=0"])
+            self.assertEqual(store.get()["dnsmasq_options"], ["log-queries"])
+            with open(store.path) as file:
+                self.assertEqual(os.stat(store.path).st_mode & 0o777, 0o600)
+                self.assertEqual(json.load(file)["version"], 1)
+            updated = store.get()
+            updated["ssid"] = "From web"
+            store.save(updated)
+            restarted = router_settings.RouterSettingsStore(
+                store.path, self.legacy_options(ssid="Changed in add-on options"))
+            self.assertEqual(restarted.get()["ssid"], "From web")
+
+    def test_new_install_generates_password_once_and_legacy_empty_ssid_gets_default(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "router-settings.json")
+            legacy = self.legacy_options(passphrase="", ssid="", interface="")
+            first = router_settings.RouterSettingsStore(path, legacy).get()
+            second = router_settings.RouterSettingsStore(path, self.legacy_options()).get()
+            self.assertEqual(first["ssid"], "Wi-Fi Router")
+            self.assertEqual(first["interface"], "")
+            self.assertEqual(config.parse(first).interface, "")
+            self.assertGreaterEqual(len(first["passphrase"]), 8)
+            self.assertEqual(second["passphrase"], first["passphrase"])
+
+    def test_invalid_or_corrupt_settings_are_not_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "router-settings.json")
+            store = router_settings.RouterSettingsStore(path, self.legacy_options())
+            invalid = store.get()
+            invalid["interface"] = "bad;name"
+            with self.assertRaises(config.ConfigError):
+                store.save(invalid)
+            with open(path) as file:
+                self.assertEqual(json.load(file)["settings"]["interface"], "wlan0")
+            with open(path, "w") as file:
+                file.write("{broken")
+            with self.assertRaisesRegex(config.ConfigError, "Could not read router settings"):
+                router_settings.RouterSettingsStore(path, self.legacy_options())
+            with open(path) as file:
+                self.assertEqual(file.read(), "{broken")
+
+
+class TestRouterManager(unittest.TestCase):
+    class FakeRouter:
+        def __init__(self, cfg, **kwargs):
+            self.cfg = cfg
+            self.started_at = None
+            self.hostapd = unittest.mock.Mock()
+            self.hostapd.running.side_effect = lambda: self.started_at is not None
+            self.error = None
+            self.stopped = False
+
+        def start(self):
+            self.started_at = time.time()
+
+        def stop(self):
+            self.stopped = True
+
+        def supervise(self):
+            pass
+
+    def test_settings_apply_requires_explicit_risk_confirmation_and_commit(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            candidate = store.get()
+            candidate["ssid"] = "New IoT"
+            with unittest.mock.patch("router_manager.Router", self.FakeRouter), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_interfaces",
+                                         return_value=["wlan0"]), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_adapter_statuses",
+                                         return_value={"interfaces": [{
+                                             "name": "wlan0", "host_connection_risk": True,
+                                             "host_connection_reasons": ["default_route"],
+                                         }]}):
+                with self.assertRaises(router_manager.HostConnectionConfirmationRequired):
+                    manager.apply_settings({
+                        "settings": candidate, "confirmed_start": True,
+                        "confirm_host_risk": False,
+                    })
+                result = manager.apply_settings({
+                    "settings": candidate, "confirmed_start": True,
+                    "confirm_host_risk": True,
+                })
+                transaction_id = result["transaction"]["id"]
+                self.assertEqual(store.get()["ssid"], "IoT")
+                result = manager.confirm_settings(transaction_id)
+            self.assertIsNone(result["transaction"])
+            self.assertEqual(store.get()["ssid"], "New IoT")
+
+    def test_unconfirmed_settings_roll_back_and_are_not_persisted(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            manager.router.started_at = 1
+            candidate = store.get()
+            candidate["ssid"] = "Temporary"
+            with unittest.mock.patch("router_manager.Router", self.FakeRouter), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_interfaces",
+                                         return_value=["wlan0"]), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_adapter_statuses",
+                                         return_value={"interfaces": []}):
+                manager.apply_settings({
+                    "settings": candidate, "confirmed_start": True,
+                    "confirm_host_risk": False,
+                })
+                after_restart = router_settings.RouterSettingsStore(
+                    store.path, TestRouterSettingsStore().legacy_options())
+                self.assertEqual(after_restart.get()["ssid"], "IoT")
+                manager.pending["deadline"] = time.monotonic() - 1
+                manager.supervise()
+            self.assertIsNone(manager.pending)
+            self.assertEqual(store.get()["ssid"], "IoT")
+            self.assertEqual(manager.router.cfg.ssid, "IoT")
+            self.assertIsNotNone(manager.router.started_at)
+
+    def test_apply_retries_saved_settings_when_access_point_is_not_running(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            with unittest.mock.patch("router_manager.Router", self.FakeRouter), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_interfaces",
+                                         return_value=["wlan0"]), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_adapter_statuses",
+                                         return_value={"interfaces": []}):
+                result = manager.apply_settings({
+                    "settings": store.get(), "confirmed_start": True,
+                    "confirm_host_risk": False,
+                })
+            self.assertIsNotNone(result["transaction"])
+            self.assertTrue(result["ap_running"])
+
+    def test_switch_warns_if_the_interface_being_released_has_a_host_route(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            candidate = store.get()
+            candidate["interface"] = "wlan1"
+            adapters = [
+                {"name": "wlan0", "host_connection_risk": True,
+                 "host_connection_reasons": ["default_route", "host_address"]},
+                {"name": "wlan1", "host_connection_risk": False,
+                 "host_connection_reasons": []},
+            ]
+            with unittest.mock.patch("router_manager.netsetup.wifi_interfaces",
+                                     return_value=["wlan0", "wlan1"]), \
+                    unittest.mock.patch("router_manager.netsetup.wifi_adapter_statuses",
+                                         return_value={"interfaces": adapters}):
+                with self.assertRaises(router_manager.HostConnectionConfirmationRequired):
+                    manager.apply_settings({
+                        "settings": candidate, "confirmed_start": True,
+                        "confirm_host_risk": False,
+                    })
+            self.assertIsNone(manager.pending)
+
+
+class TestMainStartup(unittest.TestCase):
+    def test_ingress_starts_before_router_initialization_and_survives_start_failure(self):
+        events = []
+        cfg_value = cfg()
+
+        class StopEvent:
+            stopped = False
+
+            def is_set(self):
+                return self.stopped
+
+            def wait(self, _timeout):
+                self.stopped = True
+                return True
+
+        class WebServer:
+            def shutdown(self):
+                events.append("web-stop")
+
+        class Entities:
+            def __init__(self, cfg, _version):
+                self.cfg = cfg
+
+            def publish(self, _state):
+                events.append("publish")
+
+            def close(self):
+                events.append("entities-stop")
+
+        class FailedManager:
+            def __init__(self, cfg, *_args, **_kwargs):
+                self.cfg = cfg
+                self.error = None
+
+            def start(self):
+                events.append("router-start")
+                raise RuntimeError("no adapter")
+
+            def stop(self):
+                events.append("router-stop")
+
+            def poll(self):
+                pass
+
+            def supervise(self):
+                pass
+
+            def state(self):
+                return {}
+
+        changed = threading.Event()
+        stopped = StopEvent()
+        with tempfile.TemporaryDirectory() as directory, \
+                unittest.mock.patch.dict(os.environ, {"DATA_DIR": directory}), \
+                unittest.mock.patch("main.threading.Event", side_effect=[stopped, changed]), \
+                unittest.mock.patch("main.signal.signal"), \
+                unittest.mock.patch("main.web.serve",
+                                    side_effect=lambda *args: events.append("web-start")
+                                    or WebServer()), \
+                unittest.mock.patch("main.web.set_router"), \
+                unittest.mock.patch("main.web.set_configured_interface"), \
+                unittest.mock.patch("main.config.load_options",
+                                    return_value=TestRouterSettingsStore().legacy_options()), \
+                unittest.mock.patch("main.config.parse", return_value=cfg_value), \
+                unittest.mock.patch("main.RouterManager", FailedManager), \
+                unittest.mock.patch("main.mqtt_ha.HAEntities", Entities), \
+                unittest.mock.patch("main.mqtt_ha.supervisor_mqtt", return_value=None):
+            self.assertEqual(main.main(), 0)
+        self.assertLess(events.index("web-start"), events.index("router-start"))
+        self.assertIn("publish", events)
+        self.assertIn("web-stop", events)
 
 
 class TestDnsSettings(unittest.TestCase):
@@ -966,6 +1338,12 @@ class TestClients(unittest.TestCase):
 
 
 class TestRouterDnsSettings(unittest.TestCase):
+    def test_stop_does_not_touch_interface_if_start_never_prepared_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            router = Router(cfg(), data_dir=directory, run_dir=directory)
+            with unittest.mock.patch("router.netsetup.teardown_address") as teardown:
+                router.stop()
+            teardown.assert_not_called()
     def test_runtime_settings_persist_without_replacing_device_settings(self):
         with tempfile.TemporaryDirectory() as directory:
             router = Router(cfg(), data_dir=directory, run_dir=directory)
@@ -1192,6 +1570,23 @@ class FakeRouter:
             "counts": {"online": 0},
         }
 
+    def settings_state(self):
+        return {"settings": {"interface": "wlan0"}, "transaction": None,
+                "ap_running": True, "error": None}
+
+    def apply_settings(self, request):
+        return {"settings": request["settings"], "transaction": {"id": "tx"},
+                "ap_running": True, "error": None}
+
+    def confirm_settings(self, transaction_id):
+        if transaction_id != "tx":
+            raise ValueError("invalid transaction")
+        return {"settings": {"interface": "wlan0"}, "transaction": None,
+                "ap_running": True, "error": None}
+
+    def rollback_settings(self, transaction_id):
+        return self.confirm_settings(transaction_id)
+
     def dns_state(self):
         return {
             "settings": self.dns,
@@ -1277,6 +1672,43 @@ class TestWeb(unittest.TestCase):
         status, body = self.request("GET", "/api/dns")
         self.assertEqual(json.loads(body)["settings"], self.router.dns)
 
+    def test_server_can_serve_ui_before_router_is_attached(self):
+        self.server.router = None
+        self.assertEqual(self.request("GET", "/")[0], 200)
+        status, body = self.request("GET", "/api/state")
+        self.assertEqual(status, 503)
+        self.assertEqual(json.loads(body), {"error": "router configuration is not available"})
+        self.server.startup_error = "invalid settings"
+        status, body = self.request("GET", "/api/settings")
+        self.assertEqual((status, json.loads(body)), (503, {"error": "invalid settings"}))
+        web.set_router(self.server, self.router)
+        self.assertEqual(self.request("GET", "/api/state")[0], 200)
+
+    def test_adapter_list_is_available_before_router_start_and_refreshed_per_request(self):
+        self.server.router = None
+        with unittest.mock.patch("web.netsetup.wifi_adapter_statuses",
+                                 side_effect=[{"interfaces": [], "error": None},
+                                              {"interfaces": [{"name": "wlan2"}],
+                                               "error": None}]) as inspect:
+            first = json.loads(self.request("GET", "/api/adapters")[1])
+            second = json.loads(self.request("GET", "/api/adapters")[1])
+        self.assertEqual(first["interfaces"], [])
+        self.assertEqual(second["interfaces"], [{"name": "wlan2"}])
+        self.assertEqual(inspect.call_count, 2)
+
+    def test_router_settings_transaction_endpoints(self):
+        status, body = self.request("GET", "/api/settings")
+        self.assertEqual((status, json.loads(body)["settings"]), (200, {"interface": "wlan0"}))
+        status, body = self.request("POST", "/api/settings/apply", {
+            "settings": {"interface": "wlan1"}, "confirmed_start": True,
+            "confirm_host_risk": False,
+        })
+        self.assertEqual((status, json.loads(body)["transaction"]["id"]), (200, "tx"))
+        self.assertEqual(self.request("POST", "/api/settings/confirm",
+                                      {"transaction_id": "tx"})[0], 200)
+        self.assertEqual(self.request("POST", "/api/settings/rollback",
+                                      {"transaction_id": "tx"})[0], 200)
+
     def test_web_interface_translations(self):
         with open(os.path.join(os.path.dirname(__file__), "..", "source", "static", "app.js")) as f:
             app = f.read()
@@ -1307,6 +1739,11 @@ class TestWeb(unittest.TestCase):
         self.assertIn('id="diagnostic-roborock"', page)
         self.assertIn('DNS-Rewrite für dieses Gerät aktivieren', app)
         self.assertIn('deviceRewriteBridgeWarning', app)
+        self.assertIn('data-page="router"', page)
+        self.assertIn('id="refresh-adapters"', page)
+        self.assertIn("adapterApSupported", app)
+        for key in router_settings.SETTINGS_KEYS:
+            self.assertIn(f'name="{key}"', page)
 
     def test_client_actions(self):
         mac = "aa:00:00:00:00:01"

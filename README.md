@@ -19,18 +19,19 @@ access point app using the adapter.
    ```
 
    Install **Wi-Fi Router** from the app store.
-2. In the app's **Configuration** tab, choose the Wi-Fi `interface` (default
-   `wlan0`), enter an `ssid` and a `passphrase` of 8–63 printable ASCII
-   characters, and select your country in `country_select`.
-3. Keep `mode: router` for a separate network. Select a `band` supported by
-   your adapter; 2.4 GHz and automatic channel selection are the defaults.
-   Optionally select your Zigbee channel to reduce overlap on 2.4 GHz.
-4. The default IoT network is `192.168.50.0/24`. If it overlaps your existing
-   LAN or another network on the host, set `address` and `netmask` to an unused
-   network, for example `192.168.60.1` and `255.255.255.0`.
-5. Save, start the app and check its log for errors. Select **Open web UI**, or
-   enable **Show in sidebar**. Connect an IoT device to the new Wi-Fi and check
-   that it appears in the device list.
+2. Start the app and open its web UI. On the **Router** page, select a detected
+   Wi-Fi adapter, set the SSID and password, and choose **Apply and test**.
+   New installations receive a random persistent Wi-Fi password if none is set.
+3. Keep router mode for a separate network. Select a band supported by the
+   adapter; 2.4 GHz and automatic channel selection are the defaults. Optionally
+   select your Zigbee channel to reduce overlap on 2.4 GHz.
+4. The default IoT network is `192.168.50.0/24`. If it overlaps your LAN or
+   another host network, set an unused access point address and netmask on the
+   **Router** page. Confirm the configuration after the access point starts;
+   otherwise the app automatically rolls back after two minutes.
+5. Connect an IoT device to the new Wi-Fi and check that it appears in the
+   device list. If no adapter is available, connect one and refresh the list
+   without restarting the app.
 
 By default, the gateway and DNS address is `192.168.50.1`, and device addresses
 are assigned from `192.168.50.100` to `192.168.50.200`. Internet and LAN access

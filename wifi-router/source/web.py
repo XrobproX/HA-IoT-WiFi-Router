@@ -8,6 +8,9 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import netsetup
+from router_manager import HostConnectionConfirmationRequired
+
 log = logging.getLogger(__name__)
 
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -18,9 +21,12 @@ CLIENT_CONFIG_PATH = "/api/clients/config"
 
 
 class Handler(BaseHTTPRequestHandler):
-    router = None
     allowed_clients = (INGRESS_CLIENT,)
     server_version = "WiFiRouter"
+
+    @property
+    def router(self):
+        return self.server.router
 
     def log_message(self, fmt, *args):
         log.debug(f"web: {self.address_string()} {fmt % args}")
@@ -53,13 +59,37 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         path = self.path.split("?")[0].rstrip("/") or "/"
+        if path == "/api/adapters":
+            configured = (self.router.cfg.interface if self.router
+                          else self.server.configured_interface)
+            tested = (self.router.cfg.interface
+                      if self.router and self.router.adapter_tested else "")
+            usable = (self.router.cfg.interface
+                      if self.router and self.router.hostapd
+                      and self.router.hostapd.running() else "")
+            return self._send(
+                200, netsetup.wifi_adapter_statuses(configured, tested, usable))
         if path == "/api/state":
+            if not self.router:
+                return self._send(503, {"error": self.server.startup_error
+                                        or "router configuration is not available"})
             return self._send(200, self.router.state())
+        if path == "/api/settings":
+            if not self.router:
+                return self._send(503, {"error": self.server.startup_error
+                                        or "router configuration is not available"})
+            return self._send(200, self.router.settings_state())
         if path == "/api/dns":
+            if not self.router:
+                return self._send(503, {"error": "router configuration is not available"})
             return self._send(200, self.router.dns_state())
         if path == "/api/dns/config":
+            if not self.router:
+                return self._send(503, {"error": "router configuration is not available"})
             return self._send(200, self.router.export_dns_settings())
         if path == CLIENT_CONFIG_PATH:
+            if not self.router:
+                return self._send(503, {"error": "router configuration is not available"})
             return self._send(200, self.router.export_clients())
         if path == "/":
             path = "/index.html"
@@ -75,6 +105,33 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return
         path = self.path.split("?")[0].rstrip("/") or "/"
+        if not self.router:
+            return self._send(503, {"error": "router configuration is not available"})
+        if path == "/api/settings/apply":
+            try:
+                return self._send(200, self.router.apply_settings(self._body()))
+            except HostConnectionConfirmationRequired as err:
+                return self._send(409, {
+                    "error": str(err), "confirmation_required": "host_connection_risk",
+                })
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
+        if path in ("/api/settings/confirm", "/api/settings/rollback"):
+            try:
+                body = self._body()
+                if set(body) != {"transaction_id"}:
+                    raise ValueError("settings: expected transaction_id")
+                if path.endswith("/confirm"):
+                    result = self.router.confirm_settings(body["transaction_id"])
+                else:
+                    result = self.router.rollback_settings(body["transaction_id"])
+                return self._send(200, result)
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
         if path == CLIENT_CONFIG_PATH:
             try:
                 self.router.import_clients(self._body())
@@ -122,6 +179,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         if not self._allowed():
             return
+        if not self.router:
+            return self._send(503, {"error": "router configuration is not available"})
         path = self.path.split("?")[0].rstrip("/") or "/"
         match = CLIENT_PATH.match(path)
         if not match or match.group(2):
@@ -135,9 +194,29 @@ class Handler(BaseHTTPRequestHandler):
 
 def serve(router, host, port, allowed_clients=(INGRESS_CLIENT,)):
     """Start the server in a thread; returns it."""
-    handler = type("BoundHandler", (Handler,), {"router": router, "allowed_clients": allowed_clients})
+    handler = type("BoundHandler", (Handler,), {"allowed_clients": allowed_clients})
     server = ThreadingHTTPServer((host, port), handler)
+    server.router = router
+    server.configured_interface = ""
+    server.startup_error = None
     server.daemon_threads = True
     threading.Thread(target=server.serve_forever, daemon=True).start()
     log.info(f"Web UI on {host}:{port}")
     return server
+
+
+def set_router(server, router):
+    """Attach the initialized router after the web server is already available."""
+    server.router = router
+    server.startup_error = None
+    if getattr(router, "cfg", None):
+        server.configured_interface = router.cfg.interface
+
+
+def set_configured_interface(server, interface):
+    """Expose the saved interface even when its adapter is currently absent."""
+    server.configured_interface = interface
+
+
+def set_startup_error(server, message):
+    server.startup_error = message

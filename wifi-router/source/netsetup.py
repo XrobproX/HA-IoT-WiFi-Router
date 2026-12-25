@@ -4,6 +4,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import struct
 import subprocess
 import time
@@ -31,6 +32,156 @@ def wifi_interfaces():
                       or os.path.exists(f"/sys/class/net/{n}/phy80211"))
     except OSError:
         return []
+
+
+def _rfkill_blocked(phy_index):
+    base = "/sys/class/rfkill"
+    try:
+        devices = os.listdir(base)
+    except OSError:
+        return None
+    names = {f"phy{phy_index}", f"phy#{phy_index}"}
+    seen = False
+    for device in devices:
+        path = os.path.join(base, device)
+        try:
+            with open(os.path.join(path, "name")) as file:
+                name = file.read().strip()
+            with open(os.path.join(path, "type")) as file:
+                kind = file.read().strip()
+            if kind != "wlan" or name not in names:
+                continue
+            seen = True
+            with open(os.path.join(path, "soft")) as file:
+                soft = file.read().strip() == "1"
+            with open(os.path.join(path, "hard")) as file:
+                hard = file.read().strip() == "1"
+            if soft or hard:
+                return True
+        except OSError:
+            continue
+    return False if seen else None
+
+
+def _route_uses_interface(route, name):
+    if route.get("dev") == name:
+        return True
+    return any(hop.get("dev") == name for hop in route.get("nexthops", [])
+               if isinstance(hop, dict))
+
+
+def _host_address_is_relevant(value):
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return True
+    if address.is_loopback or address.is_unspecified:
+        return False
+    return not (address.version == 6 and address.is_link_local)
+
+
+def wifi_adapter_statuses(configured_interface="", tested_interface="", usable_interface=""):
+    """Inspect wireless adapters without changing their network state."""
+    try:
+        detected = wifi_interfaces()
+    except OSError as err:
+        return {"interfaces": [], "error": str(err)}
+
+    try:
+        routes, addressed = [], set()
+        for family in ("-4", "-6"):
+            route_result = run(["ip", "-j", family, "route", "show", "default"], check=True)
+            family_routes = json.loads(route_result.stdout or "[]")
+            if not isinstance(family_routes, list) \
+                    or any(not isinstance(route, dict) for route in family_routes):
+                raise ValueError("invalid default route data")
+            routes.extend(family_routes)
+            addresses_result = run(["ip", "-j", family, "addr", "show"], check=True)
+            links = json.loads(addresses_result.stdout or "[]")
+            if not isinstance(links, list) or any(not isinstance(link, dict) for link in links):
+                raise ValueError("invalid interface address data")
+            for link in links:
+                if not isinstance(link.get("ifname"), str):
+                    raise ValueError("invalid interface address data")
+                address_info = link.get("addr_info", [])
+                if not isinstance(address_info, list):
+                    raise ValueError("invalid interface address data")
+                if any(_host_address_is_relevant(address["local"])
+                       for address in address_info
+                       if isinstance(address, dict) and isinstance(address.get("local"), str)):
+                    addressed.add(link["ifname"])
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as err:
+        routes, addressed = [], set()
+        inspection_error = str(err)
+    else:
+        inspection_error = None
+
+    interfaces = []
+    for name in detected:
+        risk_reasons = []
+        if any(_route_uses_interface(route, name) for route in routes):
+            risk_reasons.append("default_route")
+        if name in addressed:
+            risk_reasons.append("host_address")
+        if inspection_error:
+            risk_reasons.append("inspection_incomplete")
+        supported = None
+        support_error = None
+        available = True
+        availability_reason = None
+        availability_status = "unknown"
+        try:
+            info = run(["iw", "dev", name, "info"], check=True).stdout
+            match = re.search(r"^\s*wiphy\s+(\d+)\s*$", info, re.MULTILINE)
+            if not match:
+                raise RuntimeError("Could not determine the adapter's PHY")
+            blocked = _rfkill_blocked(match.group(1))
+            if blocked is True:
+                available = False
+                availability_reason = "rfkill_blocked"
+                availability_status = "unavailable"
+            elif blocked is False:
+                availability_status = "available"
+            else:
+                availability_reason = "rfkill_status_unavailable"
+            phy_info = run(["iw", "phy", f"phy{match.group(1)}", "info"], check=True).stdout
+            modes = re.search(
+                r"Supported interface modes:\s*((?:\n\s+\*.*)+)", phy_info)
+            if not modes:
+                raise RuntimeError("Driver did not report supported interface modes")
+            supported = bool(re.search(r"^\s+\*\s+AP\s*$", modes.group(1), re.MULTILINE))
+        except (OSError, RuntimeError) as err:
+            support_error = str(err)
+            availability_reason = availability_reason or "interface_query_failed"
+        interfaces.append({
+            "name": name,
+            "recognized": True,
+            "ap_mode_supported": supported,
+            "support_error": support_error,
+            "tested": name == tested_interface,
+            "usable": name == usable_interface,
+            "available": available,
+            "availability_status": availability_status,
+            "availability_reason": availability_reason,
+            "host_connection_risk": bool(risk_reasons),
+            "host_connection_reasons": risk_reasons,
+        })
+
+    if configured_interface and configured_interface not in detected:
+        interfaces.insert(0, {
+            "name": configured_interface,
+            "recognized": False,
+            "ap_mode_supported": None,
+            "support_error": None,
+            "tested": configured_interface == tested_interface,
+            "usable": False,
+            "available": False,
+            "availability_status": "unavailable",
+            "availability_reason": "interface_not_detected",
+            "host_connection_risk": False,
+            "host_connection_reasons": [],
+        })
+    return {"interfaces": interfaces, "error": inspection_error}
 
 
 def check_interface(name):
@@ -139,6 +290,15 @@ def add_pool_routes(cfg):
     after hostapd (re)starts, as taking the interface down drops them."""
     for net in cfg.pool:
         run(["ip", "route", "replace", str(net), "dev", cfg.interface, "src", str(cfg.address.ip)])
+
+
+def remove_pool_routes(cfg):
+    """Remove bridge routes installed for this access-point interface."""
+    for net in cfg.pool:
+        result = run(["ip", "route", "del", str(net), "dev", cfg.interface])
+        if result.returncode != 0:
+            log.debug("Bridge route %s on %s was already absent: %s",
+                      net, cfg.interface, result.stderr.strip())
 
 
 def set_proxy_arp(interface, value):

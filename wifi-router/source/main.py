@@ -8,9 +8,10 @@ import threading
 
 import config
 import mqtt_ha
+import router_settings
 import web
 from config import ConfigError
-from router import Router
+from router_manager import RouterManager
 
 LOG_LEVELS = {"trace": logging.DEBUG, "debug": logging.DEBUG, "info": logging.INFO,
               "notice": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR,
@@ -21,61 +22,85 @@ log = logging.getLogger("wifi-router")
 def main():
     logging.basicConfig(format="[%(asctime)s] %(levelname)s %(message)s", datefmt="%H:%M:%S",
                         level=logging.INFO)
+    stopping = threading.Event()
+    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
+    signal.signal(signal.SIGINT, lambda *_: stopping.set())
+    web_server = web.serve(None, os.environ.get("INGRESS_HOST", "172.30.32.1"),
+                           int(os.environ.get("INGRESS_PORT", "8199")))
+
     try:
-        cfg = config.load(os.environ.get("OPTIONS_FILE", "/data/options.json"))
-    except ConfigError as err:
+        data_dir = os.environ.get("DATA_DIR", "/data")
+        legacy = config.load_options(os.environ.get("OPTIONS_FILE", "/data/options.json"))
+        settings_store = router_settings.RouterSettingsStore(
+            os.path.join(data_dir, "router-settings.json"), legacy)
+        cfg = config.parse({**legacy, **settings_store.get()})
+    except (ConfigError, OSError) as err:
         log.error(f"Invalid configuration: {err}")
-        return 1
+        web.set_startup_error(web_server, str(err))
+        while not stopping.wait(1):
+            pass
+        web_server.shutdown()
+        return 0
+    web.set_configured_interface(web_server, cfg.interface)
     logging.getLogger().setLevel(LOG_LEVELS.get(cfg.log_level, logging.INFO))
 
     changed = threading.Event()
     router = None
-    stopping = threading.Event()
-    signal.signal(signal.SIGTERM, lambda *_: stopping.set())
-    signal.signal(signal.SIGINT, lambda *_: stopping.set())
 
-    entities = mqtt_ha.HAEntities(cfg, os.environ.get("APP_VERSION", "dev"))
+    entities = (mqtt_ha.HAEntities(cfg, os.environ.get("APP_VERSION", "dev"))
+                if cfg.interface else None)
     try:
-        router = Router(cfg, data_dir=os.environ.get("DATA_DIR", "/data"),
-                        on_change=changed.set)
+        router = RouterManager(cfg, settings_store, data_dir=data_dir, on_change=changed.set)
+        web.set_router(web_server, router)
         router.start()
     except (ConfigError, RuntimeError, OSError, ValueError) as err:
         log.error(f"Could not start the access point: {err}")
         if router:
+            router.error = str(err)
             router.stop()
-        return 1
-
-    # Ingress reaches an app with host networking on the hassio network's
-    # gateway address; listening there keeps the UI off the LAN and the Wi-Fi.
-    web.serve(router, os.environ.get("INGRESS_HOST", "172.30.32.1"),
-              int(os.environ.get("INGRESS_PORT", "8199")))
 
     broker = mqtt_ha.supervisor_mqtt()
     if broker:
-        entities.connect(broker)
+        if entities:
+            entities.connect(broker)
     else:
         log.info("No MQTT broker in Home Assistant: no sensors (install the Mosquitto broker app)")
 
     try:
         while not stopping.is_set():
-            router.poll()
-            router.supervise()
-            entities.publish(router.state())
+            if router:
+                try:
+                    router.poll()
+                    router.supervise()
+                except (OSError, RuntimeError) as err:
+                    log.error("Router runtime error: %s", err)
+                    router.error = str(err)
+                    router.stop()
+                if router.cfg.interface and (not entities or entities.cfg != router.cfg):
+                    if entities:
+                        entities.close()
+                    entities = mqtt_ha.HAEntities(
+                        router.cfg, os.environ.get("APP_VERSION", "dev"))
+                    if broker:
+                        entities.connect(broker)
+                if entities:
+                    try:
+                        entities.publish(router.state())
+                    except (OSError, RuntimeError) as err:
+                        log.error("Could not publish router state: %s", err)
             changed.clear()
             # Every 30 s, or right away when a client connects or is changed
             for _ in range(30):
                 if stopping.wait(1) or changed.is_set():
                     break
-    except RuntimeError as err:
-        log.error(str(err))
-        return_code = 1
-    else:
-        return_code = 0
     finally:
         log.info("Stopping the access point")
-        entities.close()
-        router.stop()
-    return return_code
+        if entities:
+            entities.close()
+        if router:
+            router.stop()
+        web_server.shutdown()
+    return 0
 
 
 if __name__ == "__main__":
