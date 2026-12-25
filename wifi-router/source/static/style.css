@@ -82,6 +82,13 @@ button, input, select { font: inherit; color: inherit; }
 .dns-section { padding: 20px 0; }
 .dns-section + .dns-section { border-top: 1px solid var(--line); }
 .dns-section h2 { margin-bottom: 2px; }
+.dns-heading { display: flex; align-items: center; gap: 6px; }
+.dns-heading .router-field-info-button.warning { color: var(--warn); }
+.dns-choices { display: grid; gap: 8px; margin-top: 12px; }
+.dns-choices label { display: flex; align-items: center; gap: 8px; }
+.dns-choices input { accent-color: var(--accent); }
+.dns-default-address { margin-left: 24px; color: var(--muted); }
+.dns-experts { padding-bottom: 16px; }
 .dns-rule-form label { display: block; min-width: 0; font-weight: 500; }
 .dns-rule-form label input { display: block; width: 100%; min-width: 0; margin-top: 4px;
   border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 7px 10px; }

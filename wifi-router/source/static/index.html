@@ -211,29 +211,43 @@
   <main id="dns-page" hidden>
     <section class="card dns-page-card">
       <div class="dns-section">
-        <h2 data-i18n="iotDnsTitle">IoT DNS</h2>
-        <p class="hint" data-i18n="iotDnsHint">DNS servers provided to Wi-Fi devices by DHCP.</p>
-        <p class="notice" id="rewrite-bypass-warning" data-i18n="rewriteBypassWarning" hidden></p>
-        <div id="iot-dns-list" class="dns-rules"></div>
-        <form id="iot-dns-form" class="dns-rule-form">
-          <label><span data-i18n="dnsServer">DNS server IPv4 address</span>
-            <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1"
-              autocapitalize="none" spellcheck="false">
-          </label>
-          <button type="submit" data-i18n="addServer">Add server</button>
-        </form>
-        <p class="hint" data-i18n="emptyDnsServers">Leave the list empty to use the IoT gateway.</p>
+        <div class="dns-heading">
+          <h2 data-i18n="iotDnsTitle">Wi-Fi DNS</h2>
+          <button type="button" class="router-field-info-button" id="iot-dns-info">ⓘ</button>
+        </div>
+        <p data-i18n="wifiDnsServers">DNS servers for Wi-Fi devices</p>
+        <div class="dns-choices">
+          <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-default" value="default">
+            <span id="wifi-dns-default-label"></span></label>
+          <div class="dns-default-address mono" id="wifi-dns-default-address"></div>
+          <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-custom" value="custom">
+            <span data-i18n="wifiDnsCustom">Use custom DNS servers</span></label>
+        </div>
+        <div id="wifi-dns-custom-settings" hidden>
+          <div id="iot-dns-list" class="dns-rules"></div>
+          <form id="iot-dns-form" class="dns-rule-form">
+            <label><span data-i18n="dnsServer">DNS server IPv4 address</span>
+              <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1"
+                autocapitalize="none" spellcheck="false">
+            </label>
+            <button type="submit" data-i18n="addServer">Add DNS server</button>
+          </form>
+          <p class="hint" data-i18n="wifiDnsCustomRequired">Add at least one DNS server before saving.</p>
+        </div>
         <p class="form-error" id="iot-dns-error" role="alert" hidden></p>
         <div class="dns-status">
-          <strong data-i18n="iotDnsStatus">IoT DNS status</strong>
+          <strong data-i18n="iotDnsStatus">Wi-Fi DNS status</strong>
           <span id="iot-dns-status"></span>
         </div>
         <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
       </div>
 
       <div class="dns-section">
-        <h2 data-i18n="lanDnsTitle">LAN DNS</h2>
-        <p class="hint" data-i18n="lanDnsHint">Answers only for configured names; other names are not forwarded.</p>
+        <div class="dns-heading">
+          <h2 data-i18n="lanDnsTitle">LAN DNS rewrites</h2>
+          <button type="button" class="router-field-info-button" id="lan-dns-info">ⓘ</button>
+        </div>
+        <p class="hint" data-i18n="lanDnsHint">Assign an IP address to specific names on the LAN.</p>
         <div id="lan-dns-list" class="dns-rules"></div>
         <form id="lan-dns-form" class="dns-rule-form">
           <label><span data-i18n="domain">Domain</span>
@@ -243,7 +257,7 @@
             <input id="lan-dns-ip" placeholder="192.168.2.48" inputmode="text"
               autocapitalize="none" spellcheck="false">
           </label>
-          <button type="submit" id="lan-dns-add" data-i18n="addRule">Add rule</button>
+          <button type="submit" id="lan-dns-add" data-i18n="addLanRewrite">Add rewrite</button>
           <button type="button" id="lan-dns-cancel" class="secondary" data-i18n="cancelEdit" hidden>Cancel edit</button>
         </form>
         <p class="form-error" id="lan-dns-error" role="alert" hidden></p>
@@ -251,6 +265,10 @@
           <strong data-i18n="lanDnsStatus">LAN DNS listener</strong>
           <span id="lan-dns-status"></span>
         </div>
+        <button type="button" class="primary-button" id="save-lan-dns" data-i18n="save">Save</button>
+      </div>
+      <details class="expert-settings dns-experts">
+        <summary data-i18n="expertOptions">Expert options</summary>
         <div class="diagnostics">
           <div>
             <strong data-i18n="directDnsCheck">1. Direct LAN DNS listener</strong>
@@ -271,6 +289,8 @@
         <p class="hint" data-i18n="noHaDnsChange">
           Diagnostics do not change Home Assistant's DNS configuration.
         </p>
+      </details>
+      <div class="dns-section">
         <div class="dns-backup-tools">
           <button type="button" class="secondary" id="backup-dns" data-i18n="backupDns">
             Download DNS backup
@@ -280,7 +300,6 @@
           </button>
           <input type="file" id="restore-dns-file" accept=".json,application/json" hidden>
         </div>
-        <button type="button" class="primary-button" id="save-lan-dns" data-i18n="save">Save</button>
       </div>
     </section>
   </main>

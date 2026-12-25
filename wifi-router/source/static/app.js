@@ -71,16 +71,27 @@ const TRANSLATIONS = {
     settingsRolledBack: "Previous router settings restored.",
     transactionSeconds: "Automatic rollback in {seconds} seconds unless you keep these settings.",
     adapterSelectUnavailable: "Saved adapter: {name} (not currently detected)",
-    iotDnsTitle: "IoT DNS",
-    iotDnsHint: "DNS servers provided to Wi-Fi devices by DHCP.",
+    iotDnsTitle: "Wi-Fi DNS",
+    wifiDnsServers: "DNS servers for Wi-Fi devices",
+    wifiDnsDefault: "Use the Wi-Fi router (recommended)",
+    wifiDnsBridgeDefault: "Use the network gateway (default)",
+    wifiDnsCustom: "Use custom DNS servers",
+    wifiDnsCustomRequired: "Add at least one DNS server before saving.",
+    wifiDnsInfo: "Devices normally use the Wi-Fi router for DNS requests. Per-device DNS rewrites can then be applied. Custom DNS servers may bypass these rewrites. Per-device rewrites are unavailable in bridge mode.",
+    wifiDnsConfirm: "Devices may send DNS requests past the router. Per-device DNS rewrites may then stop working.",
+    wifiDnsConfirmButton: "Use custom servers anyway",
+    wifiDnsWorking: "Wi-Fi DNS server is running.",
+    wifiDnsBridge: "The Wi-Fi router's DNS service is not available in bridge mode.",
+    dnsInfoWarning: "Important information",
     dnsServer: "DNS server IPv4 address",
-    addServer: "Add server",
-    emptyDnsServers: "Leave the list empty to use the IoT gateway.",
-    rewriteBypassWarning: "Custom DNS servers may bypass per-device DNS rewrites.",
-    iotDnsStatus: "IoT DNS status",
-    lanDnsTitle: "LAN DNS",
-    lanDnsHint: "Answers only for configured names; other names are not forwarded.",
-    lanDnsStatus: "LAN DNS listener",
+    addServer: "Add DNS server",
+    iotDnsStatus: "Wi-Fi DNS status",
+    lanDnsTitle: "LAN DNS rewrites",
+    lanDnsHint: "Assign an IP address to specific names on the LAN.",
+    lanDnsInfo: "To use rewrites on a device, enter the Home Assistant IP address as its preferred DNS server. You can also enter its previous DNS server. This requires a DNS service at that address that forwards requests for these names to the rewrite service. This is not a full DNS server: other names are not answered or forwarded.",
+    lanDnsStatus: "LAN DNS status",
+    lanDnsRunning: "The rewrite service is running.",
+    addLanRewrite: "Add rewrite",
     directDnsCheck: "1. Direct LAN DNS listener",
     haDnsCheck: "2. Home Assistant DNS resolver (172.30.32.3)",
     roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
@@ -269,16 +280,27 @@ const TRANSLATIONS = {
     settingsRolledBack: "Vorherige Router-Einstellungen wiederhergestellt.",
     transactionSeconds: "Automatischer Rollback in {seconds} Sekunden, falls du diese Einstellungen nicht bestätigst.",
     adapterSelectUnavailable: "Gespeicherter Adapter: {name} (aktuell nicht erkannt)",
-    iotDnsTitle: "IoT-DNS",
-    iotDnsHint: "DNS-Server, die WLAN-Geräte per DHCP erhalten.",
+    iotDnsTitle: "WLAN-DNS",
+    wifiDnsServers: "DNS-Server für WLAN-Geräte",
+    wifiDnsDefault: "WLAN-Router verwenden (empfohlen)",
+    wifiDnsBridgeDefault: "Netzwerk-Gateway verwenden (Standard)",
+    wifiDnsCustom: "Eigene DNS-Server verwenden",
+    wifiDnsCustomRequired: "Füge vor dem Speichern mindestens einen DNS-Server hinzu.",
+    wifiDnsInfo: "Die Geräte verwenden normalerweise den WLAN-Router für DNS-Anfragen. So können gerätespezifische DNS-Rewrites angewendet werden. Eigene DNS-Server können diese Rewrites umgehen. Im Bridge-Modus sind gerätespezifische Rewrites nicht verfügbar.",
+    wifiDnsConfirm: "Geräte können DNS-Anfragen am Router vorbeisenden. Gerätespezifische DNS-Rewrites funktionieren dann möglicherweise nicht.",
+    wifiDnsConfirmButton: "Trotzdem eigene Server verwenden",
+    wifiDnsWorking: "WLAN-DNS-Server läuft.",
+    wifiDnsBridge: "Der DNS-Dienst des WLAN-Routers ist im Bridge-Modus nicht verfügbar.",
+    dnsInfoWarning: "Wichtiger Hinweis",
     dnsServer: "IPv4-Adresse des DNS-Servers",
-    addServer: "Server hinzufügen",
-    emptyDnsServers: "Leere Liste verwenden, damit das IoT-Gateway verteilt wird.",
-    rewriteBypassWarning: "Eigene DNS-Server können gerätespezifische DNS-Rewrites umgehen.",
-    iotDnsStatus: "IoT-DNS-Status",
-    lanDnsTitle: "LAN-DNS",
-    lanDnsHint: "Beantwortet nur konfigurierte Namen; andere Namen werden nicht weitergeleitet.",
-    lanDnsStatus: "LAN-DNS-Listener",
+    addServer: "DNS-Server hinzufügen",
+    iotDnsStatus: "WLAN-DNS-Status",
+    lanDnsTitle: "LAN-DNS-Rewrites",
+    lanDnsHint: "Bestimmten Namen im LAN eine IP-Adresse zuweisen.",
+    lanDnsInfo: "Trage auf dem Gerät die IP-Adresse von Home Assistant als bevorzugten DNS-Server ein. Den bisherigen DNS-Server kannst du zusätzlich eintragen. Voraussetzung ist ein DNS-Dienst unter dieser Adresse, der Anfragen für diese Namen an den Rewrite-Dienst weiterleitet. Dies ist kein vollständiger DNS-Server: Andere Namen werden nicht beantwortet oder weitergeleitet.",
+    lanDnsStatus: "LAN-DNS-Status",
+    lanDnsRunning: "Der Rewrite-Dienst läuft.",
+    addLanRewrite: "Rewrite hinzufügen",
     directDnsCheck: "1. Direkter LAN-DNS-Listener",
     haDnsCheck: "2. Interner Home-Assistant-DNS-Resolver (172.30.32.3)",
     roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
@@ -456,6 +478,9 @@ let dnsRuntime = null;
 let lanDnsEditIndex = null;
 let iotDnsDirty = false;
 let lanDnsDirty = false;
+let wifiDnsMode = "default";
+let customDnsDraft = [];
+let dnsRefreshError = false;
 let adapterInventory = [];
 let currentSettings = null;
 let settingsTransaction = null;
@@ -633,6 +658,7 @@ async function refresh() {
   try {
     state = await api("GET", "api/state");
     render();
+    if (!$("dns-page").hidden) renderDnsGateway();
   } catch (err) {
     $("status").textContent = t("unreachable");
     $("status").className = "pill bad";
@@ -662,13 +688,22 @@ async function update(c, changes) {
 async function refreshDns() {
   try {
     dnsRuntime = await api("GET", "api/dns");
-    if (!iotDnsDirty) dnsSettings.dns_servers = [...dnsRuntime.settings.dns_servers];
+    if (!iotDnsDirty) {
+      dnsSettings.dns_servers = [...dnsRuntime.settings.dns_servers];
+      customDnsDraft = [...dnsSettings.dns_servers];
+      wifiDnsMode = customDnsDraft.length ? "custom" : "default";
+    }
     if (!lanDnsDirty) {
       dnsSettings.lan_dns_rewrites =
         dnsRuntime.settings.lan_dns_rewrites.map((rule) => ({ ...rule }));
     }
+    if (dnsRefreshError) $("iot-dns-error").hidden = true;
+    dnsRefreshError = false;
     renderDns();
   } catch (err) {
+    dnsRuntime = null;
+    renderDns();
+    dnsRefreshError = true;
     $("iot-dns-error").textContent = err.message;
     $("iot-dns-error").hidden = false;
   }
@@ -1054,60 +1089,80 @@ function statusLabel(status) {
   return t(keys[status] || "statusError");
 }
 
+function renderDnsGateway() {
+  const bridge = state?.ap?.mode === "bridge";
+  $("wifi-dns-default-label").textContent = t(bridge ? "wifiDnsBridgeDefault" : "wifiDnsDefault");
+  $("wifi-dns-default-address").textContent = state?.ap?.gateway || t("statusUnavailable");
+}
+
+function renderDnsInfo(id, title, warning) {
+  const button = $(id);
+  button.textContent = warning ? "⚠" : "ⓘ";
+  button.classList.toggle("warning", warning);
+  button.setAttribute("aria-label", `${t(title)} – ${warning ? t("dnsInfoWarning") : "Info"}`);
+  button.title = button.getAttribute("aria-label");
+}
+
 function renderDns() {
   $("iot-dns-list").replaceChildren(...dnsSettings.dns_servers.map((server, index) =>
     el("div", { class: "dns-rule" },
       el("span", { class: "mono", text: server }),
       el("span", { class: "dns-arrow", text: "" }),
       el("span", { text: "" }),
-      el("span", { class: "rule-actions" }, el("button", {
-        type: "button", class: "danger", text: t("forget"),
-        "aria-label": t("deleteRule", { domain: server }),
-        onclick: () => {
+      el("span", { class: "rule-actions" },
+        iconButton("forget", t("deleteRule", { domain: server }), () => {
           dnsSettings.dns_servers.splice(index, 1);
+          customDnsDraft = [...dnsSettings.dns_servers];
           iotDnsDirty = true;
           renderDns();
-        },
-      })))));
+        }, "danger")))));
   $("lan-dns-list").replaceChildren(...dnsSettings.lan_dns_rewrites.map((rule, index) =>
     el("div", { class: "dns-rule" },
       el("span", { class: "mono", text: rule.domain }),
       el("span", { class: "dns-arrow", text: "→" }),
       el("span", { class: "mono", text: rule.ip }),
       el("span", { class: "rule-actions" },
-        el("button", {
-          type: "button", text: t("editRule"), onclick: () => {
-            lanDnsEditIndex = index;
-            $("lan-dns-domain").value = rule.domain;
-            $("lan-dns-ip").value = rule.ip;
-            $("lan-dns-add").textContent = t("save");
-            $("lan-dns-cancel").hidden = false;
-          },
+        iconButton("edit", `${t("editRule")}: ${rule.domain}`, () => {
+          lanDnsEditIndex = index;
+          $("lan-dns-domain").value = rule.domain;
+          $("lan-dns-ip").value = rule.ip;
+          $("lan-dns-add").textContent = t("save");
+          $("lan-dns-cancel").hidden = false;
         }),
-        el("button", {
-          type: "button", class: "danger", text: t("forget"),
-          "aria-label": t("deleteRule", { domain: rule.domain }),
-          onclick: () => {
-            dnsSettings.lan_dns_rewrites.splice(index, 1);
-            lanDnsDirty = true;
-            if (lanDnsEditIndex === index) resetLanDnsEditor();
-            else if (lanDnsEditIndex > index) lanDnsEditIndex--;
-            renderDns();
-          },
-        })))));
+        iconButton("forget", t("deleteRule", { domain: rule.domain }), () => {
+          dnsSettings.lan_dns_rewrites.splice(index, 1);
+          lanDnsDirty = true;
+          if (lanDnsEditIndex === index) resetLanDnsEditor();
+          else if (lanDnsEditIndex > index) lanDnsEditIndex--;
+          renderDns();
+        }, "danger")))));
 
-  $("rewrite-bypass-warning").hidden = !dnsRuntime?.iot.rewrite_bypass_warning;
+  renderDnsGateway();
+  renderDnsInfo("iot-dns-info", "iotDnsTitle", wifiDnsMode === "custom");
+  renderDnsInfo("lan-dns-info", "lanDnsTitle", dnsSettings.lan_dns_rewrites.length > 0);
+  $("wifi-dns-default").checked = wifiDnsMode === "default";
+  $("wifi-dns-custom").checked = wifiDnsMode === "custom";
+  $("wifi-dns-default").disabled = !dnsRuntime;
+  $("wifi-dns-custom").disabled = !dnsRuntime;
+  $("wifi-dns-custom-settings").hidden = wifiDnsMode !== "custom";
   const iot = dnsRuntime?.iot;
   $("iot-dns-status").textContent = iot
-    ? `${statusLabel(iot.status)} — ${iot.message}` : t("notChecked");
-  $("iot-dns-status").className = iot?.status === "working" ? "ok" : "bad";
+    ? iot.status === "working" ? t("wifiDnsWorking")
+      : iot.status === "unavailable" ? t("wifiDnsBridge")
+        : `${statusLabel(iot.status)} — ${iot.message}`
+    : t("notChecked");
+  $("iot-dns-status").className = iot?.status === "working" ? "ok" : iot ? "bad" : "";
   const lan = dnsRuntime?.lan;
   $("lan-dns-status").textContent = lan
-    ? `${statusLabel(lan.status)} — ${lan.message}` : t("notChecked");
+    ? lan.status === "running" ? t("lanDnsRunning")
+      : lan.status === "not_configured" ? t("statusNotConfigured")
+        : `${statusLabel(lan.status)} — ${lan.message}`
+    : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
-    : lan?.status === "not_configured" ? "" : "bad";
-  $("save-iot-dns").disabled = !iotDnsDirty;
-  $("save-lan-dns").disabled = !lanDnsDirty;
+    : !lan || lan.status === "not_configured" ? "" : "bad";
+  $("save-iot-dns").disabled = !dnsRuntime || !iotDnsDirty
+    || (wifiDnsMode === "custom" && !dnsSettings.dns_servers.length);
+  $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty;
 }
 
 async function saveDnsSettings(section) {
@@ -1119,6 +1174,8 @@ async function saveDnsSettings(section) {
     if (section === "iot") {
       iotDnsDirty = false;
       dnsSettings.dns_servers = [...dnsRuntime.settings.dns_servers];
+      customDnsDraft = [...dnsSettings.dns_servers];
+      wifiDnsMode = customDnsDraft.length ? "custom" : "default";
     } else {
       lanDnsDirty = false;
       dnsSettings.lan_dns_rewrites =
@@ -1165,6 +1222,8 @@ async function restoreDnsBackup(file) {
         dns_servers: [...dnsRuntime.settings.dns_servers],
         lan_dns_rewrites: dnsRuntime.settings.lan_dns_rewrites.map((rule) => ({ ...rule })),
       };
+      customDnsDraft = [...dnsSettings.dns_servers];
+      wifiDnsMode = customDnsDraft.length ? "custom" : "default";
       resetLanDnsEditor();
       renderDns();
       toast(t("dnsRestoreDone"));
@@ -1219,8 +1278,36 @@ function resetLanDnsEditor() {
   lanDnsEditIndex = null;
   $("lan-dns-domain").value = "";
   $("lan-dns-ip").value = "";
-  $("lan-dns-add").textContent = t("addRule");
+  $("lan-dns-add").textContent = t("addLanRewrite");
   $("lan-dns-cancel").hidden = true;
+}
+
+$("wifi-dns-default").addEventListener("change", () => {
+  customDnsDraft = [...dnsSettings.dns_servers];
+  dnsSettings.dns_servers = [];
+  wifiDnsMode = "default";
+  iotDnsDirty = true;
+  $("iot-dns-error").hidden = true;
+  renderDns();
+});
+$("wifi-dns-custom").addEventListener("change", () => {
+  renderDns();
+  confirmAction(t("iotDnsTitle"), t("wifiDnsConfirm"), t("wifiDnsConfirmButton"), () => {
+    wifiDnsMode = "custom";
+    dnsSettings.dns_servers = [...customDnsDraft];
+    iotDnsDirty = true;
+    renderDns();
+  });
+});
+for (const [id, title, text] of [
+  ["iot-dns-info", "iotDnsTitle", "wifiDnsInfo"],
+  ["lan-dns-info", "lanDnsTitle", "lanDnsInfo"],
+]) {
+  $(id).addEventListener("click", () => {
+    $("router-field-info-title").textContent = t(title);
+    $("router-field-info-text").textContent = t(text);
+    $("router-field-info").showModal();
+  });
 }
 
 $("iot-dns-form").addEventListener("submit", (event) => {
@@ -1239,6 +1326,7 @@ $("iot-dns-form").addEventListener("submit", (event) => {
     return;
   }
   dnsSettings.dns_servers.push(server);
+  customDnsDraft = [...dnsSettings.dns_servers];
   iotDnsDirty = true;
   input.value = "";
   error.hidden = true;
@@ -1532,10 +1620,12 @@ $("language").addEventListener("change", (event) => {
   applyTranslations();
   renderChannelOptions();
   if (state) render();
+  renderDns();
 });
 
 initializeRouterFieldHelp();
 applyTranslations();
+renderDns();
 refresh();
 setInterval(() => {
   // Don't redraw under an open dialog or a focused control

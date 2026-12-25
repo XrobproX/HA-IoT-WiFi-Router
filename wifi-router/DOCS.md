@@ -142,7 +142,7 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 ## Settings and migration
 
-Normal router settings are managed on the **Router** page. IoT DNS servers and
+Normal router settings are managed on the **Router** page. Wi-Fi DNS servers and
 LAN DNS rewrites remain separated on the **DNS** page. Existing DNS values are
 preserved in `/data/dns-settings.json`; device records and per-device rewrites
 remain in `/data/clients.json`.
@@ -239,14 +239,16 @@ Setting details:
 ## DNS rewrite
 
 Global DNS settings are managed on the **DNS** page in the app's web UI. The
-**IoT DNS** section configures the DNS servers given to Wi-Fi clients by DHCP.
-Leave the server list empty to distribute the IoT gateway. Custom DNS servers
-can bypass per-device rewrites; the web UI warns when any are configured.
+**Wi-Fi DNS** section configures the DNS servers given to Wi-Fi clients by DHCP.
+The recommended default distributes the router address in router mode, or the
+network gateway in bridge mode. Custom DNS servers can bypass per-device
+rewrites; the web UI warns before selecting them. Changes require saving.
 The DNS page also provides a separate backup and restore for these global DNS
 settings; device backups remain separate.
 
-The **LAN DNS** section manages rewrite rules for the wired home network. It is
-separate from IoT DNS and does not change Home Assistant's system DNS settings.
+The **LAN DNS rewrites** section manages rewrite rules for the wired home
+network. It is separate from Wi-Fi DNS and does not change Home Assistant's
+system DNS settings.
 The LAN listener answers only configured names and is not a general-purpose
 resolver.
 

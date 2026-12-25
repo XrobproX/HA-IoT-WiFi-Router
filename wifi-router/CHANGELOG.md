@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.0.1] Clearer DNS settings
+
+- Replace IoT DNS wording with Wi-Fi DNS and make the default router/gateway
+  choice explicit in the web interface.
+- Add a confirmation before switching to custom Wi-Fi DNS servers, clarify DNS
+  status text, and move diagnostics under Expert options.
+- Use edit and delete icons for LAN DNS rewrites and show help/warning icons
+  when DNS settings may affect rewrites.
+
 ## [2.0.0] Web-only configuration
 
 - **Breaking:** Remove all add-on configuration options. Manage router and DNS

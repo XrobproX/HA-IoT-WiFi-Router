@@ -1587,7 +1587,7 @@ class TestRouterDnsSettings(unittest.TestCase):
             replacement = unittest.mock.Mock()
             replacement.start.side_effect = OSError("dnsmasq failed")
             with unittest.mock.patch("router.Process", return_value=replacement):
-                with self.assertRaisesRegex(RuntimeError, "Could not apply IoT DNS"):
+                with self.assertRaisesRegex(RuntimeError, "Could not apply Wi-Fi DNS"):
                     router.update_dns_settings({
                         "dns_servers": ["1.1.1.1"],
                         "lan_dns_rewrites": [],

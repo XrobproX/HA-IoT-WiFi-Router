@@ -421,7 +421,7 @@ class Router:
                                   rollback_err)
                     else:
                         self.dnsmasq_error = str(err)
-                    raise RuntimeError(f"Could not apply IoT DNS settings: {err}") from err
+                    raise RuntimeError(f"Could not apply Wi-Fi DNS settings: {err}") from err
             if candidate["lan_dns_rewrites"] != previous["lan_dns_rewrites"]:
                 self._configure_lan_dns()
         self.on_change()
