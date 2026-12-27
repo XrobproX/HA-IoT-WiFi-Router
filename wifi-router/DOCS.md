@@ -39,12 +39,14 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
-2. Open the app's web UI, select a detected adapter on the
-   **Wi-Fi** page, set the Wi-Fi name and password, and choose **Apply and
-   test**. Keep the settings only after the access point starts successfully.
+2. Open the app's web UI, select a detected adapter on the **Wi-Fi** page, set the
+   Wi-Fi name and password, and choose **Apply and test**. Keep the settings only
+   after the access point starts successfully.
 3. The web UI is started independently from the access point. If no adapter is
-   available, connect one, refresh the adapter list and select it without
-   restarting the app.
+   available, connect one, search again with the button next to the adapter, and
+   select it, without restarting the app.
+
+Changing settings needs Supervisor 2026.11.0 or newer (see [Users](#users)).
 
 For the entities, install the Mosquitto broker app: the Wi-Fi Router finds it by
 itself.
@@ -73,7 +75,7 @@ loaded again.
 The devices get a network of their own, `192.168.50.x` by default, with Home
 Assistant (`192.168.50.1`) as their gateway and DNS server. What they reach beyond
 Home Assistant goes through NAT, with Home Assistant's address, as far as
-`client_internet` and `client_lan` allow it.
+the [access settings](#access-control) allow it.
 
 The network must differ from your LAN's, e.g. `192.168.50.1` when your LAN is
 `192.168.1.x`: the app refuses to start on a network that overlaps one of Home
@@ -106,16 +108,18 @@ consequences:
   **Network** page.
 - The Wi-Fi devices get no IPv6.
 
-`client_internet` and `client_lan` work as in router mode.
+The access settings work as in router mode.
 
 ## Access control
 
+The first three are under **Access** on the **Network** page, for all devices:
+
 | Setting | What it does |
 | --- | --- |
-| `client_internet` | The devices may reach the internet. Each device can be allowed or blocked on the page. |
-| `client_lan` | The devices may reach the LAN. The LAN can always reach the devices. |
-| `client_isolation` | The devices can't reach each other, neither on the Wi-Fi nor through Home Assistant. |
-| Block (on the page) | The device is disconnected, and can't connect again until unblocked. |
+| **Allow internet access** | The devices may reach the internet. A device follows this setting unless you choose **Always allow** or **Always block** for it. |
+| **Allow access to the home network** | The devices may reach the LAN. The LAN can always reach the devices. |
+| **Isolate Wi-Fi clients** | The devices can't reach each other, neither on the Wi-Fi nor through Home Assistant. |
+| **Block this device** (when editing a device) | The device is disconnected, and can't connect again until unblocked. |
 
 The app's firewall rules only handle traffic between the Wi-Fi and the LAN or the
 internet, in chains of their own (`WIFI-ROUTER`), and are removed when the app stops.
@@ -133,6 +137,8 @@ the Supervisor tells it, from Supervisor 2026.11.0 on. With an older or unknown
 version, everyone only sees the devices, and the page says so: update the
 Supervisor to change settings.
 
+### Deleting a device
+
 To delete a device, disconnect it and select **All** in the device overview.
 Use its delete button and confirm. Its settings and any block are removed, and
 it reappears if it connects again. To prevent an old DHCP lease from bringing it
@@ -146,15 +152,15 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 - **Connected clients**: the number of connected devices, with their names in the
   `clients` attribute;
 - **Access point**: on while the access point runs;
-- with `device_trackers` on, a device tracker for each device that has connected:
+- with **Publish device trackers to Home Assistant** on, under **Expert options** on
+  the **Wi-Fi** page, a device tracker for each device that has connected:
   _home_ while it is connected, with its IP and MAC address as attributes.
 
 ## Settings and migration
 
 Settings are managed on two pages: the radio on **Wi-Fi**; access, addresses and
-DNS on **Network**. Existing DNS values are
-preserved in `/data/dns-settings.json`; device records and per-device rewrites
-remain in `/data/clients.json`.
+DNS on **Network**. DNS settings are stored in `/data/dns-settings.json`; device
+records and per-device rewrites in `/data/clients.json`.
 
 **Breaking change in 2.0.0:** The app configuration options have been
 removed and are no longer imported. Installations with web-managed router and
@@ -168,13 +174,16 @@ warnings about old options still stored internally. Version 2.0.0 is marked as
 breaking to prevent automatic updates across it; manual updates can still skip
 versions and will not import the old options.
 
-- **Wi-Fi**: adapter, SSID, password, band, channel and, if Home Assistant has none set, country; under **Expert
-  options** the Zigbee channel, device trackers, extra `hostapd` lines and the
-  log level.
+- **Wi-Fi**: adapter, SSID, password, band, channel and, if Home Assistant has none
+  set, country; under **Expert options** the Zigbee channel, device trackers, extra
+  `hostapd` lines and the log level.
 - **Network**: internet, LAN and client-isolation policies; router/bridge mode,
-  address and DHCP range, with the lease duration, the connection to the home network and extra
-  `dnsmasq` lines under **Expert options**; DNS servers, LAN DNS rewrites and
-  DNS diagnostics.
+  address and DHCP range, with the lease duration, the connection to the home
+  network and extra `dnsmasq` lines under **Expert options**; DNS servers, LAN DNS
+  rewrites and DNS diagnostics.
+
+Addresses are checked while editing, with the reason below the field. When the
+network changes, the page names the devices whose reserved address no longer fits.
 
 **Apply and test** applies the card it is in: entries in other cards stay, and
 aren't applied with it. The Wi-Fi restarts, and a message on every page asks to
@@ -187,10 +196,10 @@ generated options, so that they can override them.
 If no adapter is selected or detected, the web UI remains available and the
 access point stays stopped until a valid adapter is selected and a confirmed
 start succeeds. A detected adapter whose AP mode cannot be checked is shown as
-unknown, not as supported. Successful operation is reported only after a
+**Unclear**, not as suitable. Successful operation is reported only after a
 confirmed hostapd start; the UI does not claim that every client can connect.
 
-Setting details:
+Setting details, by their names in the settings file:
 
 - `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
   `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are
@@ -233,9 +242,11 @@ Setting details:
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network. The page shows this range, and it follows `address` until you
   change it.
-- `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.
-- `upstream_interface` (**Connection to the home network**): the interface towards the LAN and the internet, by default
-  the one with the default route.
+- `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the
+  **Network** page.
+- `upstream_interface` (**Connection to the home network**): the host's interface
+  towards the LAN and the internet. **Automatic** uses the one with the default route;
+  only choose another one if the host has several connections and the wrong one is used.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
   override the app's, e.g. `ht_capab=[HT40+]` for hostapd.
 
@@ -270,15 +281,16 @@ can be restored too.
 
 - **`Could not connect to kernel driver`**: something else uses the Wi-Fi
   adapter, usually another access point app. Stop it, and restart this one.
-- **The devices can't reach the internet**: turn on `client_internet`, or allow
-  it for the device on the page.
+- **The devices can't reach the internet**: turn on **Allow internet access**
+  on the **Network** page, or allow it for the device.
 - **A device's web page doesn't open from the LAN**: in router mode, add the
   route to the devices' network on your router (see [Router](#router-default)).
 - **No signal strength**: the adapter and its driver may not report signal
   strength in access point mode. This can also affect onboard Raspberry Pi Wi-Fi.
 - **Devices drop or fail to connect**: the onboard Wi-Fi of Raspberry Pis handles
   few devices well. A USB adapter that supports access point mode is more reliable.
-  `log_level: debug` shows more of what hostapd does.
+  The log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
+  hostapd does.
 
 ## DNS rewrite
 
@@ -328,12 +340,13 @@ changed the router's address). The returned IPv4 address should be the rule's
 target. This checks the router directly; also run `nslookup api.example.com`
 without a server address to check the client's normal DNS path. A DNS cache
 may delay a change. Ordinary DNS must go to the Wi-Fi
-Router's gateway; a different `dns_servers` setting, a manually configured DNS
+Router's gateway; custom DNS servers on the **Network** page, a manually configured DNS
 server, or encrypted DNS such as DNS-over-HTTPS can bypass the rewrite. Some
 devices or apps use their own DNS or encrypted DNS and may therefore ignore it.
 
-The same edit dialog also contains the device's Internet setting, a block switch,
-and a Disconnect action. Settings are grouped under General, Network and Connection.
+The same edit dialog also contains the device's reserved address, its Internet
+setting, a block switch and a Disconnect action. Settings are grouped under General,
+Network and Connection.
 
 Each device's DNS mode and rules are stored by MAC address in
 `/data/clients.json` and survive app restarts. For selected devices, ordinary
@@ -346,7 +359,7 @@ with the client IP, hostname, record type, transport and rewritten address.
 Failed rewrites are logged at WARNING; unmatched queries are not logged by the
 proxy. The original answer is shown as `not determined`: the proxy answers
 directly without making an additional upstream DNS query. INFO entries require
-`log_level: info` or `debug`. A successful send does not prove that the client
+the log level **info** or **debug**. A successful send does not prove that the client
 received or used the answer.
 
 ### Devices without internet
@@ -365,8 +378,8 @@ may then report being offline. Devices with internet access are not affected.
 
 ## LAN DNS diagnostics
 
-The Network page reports the LAN listener state, and provides under **DNS diagnostics** three independent
-checks:
+The **Network** page reports the LAN listener state, and provides three independent
+checks under **DNS diagnostics**:
 
 1. A direct query to the LAN DNS listener for every configured rewrite.
 2. A query through Home Assistant's internal resolver at `172.30.32.3`, checking
@@ -388,7 +401,7 @@ for A queries and `NOERROR` with no answers for AAAA queries. Other query types
 and unrelated names receive DNS `REFUSED` and are not forwarded.
 
 If another service, such as AdGuard Home, already occupies that LAN address on
-port 53, the listener cannot start. The settings page reports the error and
+port 53, the listener cannot start. The **Network** page reports the error and
 keeps the configured rules so the listener can be retried after the conflict is
 resolved. DNS resolution alone does not ensure that the returned address is
 reachable; routing and service access must also be configured.
