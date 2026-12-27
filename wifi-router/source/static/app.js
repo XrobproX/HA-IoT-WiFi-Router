@@ -100,6 +100,10 @@ const TRANSLATIONS = {
     saved: "Saved",
     knownDevices: "Known devices",
     blocked: "Blocked",
+    deviceBlocked: "Blocked",
+    deviceBlockedText: "This device may not connect",
+    shortNoInternet: "No internet",
+    shortReserved: "Fixed IP",
     accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
     internet: "Internet",
     network: "Network",
@@ -356,6 +360,10 @@ const TRANSLATIONS = {
     saved: "Gespeichert",
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
+    deviceBlocked: "Gesperrt",
+    deviceBlockedText: "Dieses Gerät darf sich nicht verbinden",
+    shortNoInternet: "Kein Internet",
+    shortReserved: "IP fest",
     accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
     internet: "Internet",
     network: "Netzwerk",
@@ -418,16 +426,16 @@ const TRANSLATIONS = {
     disconnectHint: "Das Gerät kann sich automatisch wieder verbinden.",
     disconnectText: "{device} wird getrennt. Es kann sich automatisch wieder verbinden.",
     disconnectAction: "Trennen",
-    blockDeviceSetting: "Dieses Gerät blockieren",
+    blockDeviceSetting: "Dieses Gerät sperren",
     blockDeviceHint: "Verhindert, dass sich das Gerät verbindet.",
     forgetDevice: "Gerät löschen?",
-    forgetText: "Name, reservierte Adresse, Blockierung und Einstellungen werden entfernt. Das Gerät erscheint bei einer neuen Verbindung wieder.",
+    forgetText: "Name, reservierte Adresse, Sperre und Einstellungen werden entfernt. Das Gerät erscheint bei einer neuen Verbindung wieder.",
     forget: "Löschen",
     agoTemplate: "vor {duration}",
     never: "nie",
     noSearchResults: "Kein Gerät entspricht der Suche.",
     noConnected: "Kein Gerät ist verbunden.",
-    noBlocked: "Kein Gerät ist blockiert.",
+    noBlocked: "Kein Gerät ist gesperrt.",
     noKnown: "Noch kein Gerät hat sich verbunden.",
     channel: "Kanal",
     bridgedTo: "über {network} auf {upstream} verbunden",
@@ -628,9 +636,6 @@ const ICONS = {
   unblock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
   info: "M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z",
   warning: "M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16",
-  internet: "M16.36,14C16.44,13.34 16.5,12.68 16.5,12C16.5,11.32 16.44,10.66 16.36,10H19.74C19.9,10.64 20,11.31 20,12C20,12.69 19.9,13.36 19.74,14M14.59,19.56C15.19,18.45 15.65,17.25 15.97,16H18.92C17.96,17.65 16.43,18.93 14.59,19.56M14.34,14H9.66C9.56,13.34 9.5,12.68 9.5,12C9.5,11.32 9.56,10.65 9.66,10H14.34C14.43,10.65 14.5,11.32 14.5,12C14.5,12.68 14.43,13.34 14.34,14M12,19.96C11.17,18.76 10.5,17.43 10.09,16H13.91C13.5,17.43 12.83,18.76 12,19.96M8,8H5.08C6.03,6.34 7.57,5.06 9.4,4.44C8.8,5.55 8.35,6.75 8,8M5.08,16H8C8.35,17.25 8.8,18.45 9.4,19.56C7.57,18.93 6.03,17.65 5.08,16M4.26,14C4.1,13.36 4,12.69 4,12C4,11.31 4.1,10.64 4.26,10H7.64C7.56,10.66 7.5,11.32 7.5,12C7.5,12.68 7.56,13.34 7.64,14M12,4.03C12.83,5.23 13.5,6.57 13.91,8H10.09C10.5,6.57 11.17,5.23 12,4.03M18.92,8H15.97C15.65,6.75 15.19,5.55 14.59,4.44C16.43,5.07 17.96,6.34 18.92,8M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
-  noInternet: "M9.4 4.44C9.19 4.83 9 5.23 8.84 5.64L10.37 7.17C10.78 6.05 11.33 5 12 4.03C12.83 5.23 13.5 6.57 13.91 8H11.2L13.2 10H14.34C14.4 10.41 14.44 10.84 14.47 11.27L16.44 13.24C16.47 12.83 16.5 12.42 16.5 12C16.5 11.32 16.44 10.66 16.36 10H19.74C19.9 10.64 20 11.31 20 12S19.9 13.36 19.74 14H17.2L20.5 17.28C21.44 15.75 22 13.94 22 12C22 6.5 17.5 2 12 2C10.06 2 8.25 2.56 6.72 3.5L8.18 5C8.57 4.77 9 4.58 9.4 4.44M18.92 8H15.97C15.65 6.75 15.19 5.55 14.59 4.44C16.43 5.07 17.96 6.34 18.92 8M2.39 1.73L1.11 3L4.06 5.95C2.77 7.63 2 9.73 2 12C2 17.5 6.5 22 12 22C14.28 22 16.37 21.23 18.06 19.95L20.84 22.73L22.11 21.46L2.39 1.73M5.5 7.37L6.11 8H5.08C5.2 7.78 5.34 7.58 5.5 7.37M4.26 14C4.1 13.36 4 12.69 4 12S4.1 10.64 4.26 10H7.64C7.56 10.66 7.5 11.32 7.5 12S7.56 13.34 7.64 14H4.26M5.08 16H8C8.35 17.25 8.8 18.45 9.4 19.56C7.57 18.93 6.03 17.65 5.08 16M9.5 12C9.5 11.8 9.5 11.61 9.53 11.42L12.11 14H9.66C9.56 13.34 9.5 12.68 9.5 12M12 19.96C11.17 18.76 10.5 17.43 10.09 16H13.91C13.5 17.43 12.83 18.76 12 19.96M14.59 19.56C14.96 18.88 15.26 18.15 15.5 17.41L16.62 18.5C16 18.95 15.32 19.31 14.59 19.56Z",
-  pin: "M16,12V4H17V2H7V4H8V12L6,14V16H11.2V22H12.8V16H18V14L16,12Z",
   forget: "M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12z",
 };
 
@@ -761,16 +766,15 @@ function render() {
     : filter === "blocked" ? t("noBlocked") : t("noKnown");
 }
 
-// A symbol of the list on a phone. Tapping it says what it means.
-function symbol(name, label, extra = "") {
-  return el("span", { class: `symbol in-list ${extra}`, role: "img", "aria-label": label, title: label,
-    onclick: () => toast(label) }, icon(name));
+// A short label of the list on a phone. Tapping it says more.
+function badge(text, explanation, extra = "") {
+  return el("span", { class: `tag in-list ${extra}`, title: explanation, text, onclick: () => toast(explanation) });
 }
 
 function row(c) {
   const classes = [c.online ? "online" : "offline", c.blocked ? "blocked" : ""].join(" ");
   const name = el("div", { class: "name" }, c.name || t("unnamedDevice"));
-  if (c.blocked) name.append(el("span", { class: "tag bad", text: t("blocked") }));
+  if (c.blocked) name.append(el("span", { class: "tag bad in-table", text: t("deviceBlocked") }));
   const secondary = [c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : null, c.mac]
     .filter(Boolean).join(" · ");
   const device = el("div", { class: "device" }, el("span", { class: "dot" }),
@@ -778,16 +782,14 @@ function row(c) {
 
   const ip = el("span", { class: "mono", text: c.ip || "–" });
   const ipCell = el("td", { class: "ip-cell", "data-label": "IP" }, ip);
-  if (c.reserved_ip) ipCell.append(symbol("pin", t("reserved")), el("span", {
+  if (c.reserved_ip) ipCell.append(badge(t("shortReserved"), t("reserved")), el("span", {
     class: "tag in-table", title: t("reservedAddress"), text: t("reserved"),
   }));
   if (c.dns === "rewrite" && c.dns_rules?.length) {
     ipCell.append(el("span", {
       class: "tag in-table", title: t("dnsRewriteRules"), text: t("dnsRewrite"),
     }));
-    name.append(el("span", {
-      class: "tag in-list", title: t("dnsRewriteRules"), text: "DNS", onclick: () => toast(t("dnsRewriteRules")),
-    }));
+    ipCell.append(badge("DNS", t("dnsRewriteRules")));
   }
   const internetState = c.internet === "allow"
     ? { label: t("alwaysAllow"), full: t("internetAlwaysAllowed"), className: "ok" }
@@ -817,7 +819,9 @@ function row(c) {
       class: "internet-status",
       title: t("internetState"),
     }, el("span", { class: `tag in-table ${internetState.className}`, text: internetState.label }),
-      symbol(internetState.className === "ok" ? "internet" : "noInternet", internetState.full, internetState.className))),
+      // The internet access of a blocked device doesn't matter
+      c.blocked ? badge(t("deviceBlocked"), t("deviceBlockedText"), "bad")
+        : badge(t(internetState.className === "ok" ? "internet" : "shortNoInternet"), internetState.full, internetState.className))),
     actions);
 }
 
