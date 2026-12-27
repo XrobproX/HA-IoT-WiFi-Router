@@ -354,8 +354,16 @@ dialog .check-row { margin-top: 8px; }
   .page-intro { margin: 0 8px 16px; }
   .top, .stats { margin-bottom: 16px; }
   .top { align-items: flex-start; }
-  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat:last-child { grid-column: 1 / -1; }
+  /* Two flat rows: the three numbers, then internet and LAN */
+  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stat { grid-column: span 2; column-gap: 8px; padding: 8px; }
+  .stat-icon { grid-row: 1; width: 28px; height: 28px; padding: 5px; }
+  .stat .value { grid-row: 1; font-size: 16px; line-height: 20px; font-weight: 500; }
+  .stat .label { grid-row: 2; grid-column: 1 / -1; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400;
+    color: var(--secondary-text-color); }
+  .stat:has(.small) { grid-column: span 3; grid-template-columns: auto 1fr auto; }
+  .stat:has(.small) .label { grid-row: 1; grid-column: 2; margin: 0; font-size: 14px; color: inherit; }
+  .stat:has(.small) .value { grid-column: 3; font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
   .router-settings-grid, .dns-rule-form, .dns-rule-form.single { grid-template-columns: minmax(0, 1fr); }
   .dns-rule-form button { justify-self: start; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
