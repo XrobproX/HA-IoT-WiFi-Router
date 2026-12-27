@@ -218,6 +218,7 @@ const TRANSLATIONS = {
     restoreDone: "Restored: {areas}.",
     restoreCancelled: "The router settings were not kept, so nothing was restored.",
     restoreRestFailed: "The router settings are restored, but not the rest: {error}",
+    countryDetected: "Taken from Home Assistant. Please check it before applying.",
     adapterTitle: "Wi-Fi adapter",
     adapterHint: "Broadcasts the IoT Wi-Fi: the built-in Wi-Fi of your Home Assistant host, or e.g. a USB stick.",
     wifiTitle: "Wi-Fi network",
@@ -451,6 +452,7 @@ const TRANSLATIONS = {
     restoreDone: "Wiederhergestellt: {areas}.",
     restoreCancelled: "Die Router-Einstellungen wurden nicht behalten, daher wurde nichts wiederhergestellt.",
     restoreRestFailed: "Die Router-Einstellungen sind wiederhergestellt, der Rest nicht: {error}",
+    countryDetected: "Aus Home Assistant übernommen. Prüfe es bitte vor dem Anwenden.",
     adapterTitle: "WLAN-Adapter",
     adapterHint: "Sendet das IoT-WLAN aus: das interne WLAN deines Home-Assistant-Geräts oder z. B. ein USB-Stick.",
     wifiTitle: "WLAN-Netz",
@@ -490,6 +492,16 @@ function detectLanguage() {
     } catch { /* not set by Home Assistant */ }
   }
   return /^de([-_]|$)/i.test(detected || navigator.language) ? "de" : "en";
+}
+
+// The country in Home Assistant's general settings, or "" when it isn't known
+function detectCountry() {
+  try {
+    const { country } = homeAssistantDocument().querySelector("home-assistant").hass.config;
+    return countryCodes?.includes(country) ? country : "";
+  } catch {
+    return "";
+  }
 }
 
 let language = detectLanguage();
@@ -1017,7 +1029,10 @@ function fillRouterSettings(settings) {
       if (field.type === "checkbox") field.checked = Boolean(value);
       else if (Array.isArray(value)) field.value = value.join("\n");
       else if (key === "country_select" && typeof value === "string") {
-        field.value = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
+        const saved = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1];
+        // Only a suggestion for the first setup: a choice of the user stays
+        field.value = saved || detectCountry();
+        $("country-detected").hidden = Boolean(saved) || !field.value;
       } else field.value = value ?? "";
     }
   }
@@ -1116,7 +1131,10 @@ function initializeRouterFieldHelp() {
     renderAdapterStatus();
     refreshChannels();
   });
-  form.elements.country_select.addEventListener("change", refreshChannels);
+  form.elements.country_select.addEventListener("change", () => {
+    $("country-detected").hidden = true;
+    refreshChannels();
+  });
   form.elements.channel_24.addEventListener("change", renderChannelOptions);
   form.elements.channel_5.addEventListener("change", renderChannelOptions);
   $("router-field-info-close").addEventListener("click", () => $("router-field-info").close());
@@ -1134,7 +1152,10 @@ function collectRouterSettings(form) {
     } else if (field.name === "lease_hours") settings[field.name] = Number(field.value);
     else settings[field.name] = field.value.trim();
   }
-  if (!settings.country_select) settings.country_select = "none";
+  if (!settings.country_select || settings.country_select === "none") {
+    // Not on this form, or not chosen yet
+    settings.country_select = (form !== $("wifi-form") && detectCountry()) || "none";
+  }
   if (currentSettings?.country_select?.match(/^([A-Z]{2})(?: \(|$)/)?.[1]
       === settings.country_select) settings.country_select = currentSettings.country_select;
   if (!settings.zigbee_channel) settings.zigbee_channel = "none";

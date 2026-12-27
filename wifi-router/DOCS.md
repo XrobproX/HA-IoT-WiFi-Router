@@ -229,7 +229,8 @@ Setting details:
   passes only that code to Linux and hostapd; the adapter and Linux must support
   it. Previously saved web settings are retained. If an existing installation
   has `none`, its settings are retained but the access point will not start
-  until a country is selected on the Wi-Fi page.
+  until a country is selected on the Wi-Fi page. The page then suggests the country
+  from Home Assistant's general settings; a country already chosen isn't changed.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
 - `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.

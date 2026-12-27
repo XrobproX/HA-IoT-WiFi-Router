@@ -10,6 +10,7 @@
   the **Network** page (access, mode and addresses, DNS), each with a short
   explanation. All saved settings stay as they are.
 - The Wi-Fi adapter has its own section, with one sentence on whether it is suitable.
+- On the first setup, the country is preselected from Home Assistant's settings.
 - Each card is applied on its own, and keeps unsaved entries in the others.
 - The question whether to keep new settings shows on every page, also after
   reloading it.
