@@ -30,7 +30,7 @@ const TRANSLATIONS = {
     dhcpEnd: "DHCP end",
     leaseHours: "DHCP lease (hours)",
     upstreamInterface: "Connection to the home network",
-    uplinkAutomatic: "Automatic (recommended)",
+    uplinkAutomatic: "Automatic",
     uplinkMissing: "not found",
     hideSsid: "Hide SSID",
     allowInternet: "Allow internet access",
@@ -279,7 +279,7 @@ const TRANSLATIONS = {
     dhcpEnd: "DHCP-Ende",
     leaseHours: "DHCP-Lease (Stunden)",
     upstreamInterface: "Verbindung zum Heimnetz",
-    uplinkAutomatic: "Automatisch (empfohlen)",
+    uplinkAutomatic: "Automatisch",
     uplinkMissing: "nicht gefunden",
     hideSsid: "SSID verbergen",
     allowInternet: "Internetzugriff erlauben",
@@ -553,6 +553,27 @@ function followTheme() {
   window.addEventListener("pageshow", (event) => { if (event.persisted) { applyTheme(); observe(); } });
 }
 followTheme();
+
+// Home Assistant keeps the edges of the screen free, such as the home bar of a
+// phone, which leaves an empty strip below the tabs. Ask it to leave them to this
+// page. Older versions don't, and keep the space themselves.
+function useWholeScreen() {
+  const home = homeAssistantDocument();
+  if (!home) return;
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "home-assistant/properties") return;
+    const frame = window.frameElement;
+    const own = frame?.classList.contains("handle-safe-area");
+    for (const side of ["top", "right", "bottom", "left"]) {
+      // Home Assistant's own bar is above the page on a phone
+      const covered = side === "top" && frame?.getBoundingClientRect().top > 0;
+      const inset = own && !covered ? parseFloat(event.data.safeAreaInsets?.[side]) : 0;
+      document.documentElement.style.setProperty(`--safe-${side}`, `${inset || 0}px`);
+    }
+  });
+  window.parent.postMessage({ type: "home-assistant/subscribe-properties", handleSafeArea: true }, location.origin);
+}
+useWholeScreen();
 
 // The language of the Home Assistant user: German, or English for all others
 function detectLanguage() {
@@ -2246,6 +2267,7 @@ for (const tab of document.querySelectorAll(".tabs button")) {
   });
 }
 function showPage(page) {
+  window.scrollTo(0, 0);
   for (const button of document.querySelectorAll(".page-nav button")) {
     const active = button.dataset.page === page;
     button.classList.toggle("active", active);
