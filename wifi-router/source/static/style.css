@@ -354,6 +354,9 @@ dialog .check-row { margin-top: 8px; }
   .page-intro { margin: 0 8px 16px; }
   .top, .stats { margin-bottom: 16px; }
   .top { align-items: flex-start; }
+  /* The uptime next to the address, so that the devices start further up */
+  .meta span:nth-child(3) { order: 1; }
+  #devices-intro { display: none; }
   /* Two flat rows: the three numbers, then internet and LAN */
   .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .stat { grid-column: span 2; column-gap: 8px; padding: 8px; }
