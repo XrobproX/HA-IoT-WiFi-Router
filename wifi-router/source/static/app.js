@@ -623,6 +623,12 @@ function signalBars(dbm) {
   return el("span", { class: "num" }, bars, `${dbm} dBm`);
 }
 
+// "192.168.50.100 – 200", or both in full when more than the last number differs
+function addressRange([first, last]) {
+  const prefix = first.slice(0, first.lastIndexOf(".") + 1);
+  return `${first} – ${last.startsWith(prefix) ? last.slice(prefix.length) : last}`;
+}
+
 // Rendering
 
 function render() {
@@ -636,7 +642,7 @@ function render() {
       `${t("channel")} ${ap.channel}`].filter(Boolean).join(" · ") }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
-    el("span", { text: `DHCP ${ap.dhcp_range[0]} – ${ap.dhcp_range[1]}` }),
+    el("span", { text: `DHCP ${addressRange(ap.dhcp_range)}` }),
     ap.started_at ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
   );
   showStatus(ap.running ? "running" : "stopped", ap.running ? "ok" : "bad");

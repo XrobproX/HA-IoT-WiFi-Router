@@ -11,7 +11,8 @@
   explanation. All saved settings stay as they are.
 - The Wi-Fi adapter has its own section, with one sentence on whether it is suitable.
 - The Wi-Fi country comes from Home Assistant's general settings. The page only asks
-  for it when none is set there. The header shows its code.
+  for it when none is set there. The header shows its code,
+  and a shorter DHCP range.
 - Each card is applied on its own, and keeps unsaved entries in the others.
 - The question whether to keep new settings shows on every page, also after
   reloading it.
