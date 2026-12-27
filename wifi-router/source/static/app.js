@@ -219,7 +219,7 @@ const TRANSLATIONS = {
     restoreCancelled: "The router settings were not kept, so nothing was restored.",
     restoreRestFailed: "The router settings are restored, but not the rest: {error}",
     adapterTitle: "Wi-Fi adapter",
-    adapterHint: "The device in your Home Assistant host that broadcasts the IoT Wi-Fi, e.g. a USB stick.",
+    adapterHint: "Broadcasts the IoT Wi-Fi: the built-in Wi-Fi of your Home Assistant host, or e.g. a USB stick.",
     wifiTitle: "Wi-Fi network",
     adapterNone: "No adapter",
     adapterNoneText: "No Wi-Fi adapter found. Connect one, then search again.",
@@ -232,8 +232,6 @@ const TRANSLATIONS = {
     adapterUnsuitableText: "It can't broadcast a Wi-Fi of its own. Choose another one.",
     adapterInUse: "Used elsewhere",
     adapterInUseText: "Home Assistant may be connected to your network through it. If you use it here, that connection can drop.",
-    adapterRunning: "In use",
-    adapterRunningText: "It is broadcasting your IoT Wi-Fi.",
     adapterSuitable: "Suitable",
     adapterSuitableText: "It can broadcast a Wi-Fi of its own.",
     adapterUnknown: "Unclear",
@@ -454,7 +452,7 @@ const TRANSLATIONS = {
     restoreCancelled: "Die Router-Einstellungen wurden nicht behalten, daher wurde nichts wiederhergestellt.",
     restoreRestFailed: "Die Router-Einstellungen sind wiederhergestellt, der Rest nicht: {error}",
     adapterTitle: "WLAN-Adapter",
-    adapterHint: "Das Gerät an deinem Home Assistant, das das IoT-WLAN aussendet, z. B. ein USB-Stick.",
+    adapterHint: "Sendet das IoT-WLAN aus: das interne WLAN deines Home-Assistant-Geräts oder z. B. ein USB-Stick.",
     wifiTitle: "WLAN-Netz",
     adapterNone: "Kein Adapter",
     adapterNoneText: "Kein WLAN-Adapter gefunden. Schließe einen an und suche dann erneut.",
@@ -467,8 +465,6 @@ const TRANSLATIONS = {
     adapterUnsuitableText: "Er kann kein eigenes WLAN aussenden. Wähle einen anderen.",
     adapterInUse: "Anderweitig genutzt",
     adapterInUseText: "Home Assistant ist darüber vermutlich mit deinem Netzwerk verbunden. Nutzt du ihn hier, kann diese Verbindung abbrechen.",
-    adapterRunning: "In Betrieb",
-    adapterRunningText: "Er sendet gerade dein IoT-WLAN aus.",
     adapterSuitable: "Geeignet",
     adapterSuitableText: "Er kann ein eigenes WLAN aussenden.",
     adapterUnknown: "Unklar",
@@ -862,7 +858,8 @@ async function refreshAdapters() {
   }
 }
 
-// What an adapter's state means for the user: [name, color]
+// What an adapter's state means for the user: [name, color], or null for the
+// running one, as the top of the page shows that
 function adapterState(adapter) {
   if (!adapter.recognized) return ["adapterMissing", "bad"];
   if (!adapter.available) return ["adapterOff", "bad"];
@@ -870,14 +867,17 @@ function adapterState(adapter) {
   // While it is the access point, it has the app's own address
   if (adapter.host_connection_reasons.some((reason) => reason === "default_route"
       || (reason === "host_address" && !adapter.usable))) return ["adapterInUse", "bad"];
-  if (adapter.usable) return ["adapterRunning", "ok"];
+  if (adapter.usable) return null;
   return adapter.ap_mode_supported ? ["adapterSuitable", "ok"] : ["adapterUnknown", ""];
 }
 
 function renderAdapterStatus() {
   const adapter = adapterInventory.find(({ name }) => name === $("setting-interface").value);
-  const [name, color] = adapter ? adapterState(adapter) : ["adapterNone", "bad"];
-  $("adapter-status").hidden = !adapter && adapterInventory.length > 0;
+  const status = adapter ? adapterState(adapter)
+    : adapterInventory.length ? null : ["adapterNone", "bad"];
+  $("adapter-status").hidden = !status;
+  if (!status) return;
+  const [name, color] = status;
   $("adapter-status").replaceChildren(
     el("span", { class: `tag ${color}`, text: t(name) }),
     el("span", { text: t(`${name}Text`) }));
@@ -894,11 +894,14 @@ function renderAdapters(result) {
   select.replaceChildren(
     ...(adapterInventory.some(({ name }) => name === selected) ? []
       : [el("option", { value: "", text: t(adapterInventory.length ? "adapterChoose" : "adapterNone") })]),
-    ...adapterInventory.map((adapter) => el("option", {
-      value: adapter.name,
-      text: `${adapter.name} – ${t(adapterState(adapter)[0])}`,
-      disabled: !adapter.available,
-    })));
+    ...adapterInventory.map((adapter) => {
+      const status = adapterState(adapter);
+      return el("option", {
+        value: adapter.name,
+        text: status ? `${adapter.name} – ${t(status[0])}` : adapter.name,
+        disabled: !adapter.available,
+      });
+    }));
   select.value = adapterInventory.some(({ name }) => name === selected) ? selected : "";
   renderAdapterStatus();
 }
