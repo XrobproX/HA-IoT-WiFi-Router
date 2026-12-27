@@ -150,7 +150,7 @@ body:is(:has(#network-page:not([hidden])), :has(#system-page:not([hidden]))) .to
 .transaction-banner .buttons { margin-top: 8px; }
 
 /* Tiles */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 24px; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 24px; }
 .stat { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px; padding: 10px;
   background: var(--card-background-color); border: 1px solid var(--divider-color);
   border-radius: var(--ha-card-border-radius); }
@@ -327,20 +327,36 @@ dialog .check-row { margin-top: 8px; }
   max-width: calc(100vw - 32px); padding: 14px 16px; border-radius: 4px; background: #323232; color: #fff;
   box-shadow: 0 3px 8px #0005; }
 
-/* Narrow: one entry per device */
+/* Narrow: one entry per device, with its values in a row instead of a line each.
+   The host name and MAC address of a device with a name are in its settings. */
 @media (max-width: 760px) {
-  .clients thead { display: none; }
-  .clients, .clients tbody, .clients td { display: block; width: 100%; }
-  .clients tr { width: 100%; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--divider-color); display: grid;
-    grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .clients thead, .clients .details, .clients td:empty { display: none; }
+  .clients, .clients tbody { display: block; width: 100%; }
+  .clients tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 8px 12px 42px;
+    border-bottom: 1px solid var(--divider-color); }
   .clients tr:last-child { border-bottom: 0; }
-  .clients td, .clients td:first-child { height: auto; padding: 0; border: 0; }
-  .clients td.c-device { grid-column: 1; align-self: center; }
-  .clients td.actions { grid-column: 2; grid-row: 1; }
-  .clients td:not(.c-device):not(.actions) { grid-column: 1 / -1; padding-left: 26px; color: var(--secondary-text-color); }
-  .clients td[data-label]:not(:empty)::before { content: attr(data-label) ": "; }
-  .clients td.internet-cell { display: flex; align-items: center; gap: 6px; }
+  .clients td, .clients td:first-child { display: block; height: auto; padding: 0; border: 0;
+    color: var(--secondary-text-color); }
+  .clients td.c-device { flex: 0 0 calc(100% + 26px); margin-left: -26px; padding-right: 88px; color: inherit; }
+  .clients td.actions { position: absolute; top: 2px; right: 4px; }
+  .clients td.ip-cell { display: contents; }
+  .clients td.ip-cell > .mono { margin: 0; }
+  .clients td.ip-cell > .tag { order: 1; margin: 0; }
+  .clients tr.offline td.ip-cell > * { opacity: .6; }
+  .clients td.internet-cell { display: flex; align-items: center; gap: 4px; }
+  .clients td.internet-cell::before { content: ""; width: 16px; height: 16px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M16.36,14C16.44,13.34 16.5,12.68 16.5,12C16.5,11.32 16.44,10.66 16.36,10H19.74C19.9,10.64 20,11.31 20,12C20,12.69 19.9,13.36 19.74,14M14.59,19.56C15.19,18.45 15.65,17.25 15.97,16H18.92C17.96,17.65 16.43,18.93 14.59,19.56M14.34,14H9.66C9.56,13.34 9.5,12.68 9.5,12C9.5,11.32 9.56,10.65 9.66,10H14.34C14.43,10.65 14.5,11.32 14.5,12C14.5,12.68 14.43,13.34 14.34,14M12,19.96C11.17,18.76 10.5,17.43 10.09,16H13.91C13.5,17.43 12.83,18.76 12,19.96M8,8H5.08C6.03,6.34 7.57,5.06 9.4,4.44C8.8,5.55 8.35,6.75 8,8M5.08,16H8C8.35,17.25 8.8,18.45 9.4,19.56C7.57,18.93 6.03,17.65 5.08,16M4.26,14C4.1,13.36 4,12.69 4,12C4,11.31 4.1,10.64 4.26,10H7.64C7.56,10.66 7.5,11.32 7.5,12C7.5,12.68 7.56,13.34 7.64,14M12,4.03C12.83,5.23 13.5,6.57 13.91,8H10.09C10.5,6.57 11.17,5.23 12,4.03M18.92,8H15.97C15.65,6.75 15.19,5.55 14.59,4.44C16.43,5.07 17.96,6.34 18.92,8M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z'/%3E%3C/svg%3E") center / contain; }
   .toolbar-actions, input[type=search]:not(.x) { width: 100%; }
+  /* Two flat rows: the three numbers, then internet and LAN */
+  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .stat { grid-column: span 2; column-gap: 8px; padding: 8px; }
+  .stat-icon { grid-row: 1; width: 28px; height: 28px; padding: 5px; }
+  .stat .value { grid-row: 1; font-size: 16px; line-height: 20px; font-weight: 500; }
+  .stat .label { grid-row: 2; grid-column: 1 / -1; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400;
+    color: var(--secondary-text-color); }
+  .stat:has(.small) { grid-column: span 3; grid-template-columns: auto 1fr auto; }
+  .stat:has(.small) .label { grid-row: 1; grid-column: 2; margin: 0; font-size: 14px; color: inherit; }
+  .stat:has(.small) .value { grid-column: 3; font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
 }
 @media (max-width: 600px) {
   body, body:has(#page-nav:not([hidden])) { padding: 16px 8px 24px; }
@@ -357,16 +373,6 @@ dialog .check-row { margin-top: 8px; }
   /* The uptime next to the address, so that the devices start further up */
   .meta span:nth-child(3) { order: 1; }
   #devices-intro { display: none; }
-  /* Two flat rows: the three numbers, then internet and LAN */
-  .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .stat { grid-column: span 2; column-gap: 8px; padding: 8px; }
-  .stat-icon { grid-row: 1; width: 28px; height: 28px; padding: 5px; }
-  .stat .value { grid-row: 1; font-size: 16px; line-height: 20px; font-weight: 500; }
-  .stat .label { grid-row: 2; grid-column: 1 / -1; margin-top: 2px; font-size: 12px; line-height: 16px; font-weight: 400;
-    color: var(--secondary-text-color); }
-  .stat:has(.small) { grid-column: span 3; grid-template-columns: auto 1fr auto; }
-  .stat:has(.small) .label { grid-row: 1; grid-column: 2; margin: 0; font-size: 14px; color: inherit; }
-  .stat:has(.small) .value { grid-column: 3; font-size: 12px; font-weight: 400; color: var(--secondary-text-color); }
   .router-settings-grid, .dns-rule-form, .dns-rule-form.single { grid-template-columns: minmax(0, 1fr); }
   .dns-rule-form button { justify-self: start; }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }

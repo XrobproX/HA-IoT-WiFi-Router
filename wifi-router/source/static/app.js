@@ -757,10 +757,10 @@ function row(c) {
   const secondary = [c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : null, c.mac]
     .filter(Boolean).join(" · ");
   const device = el("div", { class: "device" }, el("span", { class: "dot" }),
-    el("div", {}, name, el("div", { class: "sub mono", text: secondary })));
+    el("div", {}, name, el("div", { class: `sub mono${c.name ? " details" : ""}`, text: secondary })));
 
   const ip = el("span", { class: "mono", text: c.ip || "–" });
-  const ipCell = el("td", { "data-label": "IP" }, ip);
+  const ipCell = el("td", { class: "ip-cell", "data-label": "IP" }, ip);
   if (c.reserved_ip) ipCell.append(el("span", {
     class: "tag", title: t("reservedAddress"), text: t("reserved"),
   }));
@@ -2041,7 +2041,7 @@ function openEdit(c) {
   $("edit-dns-rules").hidden = !form.dns.checked;
   $("edit-dns-warning").hidden = state.ap.mode !== "bridge" || !form.dns.checked;
   $("disconnect-row").hidden = !c.online || c.blocked;
-  $("edit-mac").textContent = `${c.mac}${c.ip ? " · " + c.ip : ""}`;
+  $("edit-mac").textContent = [c.hostname !== c.name && c.hostname, c.mac, c.ip].filter(Boolean).join(" · ");
   $("use-current").hidden = !c.ip;
   checkReservedIp();
   $("edit-error").hidden = true;
