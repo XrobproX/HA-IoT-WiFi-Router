@@ -175,6 +175,14 @@ const TRANSLATIONS = {
     editHint: "Possible: {range}. Empty = automatic. A connected device reconnects for it.",
     ipInvalid: "Enter a full IPv4 address, e.g. {example}.",
     ipOutside: "Not possible here. Choose an address from {range}.",
+    netmaskInvalid: "Not a netmask. 255.255.255.0 usually fits.",
+    netmaskSmall: "Too little room for devices. At most 255.255.255.248 is possible.",
+    addressReservedByNetwork: "This address stands for the network itself. Use e.g. {example}.",
+    rangeOrder: "The end must not be before the start.",
+    rangeIncludesRouter: "The range must not include the access point address {address}.",
+    rangeNeeded: "Needed in bridge mode: a free address of your home network that its router doesn't give out.",
+    leaseInvalid: "At least 1 hour, in full hours.",
+    reservedMismatch: "The reserved address of {devices} doesn't fit this network anymore. Change it on the Devices page afterwards.",
     ipRouter: "The Wi-Fi router uses this address itself. Choose another one.",
     ipReserved: "Already reserved for {device}. Choose another one.",
     ipInUse: "{device} is using this address at the moment. This device may only get it once it's free.",
@@ -417,6 +425,14 @@ const TRANSLATIONS = {
     editHint: "Möglich: {range}. Leer = automatisch. Ein verbundenes Gerät verbindet sich dafür neu.",
     ipInvalid: "Gib eine vollständige IPv4-Adresse ein, z. B. {example}.",
     ipOutside: "Hier nicht möglich. Wähle eine Adresse aus {range}.",
+    netmaskInvalid: "Das ist keine Netzmaske. Meist passt 255.255.255.0.",
+    netmaskSmall: "Zu wenig Platz für Geräte. Möglich ist höchstens 255.255.255.248.",
+    addressReservedByNetwork: "Diese Adresse steht für das Netz selbst. Nimm z. B. {example}.",
+    rangeOrder: "Das Ende darf nicht vor dem Start liegen.",
+    rangeIncludesRouter: "Der Bereich darf die Access-Point-Adresse {address} nicht enthalten.",
+    rangeNeeded: "Im Bridge-Modus nötig: eine freie Adresse aus deinem Heimnetz, die dessen Router nicht selbst vergibt.",
+    leaseInvalid: "Mindestens 1 Stunde, nur ganze Stunden.",
+    reservedMismatch: "Die reservierte Adresse von {devices} passt nicht mehr zu diesem Netz. Ändere sie danach auf der Seite Geräte.",
     ipRouter: "Diese Adresse nutzt der WLAN-Router selbst. Wähle eine andere.",
     ipReserved: "Schon für {device} reserviert. Wähle eine andere.",
     ipInUse: "{device} nutzt diese Adresse gerade. Dieses Gerät bekommt sie eventuell erst, wenn sie frei ist.",
@@ -1061,7 +1077,10 @@ function fillRouterSettings(settings) {
         });
       } else field.value = value ?? "";
     }
-    if (form === $("network-form")) showAutomaticRange();
+    if (form === $("network-form")) {
+      showAutomaticRange();
+      checkNetwork();
+    }
   }
   updateRouterFields();
 }
@@ -1091,6 +1110,92 @@ function showAutomaticRange() {
     if (!field.value.trim() || field.value.trim() === field.dataset.automatic) field.value = range[i];
     field.dataset.automatic = range[i];
   });
+}
+
+const ipNumber = (ip) => ip.split(".").reduce((sum, n) => sum * 256 + Number(n), 0);
+const ipText = (n) => [24, 16, 8, 0].map((bit) => Math.floor(n / 2 ** bit) % 256).join(".");
+
+// What is wrong with the network, as {field: message}: like parse() in config.py,
+// which has the final say
+function networkErrors(value) {
+  const errors = {};
+  if (!/^[1-9]\d*$/.test(value.lease_hours)) errors.lease_hours = t("leaseInvalid");
+  const invalid = (name, example) => {
+    if (!validIpv4(value[name])) errors[name] = t("ipInvalid", { example });
+    return Boolean(errors[name]);
+  };
+  const bridge = value.mode === "bridge";
+  let inNetwork = () => true;
+  if (bridge) {
+    for (const name of ["dhcp_start", "dhcp_end"]) if (!value[name]) errors[name] = t("rangeNeeded");
+  } else {
+    const size = validIpv4(value.netmask) ? 2 ** 32 - ipNumber(value.netmask) : 0;
+    if (!Number.isInteger(Math.log2(size))) errors.netmask = t("netmaskInvalid");
+    else if (size < 8) errors.netmask = t("netmaskSmall");
+    if (invalid("address", "192.168.50.1") || errors.netmask) return errors;
+    const ip = ipNumber(value.address);
+    const network = ip - (ip % size);
+    const [first, last] = [network + 1, network + size - 2];
+    if (ip < first || ip > last) {
+      errors.address = t("addressReservedByNetwork", { example: ipText(first) });
+      return errors;
+    }
+    inNetwork = (address) => ipNumber(address) >= first && ipNumber(address) <= last;
+    for (const name of ["dhcp_start", "dhcp_end"]) {
+      if (!value[name] || invalid(name, ipText(network + size / 2)) || inNetwork(value[name])) continue;
+      errors[name] = t("ipOutside", { range: addressRange([ipText(first), ipText(last)]) });
+    }
+  }
+  const automatic = bridge ? [] : automaticRange(value.address, value.netmask);
+  const start = value.dhcp_start || automatic[0];
+  const end = value.dhcp_end || automatic[1];
+  if (bridge) for (const name of ["dhcp_start", "dhcp_end"]) if (value[name]) invalid(name, "192.168.1.230");
+  if (errors.dhcp_start || errors.dhcp_end) return errors;
+  if (ipNumber(start) > ipNumber(end)) errors.dhcp_end = t("rangeOrder");
+  else if (!bridge && ipNumber(start) <= ipNumber(value.address) && ipNumber(value.address) <= ipNumber(end)) {
+    errors.dhcp_start = t("rangeIncludesRouter", { address: value.address });
+  }
+  return errors;
+}
+
+const CHECKED_NETWORK_FIELDS = ["address", "netmask", "dhcp_start", "dhcp_end", "lease_hours"];
+
+// Shows the errors below their fields. Returns the first field with one.
+function checkNetwork() {
+  const form = $("network-form");
+  const value = { mode: form.elements.mode.value };
+  for (const name of CHECKED_NETWORK_FIELDS) value[name] = form.elements[name].value.trim();
+  const errors = networkErrors(value);
+  for (const name of CHECKED_NETWORK_FIELDS) {
+    const field = form.elements[name];
+    field.setAttribute("aria-invalid", String(Boolean(errors[name])));
+    const wrapper = field.closest(".router-field");
+    let message = wrapper.querySelector(".form-error");
+    if (!message) wrapper.append(message = el("p", { class: "form-error", role: "alert" }));
+    message.textContent = errors[name] || "";
+    message.hidden = !errors[name];
+  }
+  const lost = Object.keys(errors).length ? [] : lostReservations(value);
+  $("network-reserved").hidden = !lost.length;
+  $("network-reserved").textContent = t("reservedMismatch", {
+    devices: lost.map((c) => c.name || c.mac).join(", "),
+  });
+  const first = CHECKED_NETWORK_FIELDS.find((name) => errors[name]);
+  return first && form.elements[first];
+}
+
+// The devices whose reserved address doesn't fit the network
+function lostReservations(value) {
+  let first = ipNumber(value.dhcp_start || "0.0.0.0");
+  let last = ipNumber(value.dhcp_end || "0.0.0.0");
+  if (value.mode !== "bridge") {
+    const size = 2 ** 32 - ipNumber(value.netmask);
+    const ip = ipNumber(value.address);
+    [first, last] = [ip - (ip % size) + 1, ip - (ip % size) + size - 2];
+  }
+  return (state?.clients || []).filter(({ reserved_ip: ip }) => ip
+    && (ipNumber(ip) < first || ipNumber(ip) > last
+      || (value.mode !== "bridge" && ip === value.address)));
 }
 
 function updateRouterFields() {
@@ -1185,6 +1290,11 @@ function initializeRouterFieldHelp() {
   for (const name of ["mode", "address", "netmask"]) {
     $("network-form").elements[name].addEventListener("change", showAutomaticRange);
   }
+  $("network-form").addEventListener("change", checkNetwork);
+  // Not while still typing, except to take back an error
+  $("network-form").addEventListener("input", (event) => {
+    if (event.target.getAttribute("aria-invalid") === "true") checkNetwork();
+  });
   form.elements.band.addEventListener("change", updateRouterFields);
   form.elements.interface.addEventListener("change", () => {
     renderAdapterStatus();
@@ -1260,6 +1370,11 @@ function showTransactionError(message) {
 async function submitRouterSettings(form, confirmHostRisk = false) {
   showSettingsError("", [form]);
   if (!currentSettings) return;
+  const wrong = form === $("network-form") && checkNetwork();
+  if (wrong) {
+    wrong.focus();
+    return;
+  }
   const request = {
     settings: collectRouterSettings(form),
     confirmed_start: true,
@@ -1931,9 +2046,6 @@ $("use-current").addEventListener("click", () => {
   if (editing && editing.ip) $("edit-form").reserved_ip.value = editing.ip;
   checkReservedIp();
 });
-
-const ipNumber = (ip) => ip.split(".").reduce((sum, n) => sum * 256 + Number(n), 0);
-const ipText = (n) => [24, 16, 8, 0].map((bit) => Math.floor(n / 2 ** bit) % 256).join(".");
 
 // The addresses a device can get: _check_ip() in clients.py
 function possibleAddresses() {

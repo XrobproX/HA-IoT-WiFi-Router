@@ -184,7 +184,7 @@
     <section class="card page-card">
       <h2 data-i18n="addressesTitle">Mode and addresses</h2>
       <p class="hint" data-i18n="addressesHint"></p>
-      <form class="settings-form" id="network-form">
+      <form class="settings-form" id="network-form" novalidate>
         <div class="router-settings-grid">
           <label><span data-i18n="mode">Network mode</span>
             <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
@@ -206,6 +206,7 @@
             <input name="lease_hours" type="number" min="1" required>
           </label>
         </div>
+        <p class="hint" id="network-reserved" role="status" hidden></p>
         <details class="expert-settings">
           <summary data-i18n="expertOptions">Expert options</summary>
           <label><span data-i18n="upstreamInterface">Upstream interface (optional)</span>
