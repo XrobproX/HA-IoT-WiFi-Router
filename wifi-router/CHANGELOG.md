@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.1.2] Dark page in the mobile app
+
+- Draw the page again right after it opens: in the mobile app, it could stay dark
+  until the next refresh, about 5 seconds later.
+
 ## [2.1.1] Fixes
 
 - Mark 2.1.0 as breaking, so that it isn't installed automatically across it:

@@ -1826,6 +1826,20 @@ setInterval(() => {
   // Don't redraw under an open dialog or a focused control
   if (!refreshesRunning && !document.querySelector("dialog[open]") && document.activeElement?.tagName !== "SELECT") refresh();
 }, 5000);
+
+// Home Assistant fades the page in once it has loaded. The mobile app can then
+// show nothing until something changes on the page, which was the next refresh:
+// have it drawn again right away. The opacity can't be told from 1.
+function redraw() {
+  document.body.style.opacity = "0.99";
+  setTimeout(() => { document.body.style.opacity = ""; }, 50);
+}
+function redrawSoon() {
+  for (const delay of [100, 400, 1000, 2000]) setTimeout(redraw, delay);
+}
+if (document.readyState === "complete") redrawSoon();
+else window.addEventListener("load", redrawSoon);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) redrawSoon(); });
 setInterval(() => {
   if (!$("dns-page").hidden && !document.querySelector("dialog[open]")
       && !["INPUT", "BUTTON"].includes(document.activeElement?.tagName)) refreshDns();
