@@ -1829,17 +1829,22 @@ setInterval(() => {
 
 // Home Assistant fades the page in once it has loaded. The mobile app can then
 // show nothing until something changes on the page, which was the next refresh:
-// have it drawn again right away. The opacity can't be told from 1.
+// have every frame drawn until the page is shown. The opacities look the same.
+let redrawUntil = Infinity;
+let redrawing = false;
 function redraw() {
-  document.body.style.opacity = "0.99";
-  setTimeout(() => { document.body.style.opacity = ""; }, 50);
+  redrawing = performance.now() < redrawUntil;
+  document.body.style.opacity = redrawing && document.body.style.opacity !== "0.99" ? "0.99" : "1";
+  if (redrawing) requestAnimationFrame(redraw);
 }
-function redrawSoon() {
-  for (const delay of [100, 400, 1000, 2000]) setTimeout(redraw, delay);
+function redrawFor(ms) {
+  redrawUntil = performance.now() + ms;
+  if (!redrawing) redraw();
 }
-if (document.readyState === "complete") redrawSoon();
-else window.addEventListener("load", redrawSoon);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) redrawSoon(); });
+redraw();
+if (document.readyState === "complete") redrawFor(1500);
+else window.addEventListener("load", () => redrawFor(1500));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) redrawFor(1500); });
 setInterval(() => {
   if (!$("dns-page").hidden && !document.querySelector("dialog[open]")
       && !["INPUT", "BUTTON"].includes(document.activeElement?.tagName)) refreshDns();

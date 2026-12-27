@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.1.3] No dark flash in the mobile app
+
+- Keep drawing the page while Home Assistant shows it, so that it doesn't turn
+  dark for a moment in the mobile app.
+
 ## [2.1.2] Dark page in the mobile app
 
 - Draw the page again right after it opens: in the mobile app, it could stay dark
