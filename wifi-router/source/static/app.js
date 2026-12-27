@@ -1372,6 +1372,8 @@ async function submitRouterSettings(form, confirmHostRisk = false) {
   if (!currentSettings) return;
   const wrong = form === $("network-form") && checkNetwork();
   if (wrong) {
+    const expert = wrong.closest("details");
+    if (expert) expert.open = true;
     wrong.focus();
     return;
   }

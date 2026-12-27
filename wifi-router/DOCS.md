@@ -172,7 +172,7 @@ versions and will not import the old options.
   options** the Zigbee channel, device trackers, extra `hostapd` lines and the
   log level.
 - **Network**: internet, LAN and client-isolation policies; router/bridge mode,
-  address, DHCP range and lease duration, with the upstream interface and extra
+  address and DHCP range, with the lease duration, the upstream interface and extra
   `dnsmasq` lines under **Expert options**; DNS servers, LAN DNS rewrites and
   DNS diagnostics.
 
