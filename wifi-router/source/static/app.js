@@ -139,14 +139,16 @@ const TRANSLATIONS = {
     addToLanFailed: "The device is saved, but the rule could not be added to the LAN DNS rewrites: {error}",
     stopped: "Stopped",
     unreachable: "Unreachable",
-    allowed: "Always allow",
+    allowed: "Allowed",
     unnamedDevice: "Unnamed device",
     reservedAddress: "Reserved address",
     reserved: "reserved",
     internetState: "Internet status",
     standardAllowed: "Standard (allowed)",
     standardBlocked: "Standard (blocked)",
-    defaultWithState: "Default (app: {state})",
+    defaultWithState: "Standard from “Network” ({state})",
+    internetFollows: "Follows “Allow internet access” on the Network page. If you change it there, it changes for this device too.",
+    internetOwn: "Applies to this device only, whatever is set on the Network page.",
     alwaysAllow: "Always allow",
     alwaysBlock: "Always block",
     renameDevice: "Rename or reserve an address",
@@ -373,14 +375,16 @@ const TRANSLATIONS = {
     onlyThisDevice: "Nur dieses Gerät",
     addToLanFailed: "Das Gerät ist gespeichert, aber die Regel konnte nicht in die LAN-DNS-Rewrites übernommen werden: {error}",
     unreachable: "Nicht erreichbar",
-    allowed: "Immer erlauben",
+    allowed: "Erlaubt",
     unnamedDevice: "Unbenanntes Gerät",
     reservedAddress: "Reservierte Adresse",
     reserved: "reserviert",
     internetState: "Internetstatus",
     standardAllowed: "Standard (erlaubt)",
     standardBlocked: "Standard (blockiert)",
-    defaultWithState: "Standard (App: {state})",
+    defaultWithState: "Standard aus „Netzwerk“ ({state})",
+    internetFollows: "Folgt „Internetzugriff erlauben“ auf der Seite Netzwerk. Änderst du es dort, gilt es auch für dieses Gerät.",
+    internetOwn: "Gilt nur für dieses Gerät, egal was auf der Seite Netzwerk eingestellt ist.",
     alwaysAllow: "Immer erlauben",
     alwaysBlock: "Immer blockieren",
     renameDevice: "Umbenennen oder Adresse reservieren",
@@ -531,11 +535,7 @@ function applyTranslations() {
     const button = wrapper.querySelector(".router-field-info-button");
     if (label && button) button.setAttribute("aria-label", `${label.textContent} – Info`);
   });
-  if (state && $("edit-form")?.internet) {
-    $("edit-form").internet.options[0].textContent = t("defaultWithState", {
-      state: state.ap.client_internet ? t("alwaysAllow") : t("alwaysBlock"),
-    });
-  }
+  if (state) renderInternetChoice();
 }
 const ICONS = {
   edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25M20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
@@ -1802,6 +1802,16 @@ function confirmAction(title, text, okLabel, action,
   dialog.showModal();
 }
 
+// Where the internet setting of the device comes from
+function renderInternetChoice() {
+  const field = $("edit-form").internet;
+  field.options[0].textContent = t("defaultWithState", {
+    state: (state.ap.client_internet ? t("allowed") : t("blocked")).toLowerCase(),
+  });
+  $("edit-internet-hint").textContent = t(field.value === "default" ? "internetFollows" : "internetOwn");
+}
+$("edit-form").internet.addEventListener("change", renderInternetChoice);
+
 function openEdit(c) {
   editing = c;
   const form = $("edit-form");
@@ -1809,9 +1819,7 @@ function openEdit(c) {
   form.device_name.placeholder = c.hostname || t("namePlaceholder");
   form.reserved_ip.value = c.reserved_ip || "";
   form.internet.value = c.internet || "default";
-  form.internet.options[0].textContent = t("defaultWithState", {
-    state: state.ap.client_internet ? t("alwaysAllow") : t("alwaysBlock"),
-  });
+  renderInternetChoice();
   form.dns.checked = c.dns === "rewrite";
   showDeviceDnsForm(false);
   form.blocked.checked = c.blocked;

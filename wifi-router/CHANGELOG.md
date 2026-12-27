@@ -13,6 +13,7 @@
 - The Wi-Fi country comes from Home Assistant's general settings. The page only asks
   for it when none is set there. The header shows its code,
   and a shorter DHCP range.
+- A device's internet setting says whether it follows the Network page.
 - The DHCP fields show the automatic range instead of being empty.
 - Each card is applied on its own, and keeps unsaved entries in the others.
 - The question whether to keep new settings shows on every page, also after
