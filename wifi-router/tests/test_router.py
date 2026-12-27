@@ -2402,7 +2402,7 @@ class TestWeb(unittest.TestCase):
         self.assertIn('DNS-Rewrite für dieses Gerät aktivieren', app)
         self.assertIn('deviceRewriteBridgeWarning', app)
         self.assertIn('id="refresh-adapters"', page)
-        self.assertIn("adapterApSupported", app)
+        self.assertIn('id="adapter-status"', page)
         for key in router_settings.SETTINGS_KEYS:
             self.assertEqual(page.count(f'name="{key}"'), 1 + (key == "passphrase"), key)
 

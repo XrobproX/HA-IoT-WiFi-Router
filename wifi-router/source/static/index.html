@@ -81,13 +81,20 @@
     <p class="page-intro" data-i18n="wifiIntro"></p>
     <section class="card page-card">
       <form class="settings-form" id="wifi-form">
+        <h2 data-i18n="adapterTitle">Wi-Fi adapter</h2>
+        <p class="hint" data-i18n="adapterHint"></p>
         <div class="router-settings-grid">
           <label><span data-i18n="wifiAdapter">Wi-Fi adapter</span>
             <select name="interface" id="setting-interface" required></select>
           </label>
-          <button type="button" class="secondary" id="refresh-adapters" data-i18n="refreshAdapters">
-            Refresh adapters
-          </button>
+        </div>
+        <p class="adapter-status" id="adapter-status" role="status" hidden></p>
+        <div class="card-actions">
+          <button type="button" class="secondary" id="refresh-adapters" data-i18n="refreshAdapters">Search again</button>
+        </div>
+        <p class="form-error" id="adapter-error" role="alert" hidden></p>
+        <h2 class="next-section" data-i18n="wifiTitle">Wi-Fi network</h2>
+        <div class="router-settings-grid">
           <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
             <input name="ssid" maxlength="32" required>
           </label>
@@ -147,8 +154,6 @@
               <option value="info">Info</option><option value="warning">Warning</option>
               <option value="error">Error</option></select></label>
         </details>
-        <div class="adapter-list" id="adapter-list"></div>
-        <p class="form-error" id="adapter-error" role="alert" hidden></p>
         <p class="form-error settings-error" role="alert" hidden></p>
         <p class="hint" data-i18n="routerSettingsHint"></p>
         <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>

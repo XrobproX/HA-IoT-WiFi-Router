@@ -7,24 +7,10 @@ const TRANSLATIONS = {
   en: {
     connected: "Connected",
     devicesPage: "Devices",
-    refreshAdapters: "Refresh adapters",
-    adapterRecognized: "Detected",
-    adapterMissing: "Not available",
-    adapterAvailable: "Available",
-    adapterNotAvailable: "Not available",
-    adapterAvailabilityUnknown: "Availability not verified",
-    adapterApSupported: "AP mode supported",
-    adapterApUnsupported: "AP mode not supported",
-    adapterApUnknown: "AP mode not verifiable",
-    adapterUntested: "Not tested",
-    adapterTestedNotRunning: "Tested, not currently running",
-    adapterUsable: "Successfully started before",
-    adapterHostRisk: "May be used for the Home Assistant host network",
-    adapterHostSafe: "No active host route or address detected",
+    refreshAdapters: "Search again",
     adapterInspectError: "Could not fully inspect host network usage: {error}",
-    adapterSupportError: "AP mode check unavailable: {error}",
     routerSettingsHint: "The Wi-Fi restarts briefly. Then confirm the new settings before the timer expires.",
-    wifiAdapter: "Wi-Fi adapter",
+    wifiAdapter: "Adapter to use",
     ssidLabel: "Wi-Fi name (SSID)",
     passphrase: "Wi-Fi password",
     band: "Wi-Fi band",
@@ -63,7 +49,6 @@ const TRANSLATIONS = {
     settingsKept: "Router settings saved.",
     settingsRolledBack: "Previous router settings restored.",
     transactionSeconds: "Automatic rollback in {seconds} seconds unless you keep these settings.",
-    adapterSelectUnavailable: "Saved adapter: {name} (not currently detected)",
     iotDnsTitle: "DNS servers",
     wifiDnsServers: "DNS servers for Wi-Fi devices",
     wifiDnsDefault: "Use the Wi-Fi router (recommended)",
@@ -233,28 +218,34 @@ const TRANSLATIONS = {
     restoreDone: "Restored: {areas}.",
     restoreCancelled: "The router settings were not kept, so nothing was restored.",
     restoreRestFailed: "The router settings are restored, but not the rest: {error}",
+    adapterTitle: "Wi-Fi adapter",
+    adapterHint: "The device in your Home Assistant host that broadcasts the IoT Wi-Fi, e.g. a USB stick.",
+    wifiTitle: "Wi-Fi network",
+    adapterNone: "No adapter",
+    adapterNoneText: "No Wi-Fi adapter found. Connect one, then search again.",
+    adapterChoose: "Choose an adapter",
+    adapterMissing: "Not found",
+    adapterMissingText: "Connect it and search again, or choose another one.",
+    adapterOff: "Turned off",
+    adapterOffText: "Its radio is blocked in the system.",
+    adapterUnsuitable: "Not suitable",
+    adapterUnsuitableText: "It can't broadcast a Wi-Fi of its own. Choose another one.",
+    adapterInUse: "Used elsewhere",
+    adapterInUseText: "Home Assistant may be connected to your network through it. If you use it here, that connection can drop.",
+    adapterRunning: "In use",
+    adapterRunningText: "It is broadcasting your IoT Wi-Fi.",
+    adapterSuitable: "Suitable",
+    adapterSuitableText: "It can broadcast a Wi-Fi of its own.",
+    adapterUnknown: "Unclear",
+    adapterUnknownText: "Whether it is suitable can't be checked. Just try it: if it fails, the previous settings come back.",
   },
   de: {
     connected: "Verbunden",
     devicesPage: "Geräte",
-    refreshAdapters: "Adapter aktualisieren",
-    adapterRecognized: "Erkannt",
-    adapterMissing: "Nicht verfügbar",
-    adapterAvailable: "Verfügbar",
-    adapterNotAvailable: "Nicht verfügbar",
-    adapterAvailabilityUnknown: "Verfügbarkeit nicht geprüft",
-    adapterApSupported: "AP-Modus unterstützt",
-    adapterApUnsupported: "AP-Modus nicht unterstützt",
-    adapterApUnknown: "AP-Modus nicht prüfbar",
-    adapterUntested: "Noch nicht getestet",
-    adapterTestedNotRunning: "Getestet, aktuell nicht gestartet",
-    adapterUsable: "Zuvor erfolgreich gestartet",
-    adapterHostRisk: "Könnte für die Netzwerkverbindung von Home Assistant verwendet werden",
-    adapterHostSafe: "Keine aktive Host-Route oder IP-Adresse erkannt",
+    refreshAdapters: "Erneut suchen",
     adapterInspectError: "Host-Netzwerknutzung nicht vollständig prüfbar: {error}",
-    adapterSupportError: "AP-Modus-Prüfung nicht verfügbar: {error}",
     routerSettingsHint: "Das WLAN startet dabei kurz neu. Bestätige die neuen Einstellungen danach vor Ablauf der Frist.",
-    wifiAdapter: "WLAN-Adapter",
+    wifiAdapter: "Verwendeter Adapter",
     ssidLabel: "WLAN-Name (SSID)",
     passphrase: "WLAN-Passwort",
     band: "WLAN-Band",
@@ -293,7 +284,6 @@ const TRANSLATIONS = {
     settingsKept: "Router-Einstellungen gespeichert.",
     settingsRolledBack: "Vorherige Router-Einstellungen wiederhergestellt.",
     transactionSeconds: "Automatischer Rollback in {seconds} Sekunden, falls du diese Einstellungen nicht bestätigst.",
-    adapterSelectUnavailable: "Gespeicherter Adapter: {name} (aktuell nicht erkannt)",
     iotDnsTitle: "DNS-Server",
     wifiDnsServers: "DNS-Server für WLAN-Geräte",
     wifiDnsDefault: "WLAN-Router verwenden (empfohlen)",
@@ -463,6 +453,26 @@ const TRANSLATIONS = {
     restoreDone: "Wiederhergestellt: {areas}.",
     restoreCancelled: "Die Router-Einstellungen wurden nicht behalten, daher wurde nichts wiederhergestellt.",
     restoreRestFailed: "Die Router-Einstellungen sind wiederhergestellt, der Rest nicht: {error}",
+    adapterTitle: "WLAN-Adapter",
+    adapterHint: "Das Gerät an deinem Home Assistant, das das IoT-WLAN aussendet, z. B. ein USB-Stick.",
+    wifiTitle: "WLAN-Netz",
+    adapterNone: "Kein Adapter",
+    adapterNoneText: "Kein WLAN-Adapter gefunden. Schließe einen an und suche dann erneut.",
+    adapterChoose: "Adapter auswählen",
+    adapterMissing: "Nicht gefunden",
+    adapterMissingText: "Schließe ihn an und suche erneut, oder wähle einen anderen.",
+    adapterOff: "Ausgeschaltet",
+    adapterOffText: "Der Funk ist im System gesperrt.",
+    adapterUnsuitable: "Nicht geeignet",
+    adapterUnsuitableText: "Er kann kein eigenes WLAN aussenden. Wähle einen anderen.",
+    adapterInUse: "Anderweitig genutzt",
+    adapterInUseText: "Home Assistant ist darüber vermutlich mit deinem Netzwerk verbunden. Nutzt du ihn hier, kann diese Verbindung abbrechen.",
+    adapterRunning: "In Betrieb",
+    adapterRunningText: "Er sendet gerade dein IoT-WLAN aus.",
+    adapterSuitable: "Geeignet",
+    adapterSuitableText: "Er kann ein eigenes WLAN aussenden.",
+    adapterUnknown: "Unklar",
+    adapterUnknownText: "Ob er geeignet ist, lässt sich nicht prüfen. Probiere ihn einfach aus: Klappt es nicht, gelten wieder die alten Einstellungen.",
   },
 };
 
@@ -851,65 +861,45 @@ async function refreshAdapters() {
   }
 }
 
+// What an adapter's state means for the user: [name, color]
+function adapterState(adapter) {
+  if (!adapter.recognized) return ["adapterMissing", "bad"];
+  if (!adapter.available) return ["adapterOff", "bad"];
+  if (adapter.ap_mode_supported === false) return ["adapterUnsuitable", "bad"];
+  // While it is the access point, it has the app's own address
+  if (adapter.host_connection_reasons.some((reason) => reason === "default_route"
+      || (reason === "host_address" && !adapter.usable))) return ["adapterInUse", "bad"];
+  if (adapter.usable) return ["adapterRunning", "ok"];
+  return adapter.ap_mode_supported ? ["adapterSuitable", "ok"] : ["adapterUnknown", ""];
+}
+
+function renderAdapterStatus() {
+  const adapter = adapterInventory.find(({ name }) => name === $("setting-interface").value);
+  const [name, color] = adapter ? adapterState(adapter) : ["adapterNone", "bad"];
+  $("adapter-status").hidden = !adapter && adapterInventory.length > 0;
+  $("adapter-status").replaceChildren(
+    el("span", { class: `tag ${color}`, text: t(name) }),
+    el("span", { text: t(`${name}Text`) }));
+}
+
 function renderAdapters(result) {
   adapterInventory = result.interfaces || [];
   const error = $("adapter-error");
   error.hidden = !result.error;
   if (result.error) error.textContent = t("adapterInspectError", { error: result.error });
-  $("adapter-list").replaceChildren(...result.interfaces.map((adapter) => {
-    const apStatus = adapter.ap_mode_supported === true ? t("adapterApSupported")
-      : adapter.ap_mode_supported === false ? t("adapterApUnsupported")
-        : t("adapterApUnknown");
-    const testedStatus = adapter.usable ? t("adapterUsable")
-      : adapter.tested ? t("adapterTestedNotRunning") : t("adapterUntested");
-    const items = [
-      el("span", { class: adapter.recognized ? "tag ok" : "tag bad",
-        text: adapter.recognized ? t("adapterRecognized") : t("adapterMissing") }),
-      el("span", {
-        class: adapter.availability_status === "available" ? "tag ok"
-          : adapter.availability_status === "unavailable" ? "tag bad" : "tag",
-        text: adapter.availability_status === "available" ? t("adapterAvailable")
-          : adapter.availability_status === "unavailable" ? t("adapterNotAvailable")
-            : t("adapterAvailabilityUnknown"),
-      }),
-      el("span", { class: adapter.ap_mode_supported === true ? "tag ok"
-        : adapter.ap_mode_supported === false ? "tag bad" : "tag",
-      text: apStatus }),
-      el("span", { class: adapter.usable ? "tag ok" : "tag", text: testedStatus }),
-      el("span", {
-        class: adapter.host_connection_risk ? "hint bad" : "hint",
-        text: adapter.host_connection_risk ? t("adapterHostRisk") : t("adapterHostSafe"),
-      }),
-    ];
-    if (adapter.support_error) {
-      items.push(el("p", { class: "hint", text: t("adapterSupportError", {
-        error: adapter.support_error,
-      }) }));
-    }
-    return el("div", { class: "adapter-card" },
-      el("strong", { class: "mono", text: adapter.name }),
-      el("div", { class: "adapter-statuses" }, ...items));
-  }));
   const select = $("setting-interface");
-  if (select) {
-    const selected = (editedForms.has($("wifi-form")) && select.value)
-      || currentSettings?.interface || select.value;
-    const options = adapterInventory.map((adapter) => el("option", {
+  const selected = (editedForms.has($("wifi-form")) && select.value)
+    || currentSettings?.interface || select.value;
+  select.replaceChildren(
+    ...(adapterInventory.some(({ name }) => name === selected) ? []
+      : [el("option", { value: "", text: t(adapterInventory.length ? "adapterChoose" : "adapterNone") })]),
+    ...adapterInventory.map((adapter) => el("option", {
       value: adapter.name,
-      text: adapter.available ? adapter.name : t("adapterSelectUnavailable", {
-        name: adapter.name,
-      }),
+      text: `${adapter.name} – ${t(adapterState(adapter)[0])}`,
       disabled: !adapter.available,
-    }));
-    if (selected && !adapterInventory.some((adapter) => adapter.name === selected)) {
-      options.unshift(el("option", {
-        value: selected, text: t("adapterSelectUnavailable", { name: selected }),
-        disabled: true,
-      }));
-    }
-    select.replaceChildren(...options);
-    if (selected) select.value = selected;
-  }
+    })));
+  select.value = adapterInventory.some(({ name }) => name === selected) ? selected : "";
+  renderAdapterStatus();
 }
 
 function settingsForms() {
@@ -1120,7 +1110,10 @@ function initializeRouterFieldHelp() {
   }
   $("network-form").elements.mode.addEventListener("change", updateRouterFields);
   form.elements.band.addEventListener("change", updateRouterFields);
-  form.elements.interface.addEventListener("change", refreshChannels);
+  form.elements.interface.addEventListener("change", () => {
+    renderAdapterStatus();
+    refreshChannels();
+  });
   form.elements.country_select.addEventListener("change", refreshChannels);
   form.elements.channel_24.addEventListener("change", renderChannelOptions);
   form.elements.channel_5.addEventListener("change", renderChannelOptions);
@@ -1965,6 +1958,7 @@ function updateLanguage() {
   if (countryCodes) renderCountries();
   applyTranslations();
   renderIntro();
+  if (adapterInventory.length) renderAdapters({ interfaces: adapterInventory });
   renderChannelOptions();
   if (state) render();
   renderDns();
