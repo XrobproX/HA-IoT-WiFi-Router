@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.3.1] Fixes for phones
+
+- No empty strip below the tabs on a phone, which reach the edge of the screen.
+- Switching to another tab starts at the top of its page.
+- The automatic connection to the home network fits its field on a phone.
+
 ## [2.3.0] The look of Home Assistant
 
 - The pages look like those of Home Assistant, and take over the colors of its
