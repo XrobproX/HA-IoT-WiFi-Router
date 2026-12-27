@@ -7,7 +7,9 @@ from dnsmasq import validate_domain, validate_ip
 
 REQUIRED = {"dns_servers", "lan_dns_rewrites"}
 # Settings added later, absent from older files and backups, and their defaults
-OPTIONAL = {"restrict_dns": False, "diagnostic_host": "", "diagnostic_port": 0}
+OPTIONAL = {"diagnostic_host": "", "diagnostic_port": 0}
+# The switch of 2.1.0, always on since: accepted in files and backups, not kept
+IGNORED = {"restrict_dns"}
 
 
 def normalize_dns_servers(value):
@@ -61,14 +63,13 @@ def _diagnostic_target(host, port):
 
 
 def normalize(data):
+    if isinstance(data, dict):
+        data = {key: value for key, value in data.items() if key not in IGNORED}
     if not isinstance(data, dict) or not REQUIRED <= set(data) <= REQUIRED | set(OPTIONAL):
         raise ValueError("dns settings: expected dns_servers and lan_dns_rewrites")
     data = {**OPTIONAL, **data}
-    if not isinstance(data["restrict_dns"], bool):
-        raise ValueError("restrict_dns: expected true or false")
     host, port = _diagnostic_target(data["diagnostic_host"], data["diagnostic_port"])
     return {
-        "restrict_dns": data["restrict_dns"],
         "diagnostic_host": host,
         "diagnostic_port": port,
         "dns_servers": normalize_dns_servers(data["dns_servers"]),

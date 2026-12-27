@@ -18,6 +18,7 @@ import firewall
 import hostapd
 import netsetup
 from clients import ClientStore, normalize_mac
+from router_settings import private_opener
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +81,6 @@ class Router:
         settings = self.dns_settings_store.get()
         self.cfg.dns_servers = settings["dns_servers"]
         self.cfg.lan_dns_rewrites = settings["lan_dns_rewrites"]
-        self.cfg.restrict_dns = settings["restrict_dns"]
         self.store = ClientStore(f"{data_dir}/clients.json")
         self.on_change = on_change or (lambda: None)
         self.lock = threading.RLock()
@@ -91,7 +91,7 @@ class Router:
         self.hostapd = None
         self.dnsmasq = None
         self.dns_proxy = None
-        # For the clients without internet access, when cfg.restrict_dns
+        # For the clients without internet access
         self.restricted_dns_proxy = None
         self.restricted_dns_error = None
         self.lan_dns_proxy = None
@@ -173,12 +173,12 @@ class Router:
                 str(cfg.gateway),
                 lambda address: self.store.dns_rewrite_rules_for_ip(address, self._leases))
             self.dns_proxy.start()
-            if cfg.restrict_dns:
-                self._start_restricted_dns()
+            self._start_restricted_dns()
         self._configure_lan_dns(host_addresses)
 
         self._write(self.paths["hostapd_conf"],
-                    hostapd.hostapd_conf(cfg, self.paths["ctrl_dir"], self.paths["deny"]))
+                    hostapd.hostapd_conf(cfg, self.paths["ctrl_dir"], self.paths["deny"]),
+                    private=True)
         self.hostapd = Process("hostapd", ["hostapd", self.paths["hostapd_conf"]])
         for attempt in range(1, 4):
             self.hostapd.start()
@@ -243,9 +243,11 @@ class Router:
             self._interface_prepared = False
 
     @staticmethod
-    def _write(path, text):
+    def _write(path, text, private=False):
+        """Replace a file. The others stay readable for dnsmasq, which reads
+        them again without root rights; private is for the Wi-Fi password."""
         tmp = f"{path}.tmp"
-        with open(tmp, "w") as f:
+        with open(tmp, "w", opener=private_opener if private else None) as f:
             f.write(text)
         os.replace(tmp, path)
 
@@ -427,19 +429,12 @@ class Router:
         with self.lock:
             previous = self.dns_settings_store.get()
             if (not isinstance(changes, dict) or not changes
-                    or set(changes) - dns_settings.REQUIRED - set(dns_settings.OPTIONAL)):
+                    or set(changes) - dns_settings.REQUIRED - set(dns_settings.OPTIONAL)
+                    - dns_settings.IGNORED):
                 raise ValueError("dns settings: missing or unexpected settings")
             candidate = dns_settings.normalize({**previous, **changes})
             if candidate == previous:
                 return self.dns_state()
-            restrict = candidate["restrict_dns"]
-            if (restrict and not self.restricted_dns_proxy and self.dns_proxy
-                    and not self._start_restricted_dns()):
-                error = self.restricted_dns_error
-                if not previous["restrict_dns"]:
-                    self.restricted_dns_error = None
-                raise RuntimeError("Could not start the DNS listener for devices without "
-                                   f"internet: {error}")
             self.dns_settings_store.save(candidate)
             self.cfg.dns_servers = candidate["dns_servers"]
             self.cfg.lan_dns_rewrites = candidate["lan_dns_rewrites"]
@@ -461,8 +456,6 @@ class Router:
                     self.dns_settings_store.save(previous)
                     self.cfg.dns_servers = previous["dns_servers"]
                     self.cfg.lan_dns_rewrites = previous["lan_dns_rewrites"]
-                    if not previous["restrict_dns"]:
-                        self._stop_restricted_dns()
                     try:
                         self._write(self.paths["dnsmasq_conf"],
                                     dnsmasq.dnsmasq_conf(
@@ -480,11 +473,6 @@ class Router:
                     raise RuntimeError(f"Could not apply Wi-Fi DNS settings: {err}") from err
             if candidate["lan_dns_rewrites"] != previous["lan_dns_rewrites"]:
                 self._configure_lan_dns()
-            if restrict != previous["restrict_dns"]:
-                self.cfg.restrict_dns = restrict
-                self._apply_firewall()
-                if not restrict:
-                    self._stop_restricted_dns()
         self.on_change()
         return self.dns_state()
 
@@ -493,7 +481,8 @@ class Router:
 
     def import_dns_settings(self, data):
         if (not isinstance(data, dict) or set(data) != {
-                "version", *dns_settings.REQUIRED} | (set(data) & set(dns_settings.OPTIONAL))
+                "version", *dns_settings.REQUIRED} | (
+                    set(data) & (set(dns_settings.OPTIONAL) | dns_settings.IGNORED))
                 or data.get("version") != 1):
             raise ValueError("DNS backup: expected a version 1 DNS settings file")
         # Older backups lack some settings: those stay as they are
@@ -574,7 +563,7 @@ class Router:
             log.warning("DNS proxy stopped, restarting")
             self.dns_proxy.stop()
             self.dns_proxy.start()
-        if self.cfg.restrict_dns and self.dns_proxy and not self.stopping.is_set() \
+        if self.dns_proxy and not self.stopping.is_set() \
                 and not (self.restricted_dns_proxy and self.restricted_dns_proxy.running()):
             self._stop_restricted_dns()
             self._start_restricted_dns()

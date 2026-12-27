@@ -58,6 +58,8 @@ def viewer_state(state):
 class Handler(BaseHTTPRequestHandler):
     allowed_clients = (INGRESS_CLIENT,)
     server_version = "WiFiRouter"
+    # Seconds without data after which a connection is closed
+    timeout = 30
 
     @property
     def router(self):
@@ -91,8 +93,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _body(self):
         length = int(self.headers.get("Content-Length") or 0)
-        if length > 65536:
-            raise ValueError("request too large")
+        if not 0 <= length <= 65536:
+            raise ValueError("invalid request size")
         data = json.loads(self.rfile.read(length) or b"{}")
         if not isinstance(data, dict):
             raise ValueError("expected a JSON object")
@@ -280,12 +282,20 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, {"ok": True})
 
 
+class Server(ThreadingHTTPServer):
+    def verify_request(self, request, client_address):
+        """Drop others than Home Assistant before they take a thread: the Wi-Fi
+        clients can reach this port."""
+        allowed = self.RequestHandlerClass.allowed_clients
+        return not allowed or client_address[0] in allowed
+
+
 def serve(router, host, port, allowed_clients=(INGRESS_CLIENT,), check_access=None):
     """Start the server in a thread; returns it.
 
     check_access(headers) returns {admin, verified}, by default from ingress."""
     handler = type("BoundHandler", (Handler,), {"allowed_clients": allowed_clients})
-    server = ThreadingHTTPServer((host, port), handler)
+    server = Server((host, port), handler)
     server.router = router
     server.check_access = check_access or access.IngressAccess()
     server.configured_interface = ""

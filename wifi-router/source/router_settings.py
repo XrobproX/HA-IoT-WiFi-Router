@@ -41,6 +41,14 @@ DEFAULTS = {
 }
 
 
+def private_opener(path, flags):
+    """For open(): a file only its owner can read, from the start."""
+    fd = os.open(path, flags, 0o600)
+    # The mode only applies to a new file
+    os.fchmod(fd, 0o600)
+    return fd
+
+
 class RouterSettingsStore:
     """Keep confirmed router settings separate from transient app options."""
 
@@ -91,10 +99,9 @@ class RouterSettingsStore:
     def _write(self, settings):
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         tmp = f"{self.path}.tmp"
-        with open(tmp, "w") as file:
+        with open(tmp, "w", opener=private_opener) as file:
             json.dump({"version": SETTINGS_VERSION, "settings": settings},
                       file, indent=1, sort_keys=True)
-        os.chmod(tmp, 0o600)
         os.replace(tmp, self.path)
 
     def get(self):

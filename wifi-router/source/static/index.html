@@ -75,7 +75,7 @@
       <div class="dns-section">
         <h2 data-i18n="routerSettings">WLAN router settings</h2>
         <p class="hint" data-i18n="routerSettingsHint">
-          Changes restart the Wi-Fi services, not the add-on. Confirm the working setup before the timer expires.
+          Changes restart the Wi-Fi services, not the app. Confirm the working setup before the timer expires.
         </p>
         <form id="router-settings-form">
           <div class="router-settings-grid">
@@ -220,12 +220,14 @@
         </div>
         <div id="wifi-dns-custom-settings" hidden>
           <div id="iot-dns-list" class="dns-rules"></div>
-          <form id="iot-dns-form" class="dns-rule-form">
-            <label><span data-i18n="dnsServer">DNS server IPv4 address</span>
-              <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1"
-                autocapitalize="none" spellcheck="false">
-            </label>
+          <button type="button" class="icon-btn add-rule" id="iot-dns-open" data-i18n-aria="addServer" aria-label="Add DNS server">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+          <form id="iot-dns-form" class="dns-rule-form single" hidden>
+            <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1" data-i18n-aria="dnsServer"
+              autocapitalize="none" spellcheck="false">
             <button type="submit" data-i18n="addServer">Add DNS server</button>
+            <button type="button" id="iot-dns-cancel" data-i18n="cancel">Cancel</button>
           </form>
           <p class="hint" data-i18n="wifiDnsCustomRequired">Add at least one DNS server before saving.</p>
         </div>
@@ -235,11 +237,7 @@
           <span id="iot-dns-status"></span>
         </div>
         <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
-        <label class="dns-toggle dns-restrict">
-          <input type="checkbox" id="restrict-dns">
-          <span data-i18n="restrictDns">Devices without internet only get local DNS</span>
-        </label>
-        <p class="hint" data-i18n="restrictDnsHint"></p>
+        <p class="hint dns-restrict" id="restrict-dns-hint" data-i18n="restrictDnsHint"></p>
         <p class="form-error" id="restrict-dns-error" role="alert" hidden></p>
       </div>
 
@@ -337,7 +335,7 @@
         <legend data-i18n="network">Network</legend>
         <label><span data-i18n="internet">Internet</span>
           <select name="internet">
-            <option value="default" data-i18n="defaultWithState">Default (add-on: blocked)</option>
+            <option value="default" data-i18n="defaultWithState">Default (app: blocked)</option>
             <option value="allow" data-i18n="alwaysAllow">Always allow</option>
             <option value="deny" data-i18n="alwaysBlock">Always block</option>
           </select>
@@ -378,7 +376,7 @@
       <p class="hint" id="edit-hint"></p>
       <p class="form-error" id="edit-error" hidden></p>
       <div class="buttons">
-        <button value="cancel" formnovalidate data-i18n="cancel">Cancel</button>
+        <button type="button" id="edit-cancel" data-i18n="cancel">Cancel</button>
         <button value="save" class="primary" data-i18n="save">Save</button>
       </div>
     </form>

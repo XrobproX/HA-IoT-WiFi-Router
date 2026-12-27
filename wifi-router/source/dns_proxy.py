@@ -17,6 +17,9 @@ MAX_REQUESTS = 128
 MAX_CLIENT_REQUESTS = 16
 # Seconds for a whole TCP request, or for an answer from upstream
 TIMEOUT = 3
+# Domains of home networks, which the LAN's DNS server may know. None can be
+# registered on the internet, but fritz.box, which is the router maker's.
+LOCAL_DOMAINS = ("lan", "home.arpa", "internal", "local", "localdomain", "home", "fritz.box")
 
 
 def parse_query(packet):
@@ -90,8 +93,8 @@ def lan_unmatched_response(packet, server, client_ip):
 
 
 def is_local_query(packet, network):
-    """Whether dnsmasq answers this query by itself, never asking a server on
-    the internet: names in .lan, plain names, and addresses of network."""
+    """Whether this query is about the home network, so that it can't carry data
+    to someone on the internet: LOCAL_DOMAINS, plain names, addresses of network."""
     query = parse_query(packet)
     if query is None:
         return False
@@ -102,7 +105,7 @@ def is_local_query(packet, network):
     if question[:-4].lower() != encoded or question[-2:] != b"\0\1" \
             or not re.fullmatch(r"[a-z0-9_.-]+", domain):
         return False
-    if labels[-1] == "lan":
+    if any(domain.endswith("." + local) for local in LOCAL_DOMAINS):
         return True
     if len(labels) == 1:
         return qtype in (1, 28)

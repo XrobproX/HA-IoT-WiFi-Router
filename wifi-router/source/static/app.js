@@ -9,8 +9,6 @@ const TRANSLATIONS = {
     devicesPage: "Devices",
     dnsPage: "DNS",
     routerPage: "Router",
-    wirelessAdapters: "Wireless adapters",
-    adapterDiscoveryHint: "Detection and AP-mode checks do not change adapter or host network settings.",
     refreshAdapters: "Refresh adapters",
     adapterRecognized: "Detected",
     adapterMissing: "Not available",
@@ -28,7 +26,7 @@ const TRANSLATIONS = {
     adapterInspectError: "Could not fully inspect host network usage: {error}",
     adapterSupportError: "AP mode check unavailable: {error}",
     routerSettings: "Wi-Fi router settings",
-    routerSettingsHint: "Changes restart Wi-Fi services, not the add-on. Confirm the new setup before the timer expires.",
+    routerSettingsHint: "Changes restart Wi-Fi services, not the app. Confirm the new setup before the timer expires.",
     wifiAdapter: "Wi-Fi adapter",
     ssidLabel: "Wi-Fi name (SSID)",
     passphrase: "Wi-Fi password",
@@ -95,8 +93,7 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4 address",
     servicePort: "Port",
     serviceInvalid: "Enter an IPv4 address and a port from 1 to 65535, or leave both empty.",
-    restrictDns: "Devices without internet only get local DNS",
-    restrictDnsHint: "They then resolve only local names (.lan) and their own DNS rewrites, so they can't send data out through DNS either. Some devices may report being offline. Router mode only.",
+    restrictDnsHint: "Devices without internet automatically get local DNS only, so they can't send data out through DNS either.",
     notChecked: "Not checked yet.",
     runDiagnostics: "Run diagnostics",
     noHaDnsChange: "Diagnostics do not change Home Assistant's DNS configuration.",
@@ -160,7 +157,6 @@ const TRANSLATIONS = {
     freeAddress: "Any free address",
     useCurrent: "Use current",
     dns: "DNS",
-    defaultDns: "Default DNS",
     dnsRewrite: "DNS Rewrite",
     dnsRewriteRules: "DNS rewrite rules",
     rulesPerDevice: "These rules apply only to this device.",
@@ -184,23 +180,18 @@ const TRANSLATIONS = {
     unnamedDevice: "Unnamed device",
     reservedAddress: "Reserved address",
     reserved: "reserved",
-    internetAccess: "Internet access",
     internetState: "Internet status",
     standardAllowed: "Standard (allowed)",
     standardBlocked: "Standard (blocked)",
-    defaultWithState: "Default (add-on: {state})",
+    defaultWithState: "Default (app: {state})",
     alwaysAllow: "Always allow",
     alwaysBlock: "Always block",
     renameDevice: "Rename or reserve an address",
     disconnectDevice: "Disconnect (it may reconnect)",
     disconnectText: "{device} will be disconnected. It may reconnect automatically.",
     disconnectAction: "Disconnect",
-    unblock: "Unblock",
-    blockDevice: "Block device?",
-    block: "Always block",
     blockDeviceSetting: "Block this device",
     blockDeviceHint: "Prevents the device from connecting.",
-    blockText: "{device} is disconnected and can't connect again until you unblock it.",
     forgetDevice: "Delete device?",
     forgetText: "Its name, reserved address, block and settings are removed. It shows up again if it reconnects.",
     forget: "Delete",
@@ -227,8 +218,6 @@ const TRANSLATIONS = {
     devicesPage: "Geräte",
     dnsPage: "DNS",
     routerPage: "Router",
-    wirelessAdapters: "WLAN-Adapter",
-    adapterDiscoveryHint: "Erkennung und AP-Modus-Prüfung ändern weder den Adapter noch die Netzwerkeinstellungen des Hosts.",
     refreshAdapters: "Adapter aktualisieren",
     adapterRecognized: "Erkannt",
     adapterMissing: "Nicht verfügbar",
@@ -246,7 +235,7 @@ const TRANSLATIONS = {
     adapterInspectError: "Host-Netzwerknutzung nicht vollständig prüfbar: {error}",
     adapterSupportError: "AP-Modus-Prüfung nicht verfügbar: {error}",
     routerSettings: "WLAN-Router-Einstellungen",
-    routerSettingsHint: "Änderungen starten die WLAN-Dienste neu, nicht das Add-on. Bestätige die neue Konfiguration vor Ablauf der Frist.",
+    routerSettingsHint: "Änderungen starten die WLAN-Dienste neu, nicht die App. Bestätige die neue Konfiguration vor Ablauf der Frist.",
     wifiAdapter: "WLAN-Adapter",
     ssidLabel: "WLAN-Name (SSID)",
     passphrase: "WLAN-Passwort",
@@ -313,8 +302,7 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4-Adresse",
     servicePort: "Port",
     serviceInvalid: "Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein oder lass beide Felder leer.",
-    restrictDns: "Geräte ohne Internet erhalten nur lokales DNS",
-    restrictDnsHint: "Sie lösen dann nur noch lokale Namen (.lan) und ihre eigenen DNS-Rewrites auf und können auch über DNS keine Daten nach außen senden. Manche Geräte melden dadurch möglicherweise, dass sie offline sind. Nur im Router-Modus.",
+    restrictDnsHint: "Geräte ohne Internet erhalten automatisch nur lokales DNS und können so auch darüber keine Daten nach außen senden.",
     notChecked: "Noch nicht geprüft.",
     runDiagnostics: "Diagnose starten",
     noHaDnsChange: "Die Diagnose ändert die DNS-Konfiguration von Home Assistant nicht.",
@@ -378,7 +366,6 @@ const TRANSLATIONS = {
     freeAddress: "Beliebige freie Adresse",
     useCurrent: "Aktuelle verwenden",
     dns: "DNS",
-    defaultDns: "Standard-DNS",
     dnsRewrite: "DNS-Rewrite",
     dnsRewriteRules: "DNS-Rewrite-Regeln",
     rulesPerDevice: "Diese Regeln gelten nur für dieses Gerät.",
@@ -402,23 +389,18 @@ const TRANSLATIONS = {
     unnamedDevice: "Unbenanntes Gerät",
     reservedAddress: "Reservierte Adresse",
     reserved: "reserviert",
-    internetAccess: "Internetzugriff",
     internetState: "Internetstatus",
     standardAllowed: "Standard (erlaubt)",
     standardBlocked: "Standard (blockiert)",
-    defaultWithState: "Standard (Add-on: {state})",
+    defaultWithState: "Standard (App: {state})",
     alwaysAllow: "Immer erlauben",
     alwaysBlock: "Immer blockieren",
     renameDevice: "Umbenennen oder Adresse reservieren",
     disconnectDevice: "Trennen (mögliche automatische Wiederverbindung)",
     disconnectText: "{device} wird getrennt. Es kann sich automatisch wieder verbinden.",
     disconnectAction: "Trennen",
-    unblock: "Entblocken",
-    blockDevice: "Gerät blockieren?",
-    block: "Immer blockieren",
     blockDeviceSetting: "Dieses Gerät blockieren",
     blockDeviceHint: "Verhindert, dass sich das Gerät verbindet.",
-    blockText: "{device} wird getrennt und kann erst nach dem Entblocken wieder verbinden.",
     forgetDevice: "Gerät löschen?",
     forgetText: "Name, reservierte Adresse, Blockierung und Einstellungen werden entfernt. Das Gerät erscheint bei einer neuen Verbindung wieder.",
     forget: "Löschen",
@@ -1020,7 +1002,7 @@ const ROUTER_FIELD_HELP = {
     device_trackers: "Publish device trackers through Home Assistant MQTT discovery.",
     hostapd_options: "Additional hostapd configuration lines, in order. Incorrect options can prevent startup.",
     dnsmasq_options: "Additional dnsmasq configuration lines, in order. Incorrect options can prevent startup.",
-    log_level: "Minimum severity of messages written to the add-on log.",
+    log_level: "Minimum severity of messages written to the app log.",
   },
   de: {
     interface: "Adapter für den Access Point. Beim Anwenden werden WLAN-Dienste neu gestartet.",
@@ -1045,7 +1027,7 @@ const ROUTER_FIELD_HELP = {
     device_trackers: "Gerätetracker über Home Assistant MQTT Discovery veröffentlichen.",
     hostapd_options: "Zusätzliche hostapd-Zeilen in Reihenfolge. Fehler können den Start verhindern.",
     dnsmasq_options: "Zusätzliche dnsmasq-Zeilen in Reihenfolge. Fehler können den Start verhindern.",
-    log_level: "Mindestschwere der Meldungen im Add-on-Protokoll.",
+    log_level: "Mindestschwere der Meldungen im App-Protokoll.",
   },
 };
 
@@ -1259,9 +1241,7 @@ function renderDns() {
     : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
     : !lan || lan.status === "not_configured" ? "" : "bad";
-  const restrict = $("restrict-dns");
-  restrict.checked = Boolean(dnsRuntime?.settings.restrict_dns);
-  restrict.disabled = !dnsRuntime || state?.ap?.mode === "bridge";
+  $("restrict-dns-hint").hidden = state?.ap?.mode === "bridge";
   $("restrict-dns-error").textContent = dnsRuntime?.restricted?.error || "";
   $("restrict-dns-error").hidden = !dnsRuntime?.restricted?.error;
   if (dnsRuntime && !diagnosticDirty) {
@@ -1272,17 +1252,6 @@ function renderDns() {
     || (wifiDnsMode === "custom" && !dnsSettings.dns_servers.length);
   $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty;
 }
-
-$("restrict-dns").addEventListener("change", async (event) => {
-  try {
-    dnsRuntime = await api("POST", "api/dns/settings", { restrict_dns: event.target.checked });
-    renderDns();
-    toast(t("saved"));
-  } catch (err) {
-    toast(err.message);
-    await refreshDns();
-  }
-});
 
 $("diagnostic-form").addEventListener("input", () => { diagnosticDirty = true; });
 $("diagnostic-form").addEventListener("submit", async (event) => {
@@ -1478,10 +1447,19 @@ $("iot-dns-form").addEventListener("submit", (event) => {
   dnsSettings.dns_servers.push(server);
   customDnsDraft = [...dnsSettings.dns_servers];
   iotDnsDirty = true;
-  input.value = "";
-  error.hidden = true;
+  showWifiDnsForm(false);
   renderDns();
 });
+
+function showWifiDnsForm(show) {
+  $("iot-dns-input").value = "";
+  $("iot-dns-error").hidden = true;
+  $("iot-dns-form").hidden = !show;
+  $("iot-dns-open").hidden = show;
+  if (show) $("iot-dns-input").focus();
+}
+$("iot-dns-open").addEventListener("click", () => showWifiDnsForm(true));
+$("iot-dns-cancel").addEventListener("click", () => showWifiDnsForm(false));
 $("save-iot-dns").addEventListener("click", () => saveDnsSettings("iot"));
 
 $("lan-dns-form").addEventListener("submit", (event) => {
@@ -1642,6 +1620,13 @@ function showDeviceDnsForm(show) {
 }
 $("edit-dns-open").addEventListener("click", () => showDeviceDnsForm(true));
 $("edit-dns-cancel").addEventListener("click", () => showDeviceDnsForm(false));
+$("edit-cancel").addEventListener("click", () => $("edit").close());
+// Enter adds the rule; elsewhere in the dialog it saves the device
+$("edit-dns-form").addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+  event.preventDefault();
+  $("dns-add-rule").click();
+});
 
 function offerLanRule({ domain, ip }) {
   const current = lanRules.find((rule) => rule.domain === domain)?.ip;
