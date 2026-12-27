@@ -32,9 +32,13 @@ def forward_rules(cfg, upstream, internet_overrides):
     ap = cfg.interface
     reject = ["-j", "REJECT", "--reject-with", "icmp-port-unreachable"]
     rules = [
-        # Replies, both ways: to the clients, and from them to the LAN
+        # Replies, both ways: to the clients, and from them to the LAN.
+        # From the clients only for connections the other side opened (REPLY):
+        # each packet of a connection a client opened goes through the rules
+        # below, so that blocking it also stops the connections it has open.
         ["-i", upstream, "-o", ap, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT"],
-        ["-i", ap, "-o", upstream, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED", "-j", "ACCEPT"],
+        ["-i", ap, "-o", upstream, "-m", "conntrack", "--ctstate", "RELATED,ESTABLISHED",
+         "--ctdir", "REPLY", "-j", "ACCEPT"],
     ]
     # The LAN may always reach the clients, e.g. to open a device's web page:
     # client_lan is about the clients reaching the LAN. In router mode, this
@@ -74,6 +78,10 @@ def dns_rules(cfg, dns_rewrite_macs):
     return rules
 
 
+class FirewallError(RuntimeError):
+    """The rules could not be set: the clients must not get on the network."""
+
+
 class Firewall:
     def __init__(self, iptables="iptables", run=None):
         self.iptables = iptables
@@ -81,12 +89,16 @@ class Firewall:
 
     @staticmethod
     def _subprocess(args):
-        return subprocess.run(args, capture_output=True, text=True).returncode == 0
+        try:
+            return subprocess.run(args, capture_output=True, text=True).returncode == 0
+        except OSError as err:
+            log.warning(f"{args[0]}: {err}")
+            return False
 
     def _ipt(self, *args, check=True):
         ok = self._run([self.iptables, "-w", *args])
         if not ok and check:
-            log.warning(f"iptables {' '.join(args)} failed")
+            raise FirewallError(f"firewall: {self.iptables} {' '.join(args)} failed")
         return ok
 
     def _chain(self, table, chain, parent, rules):
@@ -99,6 +111,7 @@ class Firewall:
             self._ipt("-t", table, "-I", parent, "1", "-j", chain)
 
     def apply(self, cfg, upstream, internet_overrides, dns_rewrite_macs=()):
+        """Set all the rules. Raises FirewallError when one can't be set."""
         self._chain("filter", FORWARD_CHAIN, "FORWARD", forward_rules(cfg, upstream, internet_overrides))
         self._chain("nat", NAT_CHAIN, "POSTROUTING", nat_rules(cfg, upstream))
         self._chain("nat", DNS_CHAIN, "PREROUTING", dns_rules(cfg, dns_rewrite_macs))

@@ -1,6 +1,6 @@
 ---
 name: Wi-Fi Router
-version: 2.0.1
+version: 2.1.0
 breaking_versions:
   - 2.0.0
 slug: wifi-router
@@ -30,5 +30,7 @@ ingress: true
 ingress_port: 8199
 panel_icon: mdi:router-wireless
 panel_title: Wi-Fi Router
+# Everyone sees the devices; the app itself keeps the rest to administrators
+panel_admin: false
 options: {}
 schema: false

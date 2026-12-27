@@ -29,7 +29,9 @@
 
   <div class="error-banner" id="error" hidden></div>
 
-  <nav class="page-nav" id="page-nav" aria-label="Pages">
+  <div class="error-banner" id="access-note" data-i18n="accessUnverified" hidden></div>
+
+  <nav class="page-nav" id="page-nav" aria-label="Pages" hidden>
     <button type="button" class="active" data-page="devices" data-i18n="devicesPage">Devices</button>
     <button type="button" data-page="router" data-i18n="routerPage">Router</button>
     <button type="button" data-page="dns" data-i18n="dnsPage">DNS</button>
@@ -53,7 +55,7 @@
       </div>
       <div class="toolbar-actions">
         <input type="search" id="search" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="search">
-        <button type="button" class="icon-btn settings-button" id="config-menu"
+        <button type="button" class="icon-btn settings-button" id="config-menu" hidden
           aria-label="Device configuration" data-i18n-aria="deviceConfiguration">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94L14.38 2.8a.49.49 0 0 0-.49-.4h-3.84a.49.49 0 0 0-.49.4L9.2 5.32c-.58.24-1.12.56-1.62.94L5.19 5.3a.49.49 0 0 0-.61.22L2.66 8.84a.49.49 0 0 0 .12.64l2.03 1.58c-.05.31-.08.64-.08.94s.03.63.08.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.31.61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.52c.04.24.24.4.49.4h3.84c.25 0 .45-.16.49-.4l.36-2.52c.58-.24 1.12-.56 1.62-.94l2.39.96c.24.09.49 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.02-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>
         </button>

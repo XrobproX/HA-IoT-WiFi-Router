@@ -85,6 +85,7 @@ class Router:
         self.lock = threading.RLock()
         self.stopping = threading.Event()
         self.firewall = None
+        self.firewall_failed = False
         self.upstream = None
         self.hostapd = None
         self.dnsmasq = None
@@ -154,6 +155,9 @@ class Router:
                      f"LAN {'allowed' if cfg.client_lan else 'blocked'} "
                      f"(using {self.firewall.iptables})")
             self._apply_firewall()
+        else:
+            log.warning("No upstream interface yet: the firewall is set up when there is a "
+                        "default route")
 
         self._write(self.paths["dnsmasq_conf"],
                     dnsmasq.dnsmasq_conf(cfg, self.paths["leases"], self.paths["hosts"],
@@ -440,10 +444,52 @@ class Router:
         })
 
     def _apply_firewall(self):
-        if self.firewall:
+        """Set the clients' firewall rules. When that fails, turns the Wi-Fi off
+        (supervise() retries) and raises: no clients without their rules."""
+        if not self.firewall:
+            return
+        try:
             self.firewall.apply(self.cfg, self.upstream,
                                 self.store.internet_overrides(self.cfg.client_internet),
                                 self.store.dns_rewrite_macs())
+        except firewall.FirewallError as err:
+            self.firewall_failed = True
+            self.error = f"{err}; Wi-Fi is off until the rules can be set"
+            log.error(self.error)
+            if self.hostapd:
+                self.hostapd.stop()
+            raise
+        if self.firewall_failed:
+            self.firewall_failed = False
+            self.error = None
+            log.info("Firewall rules set again")
+
+    def _check_upstream(self):
+        """Follow the default route: the firewall rules name the interface."""
+        if self.cfg.upstream_interface or not self.started_at or self.stopping.is_set():
+            return
+        try:
+            upstream = netsetup.default_route_interface()
+        except OSError as err:
+            log.debug(f"Could not read the default route: {err}")
+            return
+        # Without a default route, keep the rules for the previous one
+        if not upstream or upstream in (self.upstream, self.cfg.interface):
+            return
+        if self.cfg.mode == "bridge":
+            raise RuntimeError(f"bridge mode: the upstream interface changed from {self.upstream} "
+                               f"to {upstream}, restart the app")
+        log.warning(f"Upstream interface is now {upstream} (was {self.upstream or 'none'}): "
+                    "updating the firewall")
+        with self.lock:
+            self.upstream = upstream
+            if not self.firewall:
+                self.firewall = firewall.Firewall(firewall.detect_iptables())
+            if self.lan_dns_proxy:
+                self.lan_dns_proxy.stop()
+                self.lan_dns_proxy = None
+            self._lan_dns_retry_at = 0.0
+            self._apply_firewall()
 
     # Running
 
@@ -453,6 +499,14 @@ class Router:
 
     def supervise(self):
         """Restart a daemon that stopped. Raises when one keeps failing."""
+        try:
+            self._check_upstream()
+            if self.firewall_failed and not self.stopping.is_set():
+                with self.lock:
+                    self._apply_firewall()
+        except firewall.FirewallError:
+            # Logged; the Wi-Fi stays off, try again next time
+            return
         for proc in (self.dnsmasq, self.hostapd):
             if proc and not proc.running() and not self.stopping.is_set():
                 quick = time.monotonic() - proc.started < 60
@@ -499,7 +553,9 @@ class Router:
     def poll(self):
         """Refresh the connected stations and the leases."""
         try:
-            stations = self.ctrl.stations()
+            # Anyone in range can associate; only those with the password are authorized
+            stations = {mac: sta for mac, sta in self.ctrl.stations().items()
+                        if sta.get("authorized", True)}
         except OSError as err:
             log.debug(f"hostapd control: {err}")
             stations = {}

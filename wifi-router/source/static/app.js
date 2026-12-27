@@ -125,6 +125,7 @@ const TRANSLATIONS = {
     dnsRestoreDone: "DNS settings restored.",
     knownDevices: "Known devices",
     blocked: "Blocked",
+    accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
     internet: "Internet",
     network: "Network",
     general: "General",
@@ -334,6 +335,7 @@ const TRANSLATIONS = {
     dnsRestoreDone: "DNS-Einstellungen wiederhergestellt.",
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
+    accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
     internet: "Internet",
     network: "Netzwerk",
     general: "Allgemein",
@@ -553,7 +555,8 @@ function render() {
   $("ssid").textContent = ap.ssid;
   document.title = `${ap.ssid} · Wi-Fi Router`;
   const meta = $("meta");
-  meta.replaceChildren(
+  meta.hidden = !access?.admin;
+  if (access?.admin) meta.replaceChildren(
     el("span", { text: `${ap.interface} · ${ap.band} GHz · ${t("channel")} ${ap.channel}` }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
@@ -619,7 +622,7 @@ function row(c) {
   const connected = c.online ? duration(c.connected_time) : ago(c.last_seen);
   const traffic = c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}` : "";
 
-  const actions = el("td", { class: "actions" },
+  const actions = !access?.admin ? el("td", { class: "actions" }) : el("td", { class: "actions" },
     iconButton("edit", t("renameDevice"), () => openEdit(c)),
     !c.online ? iconButton("forget", t("forget"), () => confirmAction(t("forgetDevice"),
       t("forgetText"), t("forget"), () => forget(c)), "danger") : null,
@@ -654,8 +657,20 @@ async function api(method, path, body) {
   return data;
 }
 
+// {admin, verified}: only administrators may change anything. The server
+// enforces it; this only hides what the user can't use.
+let access = null;
+
+async function loadAccess() {
+  access = await api("GET", "api/access");
+  $("page-nav").hidden = !access.admin;
+  $("config-menu").hidden = !access.admin;
+  $("access-note").hidden = access.verified;
+}
+
 async function refresh() {
   try {
+    if (!access?.verified) await loadAccess();
     state = await api("GET", "api/state");
     render();
     if (!$("dns-page").hidden) renderDnsGateway();

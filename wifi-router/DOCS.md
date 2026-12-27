@@ -124,6 +124,19 @@ consequences:
 The app's firewall rules only handle traffic between the Wi-Fi and the LAN or the
 internet, in chains of their own (`WIFI-ROUTER`), and are removed when the app stops.
 
+Blocking also applies to the connections a device already has open. If a firewall
+rule can't be set, the Wi-Fi is turned off, and the app tries again every 30 seconds.
+In bridge mode, the access point stops when the default route moves to another
+interface: restart the app then.
+
+### Users
+
+Home Assistant administrators can use the whole page. Other users only see the
+devices, without actions or settings. The app recognizes administrators by what
+the Supervisor tells it, from Supervisor 2026.11.0 on. With an older or unknown
+version, everyone only sees the devices, and the page says so: update the
+Supervisor to change settings.
+
 To delete a device, disconnect it and select **All** in the device overview.
 Use its delete button and confirm. Its settings and any block are removed, and
 it reappears if it connects again. To prevent an old DHCP lease from bringing it
@@ -365,7 +378,7 @@ python3 source/simulate.py
 Open <http://127.0.0.1:8199>. The simulator includes connected, offline and blocked
 devices; renaming, reserving addresses, blocking, disconnecting and forgetting devices
 all work in memory and reset when the simulator stops. Use `--host` or `--port` to
-change the address.
+change the address, and `--viewer` to see what users who aren't administrators see.
 
 The device overview shows the effective Internet state next to the IP address.
 The label remains neutral; only the status badge is colored green or red.

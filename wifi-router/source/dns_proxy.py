@@ -6,10 +6,16 @@ import socket
 import socketserver
 import struct
 import threading
+import time
 
 log = logging.getLogger(__name__)
 PORT = 5353
 UPSTREAM_PORT = 53
+# Requests handled at once, per listener and per client; more are dropped
+MAX_REQUESTS = 128
+MAX_CLIENT_REQUESTS = 16
+# Seconds for a whole TCP request, or for an answer from upstream
+TIMEOUT = 3
 
 
 def parse_query(packet):
@@ -106,9 +112,14 @@ def _log_rewrite(packet, response, client_ip, protocol, success):
         log.warning(message, *args)
 
 
-def _recv_exact(sock, size):
+def _recv_exact(sock, size, deadline=None):
     data = b""
     while len(data) < size:
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("timed out")
+            sock.settimeout(remaining)
         chunk = sock.recv(size - len(data))
         if not chunk:
             break
@@ -142,12 +153,14 @@ class _UDPHandler(socketserver.BaseRequestHandler):
 class _TCPHandler(socketserver.BaseRequestHandler):
     def handle(self):
         try:
-            self.request.settimeout(3)
-            length = _recv_exact(self.request, 2)
+            # For the whole request, or a slow client could keep its thread busy
+            deadline = time.monotonic() + TIMEOUT
+            length = _recv_exact(self.request, 2, deadline)
             if len(length) != 2:
                 return
             size = struct.unpack("!H", length)[0]
-            packet = _recv_exact(self.request, size)
+            packet = _recv_exact(self.request, size, deadline)
+            self.request.settimeout(TIMEOUT)
         except OSError:
             log.warning("[DNS] TCP request read failed: client=%s", self.client_address[0])
             return
@@ -182,31 +195,73 @@ class _Server(socketserver.ThreadingMixIn):
         self._rules = rules
         self._upstream = upstream
         self.forward_unmatched = forward_unmatched
+        self._active = {}
+        self._active_lock = threading.Lock()
+
+    def _acquire(self, client_ip):
+        with self._active_lock:
+            count = self._active.get(client_ip, 0)
+            if count >= MAX_CLIENT_REQUESTS or sum(self._active.values()) >= MAX_REQUESTS:
+                return False
+            self._active[client_ip] = count + 1
+            return True
+
+    def _release(self, client_ip):
+        with self._active_lock:
+            self._active[client_ip] -= 1
+            if not self._active[client_ip]:
+                del self._active[client_ip]
+
+    def process_request(self, request, client_address):
+        if not self._acquire(client_address[0]):
+            log.debug("[DNS] Too many requests, dropped one: client=%s", client_address[0])
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            # The thread did not start
+            self._release(client_address[0])
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._release(client_address[0])
 
     def rules(self, address):
         return self._rules(address)
 
     def forward(self, packet):
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(3)
+            deadline = time.monotonic() + TIMEOUT
             try:
-                sock.sendto(packet, self._upstream)
-                return sock.recv(65535)
+                # Connected: the kernel drops packets from anyone but the upstream
+                sock.connect(self._upstream)
+                sock.send(packet)
+                while (remaining := deadline - time.monotonic()) > 0:
+                    sock.settimeout(remaining)
+                    response = sock.recv(65535)
+                    if response[:2] == packet[:2]:
+                        return response
+                raise TimeoutError("timed out")
             except OSError as err:
                 log.warning(f"DNS upstream failed: {err}")
                 return None
 
     def forward_tcp(self, packet):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            sock.settimeout(3)
+            sock.settimeout(TIMEOUT)
             try:
+                deadline = time.monotonic() + TIMEOUT
                 sock.connect(self._upstream)
                 sock.sendall(struct.pack("!H", len(packet)) + packet)
-                length = _recv_exact(sock, 2)
+                length = _recv_exact(sock, 2, deadline)
                 if len(length) != 2:
                     return None
                 size = struct.unpack("!H", length)[0]
-                data = _recv_exact(sock, size)
+                data = _recv_exact(sock, size, deadline)
                 return data if len(data) == size else None
             except OSError as err:
                 log.warning(f"DNS upstream failed: {err}")
