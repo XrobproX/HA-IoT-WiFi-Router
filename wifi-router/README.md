@@ -37,7 +37,7 @@ host and manage connected devices from its web UI.
    device list. If no adapter is available, connect one and refresh the adapter
    list without restarting the app.
 
-**Upgrading to 2.0.0:** Add-on options are no longer imported. Back up or
+**Upgrading to 2.0.0:** App options are no longer imported. Back up or
 record your settings before updating; installations without web-managed router
 or DNS settings will need to configure them again.
 

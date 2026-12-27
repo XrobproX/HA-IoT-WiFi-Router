@@ -1,0 +1,42 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: wifi-router
+    steps:
+      - uses: actions/checkout@v5
+      - name: Unit tests
+        run: python3 -m unittest discover tests -v
+      - name: Check the JavaScript syntax
+        run: node --check source/static/app.js
+      - name: Firewall with real IPv6 traffic
+        run: sudo tests/ipv6_traffic.sh
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the image
+        run: docker build -t wifi-router wifi-router
+      - name: Check its programs and imports
+        run: |
+          docker run --rm --entrypoint sh wifi-router -ec '
+            for command in hostapd dnsmasq ip iw nmcli iptables-nft iptables-legacy \
+                ip6tables-nft ip6tables-legacy; do
+              command -v "$command"
+            done
+            cd /opt/wifi-router
+            /opt/venv/bin/python3 -c "import main, paho.mqtt.client"'

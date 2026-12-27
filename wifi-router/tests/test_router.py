@@ -1,5 +1,6 @@
 """Tests of the parts that don't need a Wi-Fi adapter. Run: python3 -m unittest discover tests"""
 
+import http.client
 import ipaddress
 import json
 import os
@@ -46,7 +47,7 @@ def cfg(**options):
 
 def dns_values(**values):
     """The global DNS settings, by default as on a new installation."""
-    return {"dns_servers": [], "lan_dns_rewrites": [], "restrict_dns": False,
+    return {"dns_servers": [], "lan_dns_rewrites": [],
             "diagnostic_host": "", "diagnostic_port": 0, **values}
 
 
@@ -375,9 +376,11 @@ BSS 00:11:22:33:44:66(on wlan0)
                 router.start()
                 router.stop()
 
-            self.assertEqual(proxy.call_count, 2)
+            self.assertEqual(proxy.call_count, 3)
             self.assertEqual(proxy.call_args_list[0].args[0], "192.168.50.1")
-            lan_proxy = proxy.call_args_list[1]
+            # The one for devices without internet
+            self.assertEqual(proxy.call_args_list[1].kwargs["port"], firewall.RESTRICTED_DNS_PORT)
+            lan_proxy = proxy.call_args_list[2]
             self.assertEqual(lan_proxy.args[0], "192.168.1.10")
             self.assertEqual(lan_proxy.kwargs, {"port": 53, "forward_unmatched": False})
             self.assertEqual(lan_proxy.args[1]("192.168.1.20"), options.lan_dns_rewrites)
@@ -943,10 +946,10 @@ class TestDnsSettings(unittest.TestCase):
                            {"diagnostic_host": "nas", "diagnostic_port": 80},
                            {"diagnostic_host": "192.168.1.2", "diagnostic_port": 65536},
                            {"diagnostic_host": "192.168.1.2", "diagnostic_port": "80"},
-                           {"restrict_dns": "yes"}, {"unknown": 1}):
+                           {"unknown": 1}):
                 with self.subTest(values=values), self.assertRaises(ValueError):
                     store.save(dns_values(**values))
-            saved = dns_values(diagnostic_host="192.168.1.2", diagnostic_port=80, restrict_dns=True)
+            saved = dns_values(diagnostic_host="192.168.1.2", diagnostic_port=80)
             store.save(saved)
             self.assertEqual(dns_settings.DnsSettingsStore(path, cfg()).get(), saved)
             router = Router(cfg(), data_dir=directory, run_dir=directory)
@@ -1261,7 +1264,8 @@ class TestDnsProxy(unittest.TestCase):
         self.assertFalse(dns_proxy.is_local_query(b"junk", network))
 
     def test_restricted_proxy_forwards_only_local_queries(self):
-        for name, forwarded in (("lamp.lan", True), ("example.com", False)):
+        for name, forwarded in (("lamp.lan", True), ("nas.fritz.box", True), ("ha.home.arpa", True),
+                                ("example.com", False), ("notfritz.box", False), ("x.box", False)):
             packet = self.query(name)
             handler, server, sock = self.handler(
                 "UDP", packet, [], lambda p: dns_proxy.is_local_query(
@@ -1349,7 +1353,7 @@ class TestFirewall(unittest.TestCase):
         self.assertTrue(all(r[-1] == "ACCEPT" for r in rules if "-d" in r))
 
     def test_dns_rewrite_rules(self):
-        rules = firewall.dns_rules(cfg(), ["aa:00:00:00:00:01"])
+        rules = firewall.dns_rules(cfg(client_internet=True), ["aa:00:00:00:00:01"])
         self.assertEqual(len(rules), 2)
         self.assertEqual(rules[0][0:5], ["-i", "wlan0", "-d", "192.168.50.1", "-p"])
         self.assertIn(["-i", "wlan0", "-d", "192.168.50.1", "-p", "udp", "--dport", "53",
@@ -1380,7 +1384,6 @@ class TestFirewall(unittest.TestCase):
             return [(rule[rule.index("--mac-source") + 1] if "--mac-source" in rule else "*",
                      rule[-1].rpartition(":")[2]) for rule in rules]
         config_ = cfg(client_internet=True)
-        config_.restrict_dns = True
         rules = firewall.dns_rules(config_, [denied, other], {denied: False})
         self.assertEqual(summary(rules), [(denied, "5354")] * 4 + [(other, "5353")] * 2)
         # Whatever DNS server the client asks, but not mDNS
@@ -1390,6 +1393,39 @@ class TestFirewall(unittest.TestCase):
         rules = firewall.dns_rules(config_, [allowed, other], {allowed: True})
         self.assertEqual(summary(rules), [(allowed, "5353")] * 2 + [(allowed, "RETURN")]
                          + [("*", "5354")] * 4)
+
+    def test_ipv6_is_blocked(self):
+        self.assertEqual(firewall.ipv6_rules(cfg(client_isolation=True), "end0"), [
+            ["-i", "wlan0", "-o", "wlan0", "-j", "DROP"],
+            ["-i", "wlan0", "-o", "end0", "-j", "DROP"],
+            ["-i", "end0", "-o", "wlan0", "-j", "DROP"]])
+        self.assertEqual(firewall.ipv6_rules(cfg(), None), [])
+        calls = []
+
+        def run(args):
+            calls.append(args)
+            return not args[0].startswith("ip6tables") and args[4] != "-C"
+        fw = firewall.Firewall("iptables-legacy", run)
+        with unittest.mock.patch("firewall.ipv6_forwarded", return_value=None):
+            fw.apply(cfg(), "end0", {})
+        self.assertEqual({args[0] for args in calls}, {"iptables-legacy"})
+        with unittest.mock.patch("firewall.ipv6_forwarded", return_value=False), \
+                self.assertLogs("firewall", "WARNING"):
+            fw.apply(cfg(), "end0", {})
+        self.assertIn("ip6tables-legacy", {args[0] for args in calls})
+        with unittest.mock.patch("firewall.ipv6_forwarded", return_value=True), \
+                self.assertRaises(firewall.FirewallError):
+            fw.apply(cfg(), "end0", {})
+
+    def test_ipv6_forwarded(self):
+        with tempfile.TemporaryDirectory() as proc:
+            for name, value in (("all", "0"), ("wlan0", "1")):
+                os.mkdir(os.path.join(proc, name))
+                with open(os.path.join(proc, name, "forwarding"), "w") as file:
+                    file.write(value + "\n")
+            self.assertTrue(firewall.ipv6_forwarded(["all", "wlan0"], proc))
+            self.assertFalse(firewall.ipv6_forwarded(["all", "gone"], proc))
+        self.assertIsNone(firewall.ipv6_forwarded(["all"], proc))
 
     def test_apply_raises_when_a_rule_fails(self):
         for failing in ("-A", "-I", "-F"):
@@ -1831,6 +1867,19 @@ class TestRouterDnsSettings(unittest.TestCase):
             self.assertEqual(router.dns_state()["lan"]["status"], "error")
 
 
+class TestPrivateFiles(unittest.TestCase):
+    def test_password_files_are_private_even_when_replaced(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "hostapd.conf")
+            with open(f"{path}.tmp", "w"):
+                os.chmod(f"{path}.tmp", 0o644)
+            Router._write(path, "secret", private=True)
+            self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+            settings = os.path.join(directory, "router-settings.json")
+            router_settings.RouterSettingsStore(settings, {})
+            self.assertEqual(os.stat(settings).st_mode & 0o777, 0o600)
+
+
 class TestRouterFirewall(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -1876,27 +1925,27 @@ class TestRouterFirewall(unittest.TestCase):
         self.router.supervise()
         self.assertEqual(self.router.firewall.apply.call_args.args[1], "end0")
 
-    def test_restricted_dns_can_be_switched(self):
+    def test_restricted_dns_is_restarted(self):
         router = self.router
         router.dns_proxy = unittest.mock.Mock()
         with unittest.mock.patch("router.dns_proxy.DnsProxy") as proxy:
-            state = router.update_dns_settings({"restrict_dns": True})
-            self.assertTrue(state["settings"]["restrict_dns"])
-            self.assertEqual(proxy.call_args.kwargs["port"], firewall.RESTRICTED_DNS_PORT)
-            proxy.return_value.start.assert_called_once_with()
-            self.assertTrue(router.firewall.apply.call_args.args[0].restrict_dns)
-            router.update_dns_settings({"restrict_dns": False})
-            proxy.return_value.stop.assert_called_once_with()
-            self.assertFalse(router.firewall.apply.call_args.args[0].restrict_dns)
-            self.assertIsNone(router.restricted_dns_proxy)
-
-            router.firewall.apply.reset_mock()
             proxy.return_value.start.side_effect = OSError("Address in use")
-            with self.assertLogs("router", "WARNING"), \
-                    self.assertRaisesRegex(RuntimeError, "Address in use"):
-                router.update_dns_settings({"restrict_dns": True})
-            self.assertFalse(router.dns_settings_store.get()["restrict_dns"])
-            router.firewall.apply.assert_not_called()
+            with self.assertLogs("router", "WARNING"):
+                router.supervise()
+            self.assertEqual(router.dns_state()["restricted"]["error"], "Address in use")
+            proxy.return_value.start.side_effect = None
+            router.supervise()
+            self.assertEqual(proxy.call_args.kwargs["port"], firewall.RESTRICTED_DNS_PORT)
+            self.assertIsNone(router.dns_state()["restricted"]["error"])
+
+    def test_the_former_restrict_dns_switch_is_ignored(self):
+        backup = {**self.router.export_dns_settings(), "restrict_dns": False}
+        self.router.import_dns_settings(backup)
+        self.assertNotIn("restrict_dns", self.router.dns_settings_store.get())
+        with open(self.router.dns_settings_store.path, "w") as file:
+            json.dump(backup, file)
+        store = dns_settings.DnsSettingsStore(self.router.dns_settings_store.path, None)
+        self.assertNotIn("restrict_dns", store.get())
 
     def test_unreachable_hostapd_does_not_keep_the_rest_from_being_applied(self):
         router = self.router
@@ -2317,7 +2366,21 @@ class TestWeb(unittest.TestCase):
 
     def test_only_ingress(self):
         self.server.RequestHandlerClass.allowed_clients = ("172.30.32.2",)
-        self.assertEqual(self.request("GET", "/api/state")[0], 403)
+        # Closed without an answer, and before it takes a thread
+        with unittest.mock.patch.object(self.server, "process_request") as process, \
+                self.assertRaises((OSError, http.client.HTTPException)):
+            self.request("GET", "/api/state")
+        process.assert_not_called()
+
+    def test_idle_connections_are_closed(self):
+        self.server.RequestHandlerClass.timeout = 0.2
+        with socket.create_connection(self.server.server_address, timeout=3) as client:
+            self.assertEqual(client.recv(10), b"")
+
+    def test_invalid_content_length(self):
+        with socket.create_connection(self.server.server_address, timeout=3) as client:
+            client.sendall(b"POST /api/clients/config HTTP/1.0\r\nContent-Length: -1\r\n\r\n")
+            self.assertIn(b" 400 ", client.recv(4096))
 
 
 class TestIngressAccess(unittest.TestCase):

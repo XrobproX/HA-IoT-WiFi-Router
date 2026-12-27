@@ -12,8 +12,8 @@ controls for each.
 - An access point (WPA2) on 2.4 or 5 GHz, with DHCP and DNS for the devices.
 - **Two modes**: _router_, where the devices get a network of their own behind
   Home Assistant, and _bridge_, where they join your LAN, with no double NAT.
-- **Internet and LAN access**, off by default, so that IoT devices can't phone home. To
-  close the way through DNS too, see [Devices without internet](#devices-without-internet).
+- **Internet and LAN access**, off by default, so that IoT devices can't phone home,
+  [not through DNS either](#devices-without-internet).
   Allow or block it for all devices, and override internet access per device.
   Your LAN can always reach the devices, e.g. to open their web page.
 - Home Assistant and its apps (the MQTT broker, ESPHome...) are always reachable
@@ -87,17 +87,10 @@ Assistant's LAN address (e.g. `192.168.1.10`).
 ### Bridge
 
 The devices join your LAN: they get LAN addresses, with your router as their
-gateway and DNS server, and the LAN reaches them, with no double NAT. Set:
-
-```yaml
-mode: bridge
-dhcp_start: 192.168.1.230
-dhcp_end: 192.168.1.250
-client_lan: true
-client_internet: true
-```
-
-`dhcp_start` and `dhcp_end` are the addresses the app gives to the Wi-Fi devices.
+gateway and DNS server, and the LAN reaches them, with no double NAT. On the
+**Router** page, select the network mode **Bridge**, allow internet and home network
+access, and set **DHCP start** and **DHCP end**, e.g. `192.168.1.230` and
+`192.168.1.250`: the addresses the app gives to the Wi-Fi devices.
 **Your router must not use them**: take them outside its DHCP range, and away from
 devices with fixed addresses.
 
@@ -108,8 +101,10 @@ consequences:
 - On the LAN, the Wi-Fi devices show with Home Assistant's MAC address.
 - Broadcasts and multicast, e.g. mDNS discovery, don't cross between the Wi-Fi
   and the LAN. Home Assistant receives them from both.
-- The `address`, `netmask` and `dns_servers` options are ignored, and so are DNS
-  names like `kitchen-lamp.lan`: your router does DNS.
+- The access point address and netmask are not used, and DNS names like
+  `kitchen-lamp.lan` don't work: your router does DNS, or the servers set on the
+  DNS page.
+- The Wi-Fi devices get no IPv6.
 
 `client_internet` and `client_lan` work as in router mode.
 
@@ -161,10 +156,10 @@ LAN DNS rewrites remain separated on the **DNS** page. Existing DNS values are
 preserved in `/data/dns-settings.json`; device records and per-device rewrites
 remain in `/data/clients.json`.
 
-**Breaking change in 2.0.0:** The add-on configuration options have been
+**Breaking change in 2.0.0:** The app configuration options have been
 removed and are no longer imported. Installations with web-managed router and
 DNS settings keep their existing files. If either settings file is missing,
-its settings must be configured again; legacy add-on values are not restored.
+its settings must be configured again; legacy app values are not restored.
 Before updating, back up or note your router and DNS settings. Device records
 in `/data/clients.json` are not modified by this change.
 
@@ -313,7 +308,7 @@ TCP and UDP DNS requests sent to the router's gateway are redirected to a local
 DNS proxy; unmatched requests are forwarded to the existing dnsmasq service.
 No separate DNS server is installed.
 
-Every successfully sent rewrite is logged at INFO in the normal add-on log,
+Every successfully sent rewrite is logged at INFO in the normal app log,
 with the client IP, hostname, record type, transport and rewritten address.
 Failed rewrites are logged at WARNING; unmatched queries are not logged by the
 proxy. The original answer is shown as `not determined`: the proxy answers
@@ -323,12 +318,13 @@ received or used the answer.
 
 ### Devices without internet
 
-A device without internet access can still ask for names on the internet, and send
-data out hidden in those names. To prevent that, turn on **Devices without internet
-only get local DNS** on the DNS page (router mode only). Devices whose internet
-access is blocked, by default or on the page, then resolve only:
+A device could send data out hidden in the names it asks DNS for. In router mode,
+devices whose internet access is blocked, by default or on the page, therefore
+automatically resolve only:
 
-- local names, e.g. `kitchen-lamp.lan`, and the addresses of the Wi-Fi network;
+- local names, e.g. `kitchen-lamp.lan`, and names of your home network in `fritz.box`,
+  `home.arpa`, `internal`, `local`, `localdomain` or `home`;
+- the addresses of the Wi-Fi network;
 - their own DNS rewrites.
 
 Everything else is refused, whichever DNS server they ask on port 53. Some devices
@@ -348,10 +344,10 @@ checks:
 These results are separate: a working listener does not guarantee that
 Home Assistant's resolver forwards requests to it, and successful DNS
 resolution does not guarantee that the service is reachable. The
-resolver check can report that it is unavailable from the add-on environment.
+resolver check can report that it is unavailable from the app environment.
 Diagnostics do not modify Home Assistant's DNS configuration.
 
-The add-on listens for DNS over UDP and TCP on port 53 at the IPv4 address of
+The app listens for DNS over UDP and TCP on port 53 at the IPv4 address of
 its upstream (LAN) interface. Home-LAN devices must query that Home Assistant
 address directly, or their DNS resolver must forward the configured names to
 it. Configured names and their subdomains return the configured IPv4 address
@@ -376,11 +372,13 @@ cd wifi-router
 python3 -m unittest discover tests -v
 ```
 
-Build the add-on image locally from the repository root:
+Build the app image locally from the repository root:
 
 ```bash
 docker build -t local/wifi-router wifi-router
 ```
+
+GitHub runs both for each pull request.
 
 ## Local web UI simulation
 
@@ -409,4 +407,4 @@ is replaced only after the file has been validated.
 The backup contains the device settings, including names, reserved addresses,
 Internet settings, blocking state and DNS rewrite rules. It does not contain
 live connection data or traffic statistics. Backups are stored locally by the
-user and survive add-on restarts.
+user and survive app restarts.

@@ -1,8 +1,10 @@
 ---
 name: Wi-Fi Router
-version: 2.1.0
+version: 2.1.1
 breaking_versions:
   - 2.0.0
+  # Settings need Supervisor 2026.11.0
+  - 2.1.0
 slug: wifi-router
 description: >-
   Wi-Fi access point for your IoT devices, with DHCP, internet and LAN control per

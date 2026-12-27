@@ -119,7 +119,6 @@ button, input, select { font: inherit; color: inherit; }
 .expert-settings label { margin-top: 12px; }
 .transaction-banner { background: var(--accent-soft); border-radius: 8px; margin-top: 16px; padding: 12px; }
 .transaction-banner .buttons { margin-top: 8px; }
-.notice { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
 .diagnostics { display: grid; gap: 10px; margin: 16px 0 4px; }
 .diagnostics > div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .diagnostics strong { font-size: 13px; }
@@ -132,6 +131,7 @@ button, input, select { font: inherit; color: inherit; }
 .dns-restrict { margin-top: 18px; }
 .dns-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .dns-rule-form button[hidden], [hidden] { display: none !important; }
+.dns-rule-form.single { grid-template-columns: minmax(0, 1fr) auto auto; }
 #lan-dns-cancel, #edit-dns-cancel { justify-self: start; }
 .add-rule { margin-top: 10px; border: 1px solid var(--line); }
 .add-rule svg { width: 20px; height: 20px; fill: currentColor; }

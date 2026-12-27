@@ -1,5 +1,23 @@
 # Changelog
 
+## [2.1.1] Fixes
+
+- Mark 2.1.0 as breaking, so that it isn't installed automatically across it:
+  changing settings needs Supervisor 2026.11.0 or newer.
+- Devices without internet automatically get local DNS only: the switch for it is
+  gone, and names of the home network, e.g. in `fritz.box`, keep working. If a
+  device needs other names, add a DNS rewrite to it, or allow it internet access.
+- Pressing Enter in the device dialog saves the device, or adds the DNS rewrite,
+  instead of closing it without saving.
+- Block IPv6 between the Wi-Fi and the LAN or the internet: the access control
+  only covered IPv4.
+- Close connections to the web UI's port that don't come from Home Assistant right
+  away, and idle ones after 30 seconds.
+- Keep the generated hostapd configuration, with the Wi-Fi password, readable
+  only for its owner.
+- The field for a Wi-Fi DNS server only appears after selecting the + button.
+- Correct the documentation of bridge mode, and remove unused texts.
+
 ## [2.1.0] Security fixes and read-only device view
 
 - Blocking internet or LAN access now also stops the connections a device

@@ -1,6 +1,6 @@
 # Home Assistant Wi-Fi Router
 
-A Home Assistant OS add-on that creates a Wi-Fi access point for IoT devices.
+A Home Assistant OS app that creates a Wi-Fi access point for IoT devices.
 
 [![Add repository](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FXrobproX%2FHA-IoT-WiFi-Router)
 
@@ -34,7 +34,7 @@ access point app using the adapter.
    device list. If no adapter is available, connect one and refresh the list
    without restarting the app.
 
-**Upgrading to 2.0.0:** Add-on options are no longer imported. Back up or
+**Upgrading to 2.0.0:** App options are no longer imported. Back up or
 record your settings before updating; installations without web-managed router
 or DNS settings will need to configure them again.
 
