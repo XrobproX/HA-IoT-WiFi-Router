@@ -632,7 +632,8 @@ function render() {
   const meta = $("meta");
   meta.hidden = !access?.admin;
   if (access?.admin) meta.replaceChildren(
-    el("span", { text: `${ap.interface} · ${ap.band} GHz · ${t("channel")} ${ap.channel}` }),
+    el("span", { text: [ap.interface, ap.country, `${ap.band} GHz`,
+      `${t("channel")} ${ap.channel}`].filter(Boolean).join(" · ") }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
     el("span", { text: `DHCP ${ap.dhcp_range[0]} – ${ap.dhcp_range[1]}` }),
