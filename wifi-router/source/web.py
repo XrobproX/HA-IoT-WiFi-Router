@@ -1,5 +1,6 @@
 """The web UI, shown in Home Assistant through ingress, and its JSON API."""
 
+import hashlib
 import json
 import logging
 import mimetypes
@@ -9,6 +10,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import access
 import channel_scan
 import countries
 import netsetup
@@ -21,6 +23,36 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 INGRESS_CLIENT = "172.30.32.2"
 CLIENT_PATH = re.compile(r"^/api/clients/([0-9a-fA-F:-]{17})(/kick)?$")
 CLIENT_CONFIG_PATH = "/api/clients/config"
+# What users who aren't administrators get of /api/state
+VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan")
+VIEWER_HIDDEN_CLIENT_FIELDS = ("dns", "dns_rules")
+
+
+def content_version(data):
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def read_static(file):
+    """A static file; in index.html, the addresses of the others get their version."""
+    with open(file, "rb") as f:
+        data = f.read()
+    if os.path.basename(file) == "index.html":
+        for name in ("style.css", "app.js"):
+            version = content_version(read_static(os.path.join(STATIC_DIR, name)))
+            data = data.replace(f'"{name}"'.encode(), f'"{name}?v={version}"'.encode())
+    return data
+
+
+def viewer_state(state):
+    """The state without the router's settings: only the devices."""
+    ap = state.get("ap", {})
+    return {
+        **{key: state[key] for key in ("counts", "now") if key in state},
+        "ap": {key: ap[key] for key in VIEWER_AP_FIELDS if key in ap},
+        "clients": [{key: value for key, value in client.items()
+                     if key not in VIEWER_HIDDEN_CLIENT_FIELDS}
+                    for client in state.get("clients", [])],
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -40,12 +72,20 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    def _send(self, status, body, content_type="application/json"):
+    def _admin_only(self):
+        if self.server.check_access(self.headers)["admin"]:
+            return True
+        self._send(403, {"error": "only for Home Assistant administrators"})
+        return False
+
+    def _send(self, status, body, content_type="application/json", cache="no-store", etag=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
+        if etag:
+            self.send_header("ETag", etag)
         self.end_headers()
         self.wfile.write(data)
 
@@ -63,6 +103,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         url = urlsplit(self.path)
         path = url.path.rstrip("/") or "/"
+        if path == "/api/access":
+            return self._send(200, self.server.check_access(self.headers))
+        if path == "/api/state":
+            if not self.router:
+                return self._send(503, {"error": self.server.startup_error
+                                        or "router configuration is not available"})
+            state = self.router.state()
+            if not self.server.check_access(self.headers)["admin"]:
+                state = viewer_state(state)
+            return self._send(200, state)
+        if (path == "/api" or path.startswith("/api/")) and not self._admin_only():
+            return
         if path == "/api/countries":
             return self._send(200, {"countries": sorted(countries.COUNTRY_CODES)})
         if path == "/api/channels":
@@ -88,11 +140,6 @@ class Handler(BaseHTTPRequestHandler):
                       and self.router.hostapd.running() else "")
             return self._send(
                 200, netsetup.wifi_adapter_statuses(configured, tested, usable))
-        if path == "/api/state":
-            if not self.router:
-                return self._send(503, {"error": self.server.startup_error
-                                        or "router configuration is not available"})
-            return self._send(200, self.router.state())
         if path == "/api/settings":
             if not self.router:
                 return self._send(503, {"error": self.server.startup_error
@@ -116,12 +163,28 @@ class Handler(BaseHTTPRequestHandler):
         file = os.path.join(STATIC_DIR, name)
         if name.startswith("..") or not os.path.isfile(file):
             return self._send(404, {"error": "not found"})
-        with open(file, "rb") as f:
-            content_type = mimetypes.guess_type(file)[0] or "application/octet-stream"
-            self._send(200, f.read(), content_type)
+        self._send_static(file, parse_qs(url.query).get("v", [""])[0])
+
+    def _send_static(self, file, version):
+        """A file of the page, cacheable by the browser: for good when its
+        address has the version of its content, else after asking whether it changed."""
+        data = read_static(file)
+        etag = f'"{content_version(data)}"'
+        cache = ("private, max-age=31536000, immutable"
+                 if version == content_version(data) else "no-cache")
+        known = [tag.strip().removeprefix("W/")
+                 for tag in self.headers.get("If-None-Match", "").split(",")]
+        if etag in known:
+            self.send_response(304)
+            self.send_header("Cache-Control", cache)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return
+        content_type = mimetypes.guess_type(file)[0] or "application/octet-stream"
+        self._send(200, data, content_type, cache, etag)
 
     def do_POST(self):
-        if not self._allowed():
+        if not self._allowed() or not self._admin_only():
             return
         path = self.path.split("?")[0].rstrip("/") or "/"
         if not self.router:
@@ -159,6 +222,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(err)})
             except OSError as err:
                 return self._send(503, {"error": f"access point not reachable: {err}"})
+            except RuntimeError as err:
+                return self._send(503, {"error": str(err)})
         if path == "/api/dns/settings":
             try:
                 result = self.router.update_dns_settings(self._body())
@@ -194,9 +259,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": str(err)})
         except OSError as err:
             return self._send(503, {"error": f"access point not reachable: {err}"})
+        except RuntimeError as err:
+            return self._send(503, {"error": str(err)})
 
     def do_DELETE(self):
-        if not self._allowed():
+        if not self._allowed() or not self._admin_only():
             return
         if not self.router:
             return self._send(503, {"error": "router configuration is not available"})
@@ -208,14 +275,19 @@ class Handler(BaseHTTPRequestHandler):
             self.router.forget(match.group(1))
         except ValueError as err:
             return self._send(400, {"error": str(err)})
+        except (OSError, RuntimeError) as err:
+            return self._send(503, {"error": str(err)})
         return self._send(200, {"ok": True})
 
 
-def serve(router, host, port, allowed_clients=(INGRESS_CLIENT,)):
-    """Start the server in a thread; returns it."""
+def serve(router, host, port, allowed_clients=(INGRESS_CLIENT,), check_access=None):
+    """Start the server in a thread; returns it.
+
+    check_access(headers) returns {admin, verified}, by default from ingress."""
     handler = type("BoundHandler", (Handler,), {"allowed_clients": allowed_clients})
     server = ThreadingHTTPServer((host, port), handler)
     server.router = router
+    server.check_access = check_access or access.IngressAccess()
     server.configured_interface = ""
     server.startup_error = None
     server.daemon_threads = True

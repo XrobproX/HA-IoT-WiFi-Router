@@ -5,6 +5,10 @@ import os
 
 from dnsmasq import validate_domain, validate_ip
 
+REQUIRED = {"dns_servers", "lan_dns_rewrites"}
+# Settings added later, absent from older files and backups, and their defaults
+OPTIONAL = {"restrict_dns": False, "diagnostic_host": "", "diagnostic_port": 0}
+
 
 def normalize_dns_servers(value):
     if not isinstance(value, list):
@@ -41,10 +45,32 @@ def normalize_lan_dns_rewrites(value):
     return rules
 
 
+def _diagnostic_target(host, port):
+    """The service the diagnostics connect to: both set, or neither."""
+    if not isinstance(host, str) or not isinstance(port, int) or isinstance(port, bool):
+        raise ValueError("diagnostic service: expected an address and a port number")
+    if not host.strip() and not port:
+        return "", 0
+    try:
+        host = validate_ip(host)
+    except ValueError as err:
+        raise ValueError(f"diagnostic service: {err}") from None
+    if not 1 <= port <= 65535:
+        raise ValueError("diagnostic service: enter a port from 1 to 65535")
+    return host, port
+
+
 def normalize(data):
-    if not isinstance(data, dict) or set(data) != {"dns_servers", "lan_dns_rewrites"}:
+    if not isinstance(data, dict) or not REQUIRED <= set(data) <= REQUIRED | set(OPTIONAL):
         raise ValueError("dns settings: expected dns_servers and lan_dns_rewrites")
+    data = {**OPTIONAL, **data}
+    if not isinstance(data["restrict_dns"], bool):
+        raise ValueError("restrict_dns: expected true or false")
+    host, port = _diagnostic_target(data["diagnostic_host"], data["diagnostic_port"])
     return {
+        "restrict_dns": data["restrict_dns"],
+        "diagnostic_host": host,
+        "diagnostic_port": port,
         "dns_servers": normalize_dns_servers(data["dns_servers"]),
         "lan_dns_rewrites": normalize_lan_dns_rewrites(data["lan_dns_rewrites"]),
     }
@@ -73,6 +99,7 @@ class DnsSettingsStore:
         return normalize({
             "dns_servers": data.get("dns_servers"),
             "lan_dns_rewrites": data.get("lan_dns_rewrites"),
+            **{key: data[key] for key in OPTIONAL if key in data},
         })
 
     def save(self, settings):
@@ -86,6 +113,7 @@ class DnsSettingsStore:
 
     def get(self):
         return {
+            **self.settings,
             "dns_servers": list(self.settings["dns_servers"]),
             "lan_dns_rewrites": [dict(rule) for rule in self.settings["lan_dns_rewrites"]],
         }

@@ -5,8 +5,6 @@
 const $ = (id) => document.getElementById(id);
 const TRANSLATIONS = {
   en: {
-    language: "Language",
-    loading: "Loading…",
     connected: "Connected",
     devicesPage: "Devices",
     dnsPage: "DNS",
@@ -91,14 +89,17 @@ const TRANSLATIONS = {
     lanDnsInfo: "To use rewrites on a device, enter the Home Assistant IP address as its preferred DNS server. You can also enter its previous DNS server. This requires a DNS service at that address that forwards requests for these names to the rewrite service. This is not a full DNS server: other names are not answered or forwarded.",
     lanDnsStatus: "LAN DNS status",
     lanDnsRunning: "The rewrite service is running.",
-    addLanRewrite: "Add rewrite",
     directDnsCheck: "1. Direct LAN DNS listener",
     haDnsCheck: "2. Home Assistant DNS resolver (172.30.32.3)",
-    roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
+    serviceCheck: "3. Connection to a service (optional)",
+    serviceAddress: "IPv4 address",
+    servicePort: "Port",
+    serviceInvalid: "Enter an IPv4 address and a port from 1 to 65535, or leave both empty.",
+    restrictDns: "Devices without internet only get local DNS",
+    restrictDnsHint: "They then resolve only local names (.lan) and their own DNS rewrites, so they can't send data out through DNS either. Some devices may report being offline. Router mode only.",
     notChecked: "Not checked yet.",
     runDiagnostics: "Run diagnostics",
     noHaDnsChange: "Diagnostics do not change Home Assistant's DNS configuration.",
-    cancelEdit: "Cancel edit",
     enableDeviceRewrite: "Enable DNS rewrite for this device",
     deviceRewriteBridgeWarning: "Per-device DNS rewrites are unavailable in bridge mode.",
     statusWorking: "Working",
@@ -125,6 +126,7 @@ const TRANSLATIONS = {
     dnsRestoreDone: "DNS settings restored.",
     knownDevices: "Known devices",
     blocked: "Blocked",
+    accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
     internet: "Internet",
     network: "Network",
     general: "General",
@@ -169,6 +171,13 @@ const TRANSLATIONS = {
     cancel: "Cancel",
     save: "Save",
     running: "Running",
+    refreshing: "Updating…",
+    addToLanTitle: "Also use this rule for the LAN?",
+    addToLanText: "{domain} → {ip} is added to this device. Should it also be added to the LAN DNS rewrites?",
+    addToLanReplace: "The LAN DNS rewrites already have {domain} → {current}: that rule would be replaced.",
+    addToLan: "Also for the LAN",
+    onlyThisDevice: "Only this device",
+    addToLanFailed: "The device is saved, but the rule could not be added to the LAN DNS rewrites: {error}",
     stopped: "Stopped",
     unreachable: "Unreachable",
     allowed: "Always allow",
@@ -214,8 +223,6 @@ const TRANSLATIONS = {
     duplicateRule: "A rule for '{domain}' already exists.",
   },
   de: {
-    language: "Sprache",
-    loading: "Wird geladen…",
     connected: "Verbunden",
     devicesPage: "Geräte",
     dnsPage: "DNS",
@@ -300,14 +307,17 @@ const TRANSLATIONS = {
     lanDnsInfo: "Trage auf dem Gerät die IP-Adresse von Home Assistant als bevorzugten DNS-Server ein. Den bisherigen DNS-Server kannst du zusätzlich eintragen. Voraussetzung ist ein DNS-Dienst unter dieser Adresse, der Anfragen für diese Namen an den Rewrite-Dienst weiterleitet. Dies ist kein vollständiger DNS-Server: Andere Namen werden nicht beantwortet oder weitergeleitet.",
     lanDnsStatus: "LAN-DNS-Status",
     lanDnsRunning: "Der Rewrite-Dienst läuft.",
-    addLanRewrite: "Rewrite hinzufügen",
     directDnsCheck: "1. Direkter LAN-DNS-Listener",
     haDnsCheck: "2. Interner Home-Assistant-DNS-Resolver (172.30.32.3)",
-    roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
+    serviceCheck: "3. Verbindung zu einem Dienst (optional)",
+    serviceAddress: "IPv4-Adresse",
+    servicePort: "Port",
+    serviceInvalid: "Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein oder lass beide Felder leer.",
+    restrictDns: "Geräte ohne Internet erhalten nur lokales DNS",
+    restrictDnsHint: "Sie lösen dann nur noch lokale Namen (.lan) und ihre eigenen DNS-Rewrites auf und können auch über DNS keine Daten nach außen senden. Manche Geräte melden dadurch möglicherweise, dass sie offline sind. Nur im Router-Modus.",
     notChecked: "Noch nicht geprüft.",
     runDiagnostics: "Diagnose starten",
     noHaDnsChange: "Die Diagnose ändert die DNS-Konfiguration von Home Assistant nicht.",
-    cancelEdit: "Bearbeiten abbrechen",
     enableDeviceRewrite: "DNS-Rewrite für dieses Gerät aktivieren",
     deviceRewriteBridgeWarning: "Gerätespezifische DNS-Rewrites sind im Bridge-Modus nicht verfügbar.",
     statusWorking: "Funktioniert",
@@ -334,6 +344,7 @@ const TRANSLATIONS = {
     dnsRestoreDone: "DNS-Einstellungen wiederhergestellt.",
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
+    accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
     internet: "Internet",
     network: "Netzwerk",
     general: "Allgemein",
@@ -378,7 +389,14 @@ const TRANSLATIONS = {
     cancel: "Abbrechen",
     save: "Speichern",
     running: "Aktiv",
-    stopped: "Gestoppt",
+    stopped: "Inaktiv",
+    refreshing: "Wird aktualisiert",
+    addToLanTitle: "Regel auch für das LAN übernehmen?",
+    addToLanText: "{domain} → {ip} wird bei diesem Gerät hinzugefügt. Soll die Regel zusätzlich in die LAN-DNS-Rewrites übernommen werden?",
+    addToLanReplace: "In den LAN-DNS-Rewrites gibt es bereits {domain} → {current}: Diese Regel würde ersetzt.",
+    addToLan: "Auch für das LAN",
+    onlyThisDevice: "Nur dieses Gerät",
+    addToLanFailed: "Das Gerät ist gespeichert, aber die Regel konnte nicht in die LAN-DNS-Rewrites übernommen werden: {error}",
     unreachable: "Nicht erreichbar",
     allowed: "Immer erlauben",
     unnamedDevice: "Unbenanntes Gerät",
@@ -424,9 +442,27 @@ const TRANSLATIONS = {
   },
 };
 
-let language = localStorage.getItem("wifi-router-language")
-  || (navigator.language.toLowerCase().startsWith("de") ? "de" : "en");
-if (!TRANSLATIONS[language]) language = "en";
+// The page Home Assistant shows this one in, or null when opened on its own
+function homeAssistantDocument() {
+  try {
+    return window.parent !== window ? window.parent.document : null;
+  } catch {
+    return null;
+  }
+}
+
+// The language of the Home Assistant user: German, or English for all others
+function detectLanguage() {
+  let detected = homeAssistantDocument()?.documentElement.lang;
+  if (!detected) {
+    try {
+      detected = JSON.parse(localStorage.getItem("selectedLanguage"));
+    } catch { /* not set by Home Assistant */ }
+  }
+  return /^de([-_]|$)/i.test(detected || navigator.language) ? "de" : "en";
+}
+
+let language = detectLanguage();
 
 function t(key, values = {}) {
   let text = TRANSLATIONS[language][key] || TRANSLATIONS.en[key] || key;
@@ -438,7 +474,6 @@ function t(key, values = {}) {
 
 function applyTranslations() {
   document.documentElement.lang = language;
-  $("language").value = language;
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = t(node.dataset.i18n);
   });
@@ -478,6 +513,7 @@ let dnsRuntime = null;
 let lanDnsEditIndex = null;
 let iotDnsDirty = false;
 let lanDnsDirty = false;
+let diagnosticDirty = false;
 let wifiDnsMode = "default";
 let customDnsDraft = [];
 let dnsRefreshError = false;
@@ -553,16 +589,15 @@ function render() {
   $("ssid").textContent = ap.ssid;
   document.title = `${ap.ssid} · Wi-Fi Router`;
   const meta = $("meta");
-  meta.replaceChildren(
+  meta.hidden = !access?.admin;
+  if (access?.admin) meta.replaceChildren(
     el("span", { text: `${ap.interface} · ${ap.band} GHz · ${t("channel")} ${ap.channel}` }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
     el("span", { text: `DHCP ${ap.dhcp_range[0]} – ${ap.dhcp_range[1]}` }),
     ap.started_at ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
   );
-  const status = $("status");
-  status.textContent = ap.running ? t("running") : t("stopped");
-  status.className = `pill ${ap.running ? "ok" : "bad"}`;
+  showStatus(ap.running ? "running" : "stopped", ap.running ? "ok" : "bad");
   $("error").hidden = !ap.error;
   $("error").textContent = ap.error || "";
 
@@ -619,7 +654,7 @@ function row(c) {
   const connected = c.online ? duration(c.connected_time) : ago(c.last_seen);
   const traffic = c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}` : "";
 
-  const actions = el("td", { class: "actions" },
+  const actions = !access?.admin ? el("td", { class: "actions" }) : el("td", { class: "actions" },
     iconButton("edit", t("renameDevice"), () => openEdit(c)),
     !c.online ? iconButton("forget", t("forget"), () => confirmAction(t("forgetDevice"),
       t("forgetText"), t("forget"), () => forget(c)), "danger") : null,
@@ -654,14 +689,77 @@ async function api(method, path, body) {
   return data;
 }
 
-async function refresh() {
+// {admin, verified}: only administrators may change anything. The server
+// enforces it; this only hides what the user can't use.
+let access = null;
+
+async function loadAccess() {
+  access = await api("GET", "api/access");
+  $("page-nav").hidden = !access.admin;
+  $("config-menu").hidden = !access.admin;
+  $("access-note").hidden = access.verified;
+}
+
+// The devices of the last successful refresh, shown until the first one of this
+// visit is done. Only what every user may see: browsers can be shared.
+const DEVICES_CACHE = "wifi-router-devices";
+const CACHED_AP_FIELDS = ["ssid", "running", "client_internet", "client_lan"];
+
+function saveDevices() {
+  const pick = ([key]) => CACHED_AP_FIELDS.includes(key);
   try {
-    state = await api("GET", "api/state");
+    localStorage.setItem(DEVICES_CACHE, JSON.stringify({
+      ap: Object.fromEntries(Object.entries(state.ap).filter(pick)),
+      counts: state.counts, now: state.now,
+      clients: state.clients.map(({ dns, dns_rules, ...client }) => client),
+    }));
+  } catch { /* storage is full or turned off */ }
+}
+
+function showSavedDevices() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(DEVICES_CACHE));
+    if (!saved) return;
+    state = saved;
     render();
+  } catch {
+    state = null;
+    localStorage.removeItem(DEVICES_CACHE);
+  }
+}
+
+function showStatus(key, className) {
+  $("status").textContent = t(key);
+  $("status").className = `pill ${className}`;
+}
+
+let refreshed = false;
+let refreshId = 0;
+let refreshesRunning = 0;
+
+async function refresh() {
+  const id = ++refreshId;
+  const busy = () => showStatus("refreshing", "busy");
+  // Later on, only when it takes a while: not a flicker every 5 s
+  const timer = refreshed ? setTimeout(busy, 500) : busy();
+  refreshesRunning++;
+  try {
+    if (!access?.verified) await loadAccess();
+    const result = await api("GET", "api/state");
+    // A newer refresh, e.g. after a change, is on its way
+    if (id !== refreshId) return;
+    state = result;
+    refreshed = true;
+    render();
+    saveDevices();
     if (!$("dns-page").hidden) renderDnsGateway();
-  } catch (err) {
-    $("status").textContent = t("unreachable");
-    $("status").className = "pill bad";
+  } catch {
+    if (id !== refreshId) return;
+    refreshed = true;
+    showStatus("unreachable", "bad");
+  } finally {
+    clearTimeout(timer);
+    refreshesRunning--;
   }
 }
 
@@ -1127,7 +1225,7 @@ function renderDns() {
           $("lan-dns-domain").value = rule.domain;
           $("lan-dns-ip").value = rule.ip;
           $("lan-dns-add").textContent = t("save");
-          $("lan-dns-cancel").hidden = false;
+          showLanDnsForm(true);
         }),
         iconButton("forget", t("deleteRule", { domain: rule.domain }), () => {
           dnsSettings.lan_dns_rewrites.splice(index, 1);
@@ -1136,6 +1234,7 @@ function renderDns() {
           else if (lanDnsEditIndex > index) lanDnsEditIndex--;
           renderDns();
         }, "danger")))));
+  $("lan-dns-empty").hidden = dnsSettings.lan_dns_rewrites.length > 0;
 
   renderDnsGateway();
   renderDnsInfo("iot-dns-info", "iotDnsTitle", wifiDnsMode === "custom");
@@ -1160,10 +1259,54 @@ function renderDns() {
     : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
     : !lan || lan.status === "not_configured" ? "" : "bad";
+  const restrict = $("restrict-dns");
+  restrict.checked = Boolean(dnsRuntime?.settings.restrict_dns);
+  restrict.disabled = !dnsRuntime || state?.ap?.mode === "bridge";
+  $("restrict-dns-error").textContent = dnsRuntime?.restricted?.error || "";
+  $("restrict-dns-error").hidden = !dnsRuntime?.restricted?.error;
+  if (dnsRuntime && !diagnosticDirty) {
+    $("diagnostic-host").value = dnsRuntime.settings.diagnostic_host || "";
+    $("diagnostic-port").value = dnsRuntime.settings.diagnostic_port || "";
+  }
   $("save-iot-dns").disabled = !dnsRuntime || !iotDnsDirty
     || (wifiDnsMode === "custom" && !dnsSettings.dns_servers.length);
   $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty;
 }
+
+$("restrict-dns").addEventListener("change", async (event) => {
+  try {
+    dnsRuntime = await api("POST", "api/dns/settings", { restrict_dns: event.target.checked });
+    renderDns();
+    toast(t("saved"));
+  } catch (err) {
+    toast(err.message);
+    await refreshDns();
+  }
+});
+
+$("diagnostic-form").addEventListener("input", () => { diagnosticDirty = true; });
+$("diagnostic-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const host = $("diagnostic-host").value.trim();
+  const port = Number($("diagnostic-port").value);
+  const error = $("diagnostic-error");
+  error.hidden = true;
+  if ((host || port) && !(validIpv4(host) && Number.isInteger(port) && port >= 1 && port <= 65535)) {
+    error.textContent = t("serviceInvalid");
+    error.hidden = false;
+    return;
+  }
+  try {
+    dnsRuntime = await api("POST", "api/dns/settings",
+      { diagnostic_host: host, diagnostic_port: port });
+    diagnosticDirty = false;
+    renderDns();
+    toast(t("saved"));
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
+});
 
 async function saveDnsSettings(section) {
   $("iot-dns-error").hidden = true;
@@ -1249,7 +1392,7 @@ function renderDiagnostic(container, result) {
     }
   } else if (result.message) {
     container.append(document.createTextNode(` — ${result.message}`));
-  } else if (result.status === "not_configured") {
+  } else if (result.status === "not_configured" && result.checks) {
     container.append(document.createTextNode(` — ${t("diagnosticNoRules")}`));
   } else if (result.status === "working") {
     container.append(document.createTextNode(` — ${t("diagnosticPassed")}`));
@@ -1263,9 +1406,9 @@ async function runDnsDiagnostics() {
     const results = await api("POST", "api/dns/diagnose", {});
     renderDiagnostic($("diagnostic-direct"), results.lan_listener);
     renderDiagnostic($("diagnostic-ha"), results.home_assistant_resolver);
-    renderDiagnostic($("diagnostic-roborock"), results.roborock_server);
+    renderDiagnostic($("diagnostic-service"), results.service);
   } catch (err) {
-    for (const id of ["diagnostic-direct", "diagnostic-ha", "diagnostic-roborock"]) {
+    for (const id of ["diagnostic-direct", "diagnostic-ha", "diagnostic-service"]) {
       $(id).textContent = err.message;
       $(id).className = "hint bad";
     }
@@ -1278,8 +1421,15 @@ function resetLanDnsEditor() {
   lanDnsEditIndex = null;
   $("lan-dns-domain").value = "";
   $("lan-dns-ip").value = "";
-  $("lan-dns-add").textContent = t("addLanRewrite");
-  $("lan-dns-cancel").hidden = true;
+  $("lan-dns-add").textContent = t("addRule");
+  $("lan-dns-error").hidden = true;
+  showLanDnsForm(false);
+}
+
+function showLanDnsForm(show) {
+  $("lan-dns-form").hidden = !show;
+  $("lan-dns-open").hidden = show;
+  if (show) $("lan-dns-domain").focus();
 }
 
 $("wifi-dns-default").addEventListener("change", () => {
@@ -1370,6 +1520,7 @@ $("lan-dns-form").addEventListener("submit", (event) => {
   renderDns();
 });
 $("lan-dns-cancel").addEventListener("click", resetLanDnsEditor);
+$("lan-dns-open").addEventListener("click", () => showLanDnsForm(true));
 $("save-lan-dns").addEventListener("click", () => saveDnsSettings("lan"));
 $("run-dns-diagnostics").addEventListener("click", runDnsDiagnostics);
 $("backup-dns").addEventListener("click", downloadDnsBackup);
@@ -1430,10 +1581,13 @@ async function restoreConfig(file) {
 
 // Dialogs
 
-function confirmAction(title, text, okLabel, action) {
+function confirmAction(title, text, okLabel, action,
+  { cancelLabel = t("cancel"), okClass = "danger" } = {}) {
   $("confirm-title").textContent = title;
   $("confirm-text").textContent = text;
   $("confirm-ok").textContent = okLabel;
+  $("confirm-ok").className = okClass;
+  $("confirm-cancel").textContent = cancelLabel;
   const dialog = $("confirm");
   dialog.onclose = () => { if (dialog.returnValue === "ok") action(); };
   dialog.returnValue = "";
@@ -1451,10 +1605,13 @@ function openEdit(c) {
     state: state.ap.client_internet ? t("alwaysAllow") : t("alwaysBlock"),
   });
   form.dns.checked = c.dns === "rewrite";
-  form.dns_domain.value = "";
-  form.dns_ip.value = "";
+  showDeviceDnsForm(false);
   form.blocked.checked = c.blocked;
   editingDnsRules = (c.dns_rules || []).map((rule) => ({ ...rule }));
+  rulesForLan = new Set();
+  lanRules = [];
+  api("GET", "api/dns/config").then((config) => { lanRules = config.lan_dns_rewrites; })
+    .catch(() => { /* only used to mention a rule that would be replaced */ });
   renderEditingDnsRules();
   $("edit-dns-rules").hidden = !form.dns.checked;
   $("edit-dns-warning").hidden = state.ap.mode !== "bridge" || !form.dns.checked;
@@ -1470,6 +1627,46 @@ function openEdit(c) {
 }
 
 let editingDnsRules = [];
+// Domains of rules added in the dialog to also save as LAN rewrites
+let rulesForLan = new Set();
+let lanRules = [];
+
+function showDeviceDnsForm(show) {
+  const form = $("edit-form");
+  form.dns_domain.value = "";
+  form.dns_ip.value = "";
+  $("edit-dns-error").hidden = true;
+  $("edit-dns-form").hidden = !show;
+  $("edit-dns-open").hidden = show;
+  if (show) form.dns_domain.focus();
+}
+$("edit-dns-open").addEventListener("click", () => showDeviceDnsForm(true));
+$("edit-dns-cancel").addEventListener("click", () => showDeviceDnsForm(false));
+
+function offerLanRule({ domain, ip }) {
+  const current = lanRules.find((rule) => rule.domain === domain)?.ip;
+  if (current === ip) return;
+  const text = t("addToLanText", { domain, ip });
+  confirmAction(t("addToLanTitle"),
+    current ? `${text} ${t("addToLanReplace", { domain, current })}` : text,
+    t("addToLan"), () => rulesForLan.add(domain),
+    { cancelLabel: t("onlyThisDevice"), okClass: "primary" });
+}
+
+async function saveRulesForLan() {
+  const added = editingDnsRules.filter((rule) => rulesForLan.has(rule.domain));
+  if (!added.length) return;
+  const merge = (rules) => [...rules.filter((rule) => !rulesForLan.has(rule.domain)), ...added]
+    .map((rule) => ({ ...rule }));
+  const { lan_dns_rewrites: current } = await api("GET", "api/dns/config");
+  dnsRuntime = await api("POST", "api/dns/settings", { lan_dns_rewrites: merge(current) });
+  // Keep changes on the DNS page that aren't saved yet
+  dnsSettings.lan_dns_rewrites = lanDnsDirty ? merge(dnsSettings.lan_dns_rewrites)
+    : dnsRuntime.settings.lan_dns_rewrites.map((rule) => ({ ...rule }));
+  if (lanDnsEditIndex != null) resetLanDnsEditor();
+  rulesForLan.clear();
+  renderDns();
+}
 
 function validDnsDomain(domain) {
   return domain.length <= 253 && domain.split(".").every((label) =>
@@ -1490,6 +1687,7 @@ function renderEditingDnsRules() {
       el("span", { class: "mono", text: rule.ip }),
       iconButton("forget", t("deleteRule", { domain: rule.domain }), () => {
         editingDnsRules = editingDnsRules.filter((item) => item.domain !== rule.domain);
+        rulesForLan.delete(rule.domain);
         renderEditingDnsRules();
       }, "danger"))));
   $("edit-dns-empty").hidden = editingDnsRules.length > 0;
@@ -1537,11 +1735,10 @@ $("dns-add-rule").addEventListener("click", () => {
     return;
   }
   editingDnsRules.push({ domain, ip });
-  form.dns_domain.value = "";
-  form.dns_ip.value = "";
-  $("edit-dns-error").hidden = true;
+  showDeviceDnsForm(false);
   $("edit-error").hidden = true;
   renderEditingDnsRules();
+  offerLanRule({ domain, ip });
 });
 
 $("edit-form").addEventListener("submit", async (event) => {
@@ -1562,7 +1759,13 @@ $("edit-form").addEventListener("submit", async (event) => {
     blocked: form.blocked.checked,
   });
   if (result === true) {
-    $("edit").close();
+    try {
+      await saveRulesForLan();
+      $("edit").close();
+    } catch (err) {
+      $("edit-error").textContent = t("addToLanFailed", { error: err.message });
+      $("edit-error").hidden = false;
+    }
   } else {
     $("edit-error").textContent = result.message;
     $("edit-error").hidden = false;
@@ -1613,23 +1816,30 @@ $("restore-file").addEventListener("change", (event) => {
   if (file) restoreConfig(file);
   event.target.value = "";
 });
-$("language").addEventListener("change", (event) => {
-  language = event.target.value;
-  localStorage.setItem("wifi-router-language", language);
+function updateLanguage() {
+  if (detectLanguage() === language) return;
+  language = detectLanguage();
   if (countryCodes) renderCountries();
   applyTranslations();
   renderChannelOptions();
   if (state) render();
   renderDns();
-});
+}
+const haDocument = homeAssistantDocument();
+if (haDocument) {
+  new MutationObserver(updateLanguage).observe(haDocument.documentElement,
+    { attributes: true, attributeFilter: ["lang"] });
+}
 
 initializeRouterFieldHelp();
 applyTranslations();
 renderDns();
+localStorage.removeItem("wifi-router-language");
+showSavedDevices();
 refresh();
 setInterval(() => {
   // Don't redraw under an open dialog or a focused control
-  if (!document.querySelector("dialog[open]") && document.activeElement?.tagName !== "SELECT") refresh();
+  if (!refreshesRunning && !document.querySelector("dialog[open]") && document.activeElement?.tagName !== "SELECT") refresh();
 }, 5000);
 setInterval(() => {
   if (!$("dns-page").hidden && !document.querySelector("dialog[open]")

@@ -80,15 +80,20 @@ class Router:
         settings = self.dns_settings_store.get()
         self.cfg.dns_servers = settings["dns_servers"]
         self.cfg.lan_dns_rewrites = settings["lan_dns_rewrites"]
+        self.cfg.restrict_dns = settings["restrict_dns"]
         self.store = ClientStore(f"{data_dir}/clients.json")
         self.on_change = on_change or (lambda: None)
         self.lock = threading.RLock()
         self.stopping = threading.Event()
         self.firewall = None
+        self.firewall_failed = False
         self.upstream = None
         self.hostapd = None
         self.dnsmasq = None
         self.dns_proxy = None
+        # For the clients without internet access, when cfg.restrict_dns
+        self.restricted_dns_proxy = None
+        self.restricted_dns_error = None
         self.lan_dns_proxy = None
         self.lan_dns_address = None
         self.lan_dns_error = None
@@ -104,7 +109,7 @@ class Router:
         self._pool_routes_added = False
         self._stations = {}
         self._leases = {}
-        self._polled = 0.0
+        self._clients = []
 
     # Setup
 
@@ -148,12 +153,14 @@ class Router:
 
         self._write_deny_file()
         self._write_hosts_file()
-        if self.upstream:
-            self.firewall = firewall.Firewall(firewall.detect_iptables())
-            log.info(f"Clients: internet {'allowed' if cfg.client_internet else 'blocked'}, "
-                     f"LAN {'allowed' if cfg.client_lan else 'blocked'} "
-                     f"(using {self.firewall.iptables})")
-            self._apply_firewall()
+        self.firewall = firewall.Firewall(firewall.detect_iptables())
+        log.info(f"Clients: internet {'allowed' if cfg.client_internet else 'blocked'}, "
+                 f"LAN {'allowed' if cfg.client_lan else 'blocked'} "
+                 f"(using {self.firewall.iptables})")
+        if not self.upstream:
+            log.warning("No upstream interface yet: the rules for it are set when there is a "
+                        "default route")
+        self._apply_firewall()
 
         self._write(self.paths["dnsmasq_conf"],
                     dnsmasq.dnsmasq_conf(cfg, self.paths["leases"], self.paths["hosts"],
@@ -166,6 +173,8 @@ class Router:
                 str(cfg.gateway),
                 lambda address: self.store.dns_rewrite_rules_for_ip(address, self._leases))
             self.dns_proxy.start()
+            if cfg.restrict_dns:
+                self._start_restricted_dns()
         self._configure_lan_dns(host_addresses)
 
         self._write(self.paths["hostapd_conf"],
@@ -213,10 +222,14 @@ class Router:
                 proc.stop()
         if self.dns_proxy:
             self.dns_proxy.stop()
+            self.dns_proxy = None
+        self._stop_restricted_dns()
         if self.lan_dns_proxy:
             self.lan_dns_proxy.stop()
         if self.firewall:
             self.firewall.remove()
+            # No rules any more when a client is changed while stopped
+            self.firewall = None
         for iface, old in self._proxy_arp.items():
             netsetup.restore_proxy_arp(iface, old)
         if self._pool_routes_added:
@@ -241,6 +254,32 @@ class Router:
 
     def _write_hosts_file(self):
         self._write(self.paths["hosts"], dnsmasq.hosts_file(self.store.clients))
+
+    def _start_restricted_dns(self):
+        """Start the DNS proxy that only answers local names and rewrites.
+        Returns whether it runs. Without it, the clients the firewall sends
+        there get no DNS at all; supervise() tries again."""
+        proxy = dns_proxy.DnsProxy(
+            str(self.cfg.gateway),
+            lambda address: self.store.dns_rewrite_rules_for_ip(address, self._leases),
+            port=firewall.RESTRICTED_DNS_PORT,
+            forward_unmatched=lambda packet: dns_proxy.is_local_query(packet, self.cfg.network))
+        try:
+            proxy.start()
+        except OSError as err:
+            proxy.stop()
+            self.restricted_dns_error = str(err)
+            log.warning("Could not start the DNS listener for devices without internet: %s", err)
+            return False
+        self.restricted_dns_proxy = proxy
+        self.restricted_dns_error = None
+        return True
+
+    def _stop_restricted_dns(self):
+        if self.restricted_dns_proxy:
+            self.restricted_dns_proxy.stop()
+            self.restricted_dns_proxy = None
+        self.restricted_dns_error = None
 
     def _configure_lan_dns(self, host_addresses=None):
         if not self.cfg.lan_dns_rewrites:
@@ -292,7 +331,9 @@ class Router:
 
     def dns_state(self):
         with self.lock:
-            servers = list(self.cfg.dns_servers)
+            settings = self.dns_settings_store.get()
+            servers = settings["dns_servers"]
+            restricted_error = self.restricted_dns_error
             rules = [dict(rule) for rule in self.cfg.lan_dns_rewrites]
             dnsmasq_running = bool(self.dnsmasq and self.dnsmasq.running())
             lan_running = bool(self.lan_dns_proxy and self.lan_dns_proxy.running())
@@ -316,7 +357,8 @@ class Router:
         else:
             lan = {"status": "running", "message": f"Listening on {lan_address}:53"}
         return {
-            "settings": {"dns_servers": servers, "lan_dns_rewrites": rules},
+            "settings": settings,
+            "restricted": {"error": restricted_error},
             "iot": {
                 **iot, "dnsmasq_running": dnsmasq_running,
                 "dns_servers": servers,
@@ -366,26 +408,38 @@ class Router:
             direct = {"status": "not_configured", "checks": []}
 
         home_assistant = check_resolver("172.30.32.3")
-        try:
-            reachable = dns_probe.check_tcp("192.168.2.48", 555)
-            roborock = {"status": "reachable" if reachable else "unreachable"}
-        except OSError as err:
-            roborock = {"status": "unreachable", "message": str(err)}
+        settings = self.dns_settings_store.get()
+        if settings["diagnostic_host"]:
+            try:
+                dns_probe.check_tcp(settings["diagnostic_host"], settings["diagnostic_port"])
+                service = {"status": "reachable"}
+            except OSError as err:
+                service = {"status": "unreachable", "message": str(err)}
+        else:
+            service = {"status": "not_configured"}
         return {
             "lan_listener": direct,
             "home_assistant_resolver": home_assistant,
-            "roborock_server": roborock,
+            "service": service,
         }
 
     def update_dns_settings(self, changes):
         with self.lock:
             previous = self.dns_settings_store.get()
             if (not isinstance(changes, dict) or not changes
-                    or set(changes) - {"dns_servers", "lan_dns_rewrites"}):
-                raise ValueError("dns settings: expected dns_servers or lan_dns_rewrites")
+                    or set(changes) - dns_settings.REQUIRED - set(dns_settings.OPTIONAL)):
+                raise ValueError("dns settings: missing or unexpected settings")
             candidate = dns_settings.normalize({**previous, **changes})
             if candidate == previous:
                 return self.dns_state()
+            restrict = candidate["restrict_dns"]
+            if (restrict and not self.restricted_dns_proxy and self.dns_proxy
+                    and not self._start_restricted_dns()):
+                error = self.restricted_dns_error
+                if not previous["restrict_dns"]:
+                    self.restricted_dns_error = None
+                raise RuntimeError("Could not start the DNS listener for devices without "
+                                   f"internet: {error}")
             self.dns_settings_store.save(candidate)
             self.cfg.dns_servers = candidate["dns_servers"]
             self.cfg.lan_dns_rewrites = candidate["lan_dns_rewrites"]
@@ -407,6 +461,8 @@ class Router:
                     self.dns_settings_store.save(previous)
                     self.cfg.dns_servers = previous["dns_servers"]
                     self.cfg.lan_dns_rewrites = previous["lan_dns_rewrites"]
+                    if not previous["restrict_dns"]:
+                        self._stop_restricted_dns()
                     try:
                         self._write(self.paths["dnsmasq_conf"],
                                     dnsmasq.dnsmasq_conf(
@@ -424,6 +480,11 @@ class Router:
                     raise RuntimeError(f"Could not apply Wi-Fi DNS settings: {err}") from err
             if candidate["lan_dns_rewrites"] != previous["lan_dns_rewrites"]:
                 self._configure_lan_dns()
+            if restrict != previous["restrict_dns"]:
+                self.cfg.restrict_dns = restrict
+                self._apply_firewall()
+                if not restrict:
+                    self._stop_restricted_dns()
         self.on_change()
         return self.dns_state()
 
@@ -432,18 +493,57 @@ class Router:
 
     def import_dns_settings(self, data):
         if (not isinstance(data, dict) or set(data) != {
-                "version", "dns_servers", "lan_dns_rewrites"} or data.get("version") != 1):
+                "version", *dns_settings.REQUIRED} | (set(data) & set(dns_settings.OPTIONAL))
+                or data.get("version") != 1):
             raise ValueError("DNS backup: expected a version 1 DNS settings file")
-        return self.update_dns_settings({
-            "dns_servers": data.get("dns_servers"),
-            "lan_dns_rewrites": data.get("lan_dns_rewrites"),
-        })
+        # Older backups lack some settings: those stay as they are
+        return self.update_dns_settings({k: v for k, v in data.items() if k != "version"})
 
     def _apply_firewall(self):
-        if self.firewall:
+        """Set the clients' firewall rules. When that fails, turns the Wi-Fi off
+        (supervise() retries) and raises: no clients without their rules."""
+        if not self.firewall:
+            return
+        try:
             self.firewall.apply(self.cfg, self.upstream,
                                 self.store.internet_overrides(self.cfg.client_internet),
                                 self.store.dns_rewrite_macs())
+        except firewall.FirewallError as err:
+            self.firewall_failed = True
+            self.error = f"{err}; Wi-Fi is off until the rules can be set"
+            log.error(self.error)
+            if self.hostapd:
+                self.hostapd.stop()
+            raise
+        if self.firewall_failed:
+            self.firewall_failed = False
+            self.error = None
+            log.info("Firewall rules set again")
+
+    def _check_upstream(self):
+        """Follow the default route: the firewall rules name the interface."""
+        if self.cfg.upstream_interface or not self.started_at or self.stopping.is_set():
+            return
+        try:
+            upstream = netsetup.default_route_interface()
+        except OSError as err:
+            log.debug(f"Could not read the default route: {err}")
+            return
+        # Without a default route, keep the rules for the previous one
+        if not upstream or upstream in (self.upstream, self.cfg.interface):
+            return
+        if self.cfg.mode == "bridge":
+            raise RuntimeError(f"bridge mode: the upstream interface changed from {self.upstream} "
+                               f"to {upstream}, restart the app")
+        log.warning(f"Upstream interface is now {upstream} (was {self.upstream or 'none'}): "
+                    "updating the firewall")
+        with self.lock:
+            self.upstream = upstream
+            if self.lan_dns_proxy:
+                self.lan_dns_proxy.stop()
+                self.lan_dns_proxy = None
+            self._lan_dns_retry_at = 0.0
+            self._apply_firewall()
 
     # Running
 
@@ -453,6 +553,14 @@ class Router:
 
     def supervise(self):
         """Restart a daemon that stopped. Raises when one keeps failing."""
+        try:
+            self._check_upstream()
+            if self.firewall_failed and not self.stopping.is_set():
+                with self.lock:
+                    self._apply_firewall()
+        except firewall.FirewallError:
+            # Logged; the Wi-Fi stays off, try again next time
+            return
         for proc in (self.dnsmasq, self.hostapd):
             if proc and not proc.running() and not self.stopping.is_set():
                 quick = time.monotonic() - proc.started < 60
@@ -466,6 +574,10 @@ class Router:
             log.warning("DNS proxy stopped, restarting")
             self.dns_proxy.stop()
             self.dns_proxy.start()
+        if self.cfg.restrict_dns and self.dns_proxy and not self.stopping.is_set() \
+                and not (self.restricted_dns_proxy and self.restricted_dns_proxy.running()):
+            self._stop_restricted_dns()
+            self._start_restricted_dns()
         if self.lan_dns_proxy and not self.lan_dns_proxy.running() and not self.stopping.is_set():
             log.warning("LAN DNS listener stopped, restarting")
             self.lan_dns_proxy.stop()
@@ -499,7 +611,9 @@ class Router:
     def poll(self):
         """Refresh the connected stations and the leases."""
         try:
-            stations = self.ctrl.stations()
+            # Anyone in range can associate; only those with the password are authorized
+            stations = {mac: sta for mac, sta in self.ctrl.stations().items()
+                        if sta.get("authorized", True)}
         except OSError as err:
             log.debug(f"hostapd control: {err}")
             stations = {}
@@ -510,18 +624,20 @@ class Router:
             leases = {}
         with self.lock:
             self._stations, self._leases = stations, leases
-            self._polled = time.monotonic()
             self.store.seen(stations, leases)
 
     def clients(self):
-        with self.lock:
-            return self.store.merged(self._stations, self._leases)
+        """The clients as of the last poll. Never waits for hostapd: while the
+        lock is held for a longer change, returns the previous result."""
+        if self.lock.acquire(timeout=0.2):
+            try:
+                self._clients = self.store.merged(self._stations, self._leases)
+            finally:
+                self.lock.release()
+        return self._clients
 
     def state(self):
         cfg = self.cfg
-        if self.started_at and time.monotonic() - self._polled > 2:
-            # Live connection times and traffic for the page, which asks every 5 s
-            self.poll()
         clients = self.clients()
         return {
             "ap": {
@@ -553,25 +669,27 @@ class Router:
             changed = self.store.update(mac, changes, self.cfg)
             if "blocked" in changed:
                 self._write_deny_file()
-                if self.store.get(mac)["blocked"]:
+            if {"name", "reserved_ip"} & set(changed):
+                self._write_hosts_file()
+                if self.dnsmasq:
+                    self.dnsmasq.signal(signal.SIGHUP)
+            if {"internet", "dns"} & set(changed):
+                self._apply_firewall()
+            # hostapd last: when it can't be reached, the rest is applied
+            # anyway, and it reads the deny file when it starts
+            client = self.store.get(mac)
+            if "blocked" in changed:
+                if client["blocked"]:
                     self.ctrl.deny(mac)
                     log.info(f"Blocked {mac}")
                 else:
                     self.ctrl.allow(mac)
                     log.info(f"Unblocked {mac}")
-            if {"name", "reserved_ip"} & set(changed):
-                self._write_hosts_file()
-                if self.dnsmasq:
-                    self.dnsmasq.signal(signal.SIGHUP)
-                new_ip = self.store.get(mac)["reserved_ip"]
-                if "reserved_ip" in changed and new_ip and new_ip != old_ip and mac in self._stations:
-                    # Reconnecting makes it ask for an address again, and get the new one
-                    log.info(f"Reconnecting {mac} to give it {new_ip}")
-                    self.ctrl.deauthenticate(mac)
-            if "internet" in changed:
-                self._apply_firewall()
-            if "dns" in changed:
-                self._apply_firewall()
+            new_ip = client["reserved_ip"]
+            if "reserved_ip" in changed and new_ip and new_ip != old_ip and mac in self._stations:
+                # Reconnecting makes it ask for an address again, and get the new one
+                log.info(f"Reconnecting {mac} to give it {new_ip}")
+                self.ctrl.deauthenticate(mac)
         self.on_change()
         return changed
 
@@ -587,12 +705,13 @@ class Router:
             self.store.forget(mac)
             if was["blocked"]:
                 self._write_deny_file()
-                self.ctrl.allow(mac)
-            if was["internet"] != "default" or was["dns"] == "rewrite":
-                self._apply_firewall()
             self._write_hosts_file()
             if self.dnsmasq:
                 self.dnsmasq.signal(signal.SIGHUP)
+            if was["internet"] != "default" or was["dns"] == "rewrite":
+                self._apply_firewall()
+            if was["blocked"]:
+                self.ctrl.allow(mac)
         self.on_change()
 
     def export_clients(self):
@@ -604,12 +723,12 @@ class Router:
             self.store.restore(data, self.cfg)
             new_blocked = set(self.store.blocked())
             self._write_deny_file()
-            for mac in new_blocked - old_blocked:
-                self.ctrl.deny(mac)
-            for mac in old_blocked - new_blocked:
-                self.ctrl.allow(mac)
             self._write_hosts_file()
             if self.dnsmasq:
                 self.dnsmasq.signal(signal.SIGHUP)
             self._apply_firewall()
+            for mac in new_blocked - old_blocked:
+                self.ctrl.deny(mac)
+            for mac in old_blocked - new_blocked:
+                self.ctrl.allow(mac)
         self.on_change()

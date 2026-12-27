@@ -1,5 +1,37 @@
 # Changelog
 
+## [2.1.0] Security fixes and read-only device view
+
+- Blocking internet or LAN access now also stops the connections a device
+  already has open.
+- The Wi-Fi no longer runs without its firewall rules: when a rule can't be
+  set, it is turned off until it can. In router mode, the rules follow the
+  default route when it appears late or moves to another interface.
+- Home Assistant users who aren't administrators can open the page and only see
+  the devices; settings and actions are for administrators. This needs
+  Supervisor 2026.11.0 or newer: with an older one, everyone gets the
+  device view only.
+- Devices that associate without the right Wi-Fi password are no longer listed
+  or stored.
+- DNS proxy: limit simultaneous requests, drop slow TCP clients, and only accept
+  answers from dnsmasq that match the query.
+- New switch on the DNS page: devices without internet only resolve local names
+  and their own rewrites, so that they can't send data out through DNS. Off by
+  default, router mode only.
+- Client isolation also covers the way from one device to another through Home
+  Assistant.
+- DNS diagnostics: the service to check is now a setting, instead of a fixed
+  address. Enter yours again if you used it.
+- Changes to a device are applied completely or not at all.
+- The page follows the language of the Home Assistant user: German, or English
+  for all others. The language menu is gone.
+- The device overview opens at once with the last known devices, and updates them
+  in the background. The app reads the devices every 5 seconds, so that the page
+  no longer waits for hostapd. Browsers can cache the page's files.
+- When adding a DNS rewrite to a device, the page offers to add it to the LAN DNS
+  rewrites too.
+- The fields for a new DNS rewrite only appear after selecting the + button.
+
 ## [2.0.1] Clearer DNS settings
 
 - Replace IoT DNS wording with Wi-Fi DNS and make the default router/gateway

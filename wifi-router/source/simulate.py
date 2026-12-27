@@ -186,10 +186,13 @@ def main():
     parser = argparse.ArgumentParser(description="Simulate the Wi-Fi Router web UI")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", default=8199, type=int)
+    parser.add_argument("--viewer", action="store_true",
+                        help="show what users who aren't administrators see")
     args = parser.parse_args()
 
     server = web.serve(FakeRouter(), args.host, args.port,
-                       allowed_clients=(args.host, "::1"))
+                       allowed_clients=(args.host, "::1"),
+                       check_access=lambda _headers: {"admin": not args.viewer, "verified": True})
     print(f"Wi-Fi Router simulation: http://{args.host}:{server.server_address[1]}")
     print("Press Ctrl+C to stop.")
     try:

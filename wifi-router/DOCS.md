@@ -12,7 +12,8 @@ controls for each.
 - An access point (WPA2) on 2.4 or 5 GHz, with DHCP and DNS for the devices.
 - **Two modes**: _router_, where the devices get a network of their own behind
   Home Assistant, and _bridge_, where they join your LAN, with no double NAT.
-- **Internet and LAN access**, off by default: IoT devices can't phone home.
+- **Internet and LAN access**, off by default, so that IoT devices can't phone home. To
+  close the way through DNS too, see [Devices without internet](#devices-without-internet).
   Allow or block it for all devices, and override internet access per device.
   Your LAN can always reach the devices, e.g. to open their web page.
 - Home Assistant and its apps (the MQTT broker, ESPHome...) are always reachable
@@ -29,8 +30,8 @@ controls for each.
   while other devices keep the normal DNS behavior.
 - **Device configuration backup**: download device settings as JSON and restore
   them later.
-- **English and German web interface**: change the language in the page header;
-  the selection is saved in the browser.
+- **English and German web interface**: the page follows the language of
+  the Home Assistant user, German or else English.
 
 ## Installation
 
@@ -118,11 +119,24 @@ consequences:
 | --- | --- |
 | `client_internet` | The devices may reach the internet. Each device can be allowed or blocked on the page. |
 | `client_lan` | The devices may reach the LAN. The LAN can always reach the devices. |
-| `client_isolation` | The devices can't reach each other on the Wi-Fi. |
+| `client_isolation` | The devices can't reach each other, neither on the Wi-Fi nor through Home Assistant. |
 | Block (on the page) | The device is disconnected, and can't connect again until unblocked. |
 
 The app's firewall rules only handle traffic between the Wi-Fi and the LAN or the
 internet, in chains of their own (`WIFI-ROUTER`), and are removed when the app stops.
+
+Blocking also applies to the connections a device already has open. If a firewall
+rule can't be set, the Wi-Fi is turned off, and the app tries again every 30 seconds.
+In bridge mode, the access point stops when the default route moves to another
+interface: restart the app then.
+
+### Users
+
+Home Assistant administrators can use the whole page. Other users only see the
+devices, without actions or settings. The app recognizes administrators by what
+the Supervisor tells it, from Supervisor 2026.11.0 on. With an older or unknown
+version, everyone only sees the devices, and the page says so: update the
+Supervisor to change settings.
 
 To delete a device, disconnect it and select **All** in the device overview.
 Use its delete button and confirm. Its settings and any block are removed, and
@@ -260,7 +274,9 @@ address, for example:
 api.example.com -> 192.168.50.10
 ```
 
-Use **Add rule** to add each rule and the delete button to remove one. Select
+Use the **+** button to add a rule and the delete button to remove one. For each
+new rule, the page asks whether to also add it to the LAN DNS rewrites; that
+happens when the device is saved. Select
 **Save** to apply the settings; an entry left in the fields must first be added
 or cleared. Invalid domains, IPv4 addresses and duplicate domains are rejected.
 The IP address fields use a text keyboard so that periods can be entered on an
@@ -305,6 +321,19 @@ directly without making an additional upstream DNS query. INFO entries require
 `log_level: info` or `debug`. A successful send does not prove that the client
 received or used the answer.
 
+### Devices without internet
+
+A device without internet access can still ask for names on the internet, and send
+data out hidden in those names. To prevent that, turn on **Devices without internet
+only get local DNS** on the DNS page (router mode only). Devices whose internet
+access is blocked, by default or on the page, then resolve only:
+
+- local names, e.g. `kitchen-lamp.lan`, and the addresses of the Wi-Fi network;
+- their own DNS rewrites.
+
+Everything else is refused, whichever DNS server they ask on port 53. Some devices
+may then report being offline. Devices with internet access are not affected.
+
 ## LAN DNS diagnostics
 
 The DNS page reports the LAN listener state and provides three independent
@@ -313,12 +342,12 @@ checks:
 1. A direct query to the LAN DNS listener for every configured rewrite.
 2. A query through Home Assistant's internal resolver at `172.30.32.3`, checking
    whether each configured name resolves to the expected address.
-3. A TCP connection check to the Roborock Local Server at
-   `192.168.2.48:555`.
+3. A TCP connection check to a service of your choice, e.g. the target of a
+   rewrite: enter its IPv4 address and port. Leave both empty to skip it.
 
 These results are separate: a working listener does not guarantee that
 Home Assistant's resolver forwards requests to it, and successful DNS
-resolution does not guarantee that the Roborock service is reachable. The
+resolution does not guarantee that the service is reachable. The
 resolver check can report that it is unavailable from the add-on environment.
 Diagnostics do not modify Home Assistant's DNS configuration.
 
@@ -365,7 +394,7 @@ python3 source/simulate.py
 Open <http://127.0.0.1:8199>. The simulator includes connected, offline and blocked
 devices; renaming, reserving addresses, blocking, disconnecting and forgetting devices
 all work in memory and reset when the simulator stops. Use `--host` or `--port` to
-change the address.
+change the address, and `--viewer` to see what users who aren't administrators see.
 
 The device overview shows the effective Internet state next to the IP address.
 The label remains neutral; only the status badge is colored green or red.

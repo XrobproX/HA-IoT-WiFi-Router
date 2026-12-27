@@ -50,11 +50,14 @@ class ClientStore:
             log.warning(f"Ignoring unreadable {self.path}: {err}")
 
     def save(self):
+        self._write(self.clients, self.forgotten)
+
+    def _write(self, clients, forgotten):
         if not self.path:
             return
         tmp = f"{self.path}.tmp"
         with open(tmp, "w") as f:
-            json.dump({"clients": self.clients, "forgotten": sorted(self.forgotten)},
+            json.dump({"clients": clients, "forgotten": sorted(forgotten)},
                       f, indent=1, sort_keys=True)
         os.replace(tmp, self.path)
 
@@ -83,9 +86,9 @@ class ClientStore:
             if not isinstance(settings, dict):
                 raise ValueError(f"backup: settings for '{mac}' must be an object")
             candidate.update(mac, settings, cfg)
-        self.clients = candidate.clients
-        self.forgotten.difference_update(self.clients)
-        self.save()
+        forgotten = self.forgotten - set(candidate.clients)
+        self._write(candidate.clients, forgotten)
+        self.clients, self.forgotten = candidate.clients, forgotten
 
     def get(self, mac):
         return {**SETTINGS, **self.clients.get(mac, {})}
@@ -114,12 +117,14 @@ class ClientStore:
         if mac is None:
             mac = next((mac for mac, client in self.clients.items()
                         if client.get("reserved_ip") == ip), None)
-        return self.dns_rewrite_rules(mac) if mac else []
+        # The rules are kept when the rewrite is turned off
+        return self.dns_rewrite_rules(mac) if mac and self.get(mac)["dns"] == "rewrite" else []
 
     def update(self, mac, changes, cfg):
-        """Change a client's settings (validated). Returns the names of the changed fields."""
+        """Change a client's settings. Returns the names of the changed fields.
+        All or nothing: an invalid value, or a failure to save, changes none."""
         mac = normalize_mac(mac)
-        client = self.clients.setdefault(mac, {"first_seen": self.clock()})
+        client = dict(self.clients.get(mac) or {"first_seen": self.clock()})
         changed = []
         for key, value in changes.items():
             if key not in SETTINGS:
@@ -129,7 +134,8 @@ class ClientStore:
             elif key == "reserved_ip":
                 value = self._check_ip(mac, str(value).strip(), cfg)
             elif key == "blocked":
-                value = bool(value)
+                if not isinstance(value, bool):
+                    raise ValueError("blocked: expected true or false")
             elif key == "internet" and value not in INTERNET:
                 raise ValueError(f"internet: one of {', '.join(INTERNET)}")
             elif key == "dns" and value not in DNS:
@@ -139,8 +145,10 @@ class ClientStore:
             if client.get(key, SETTINGS[key]) != value:
                 client[key] = value
                 changed.append(key)
-        self.forgotten.discard(mac)
-        self.save()
+        clients = {**self.clients, mac: client}
+        forgotten = self.forgotten - {mac}
+        self._write(clients, forgotten)
+        self.clients, self.forgotten = clients, forgotten
         return changed
 
     @staticmethod
