@@ -89,7 +89,6 @@ const TRANSLATIONS = {
     lanDnsInfo: "To use rewrites on a device, enter the Home Assistant IP address as its preferred DNS server. You can also enter its previous DNS server. This requires a DNS service at that address that forwards requests for these names to the rewrite service. This is not a full DNS server: other names are not answered or forwarded.",
     lanDnsStatus: "LAN DNS status",
     lanDnsRunning: "The rewrite service is running.",
-    addLanRewrite: "Add rewrite",
     directDnsCheck: "1. Direct LAN DNS listener",
     haDnsCheck: "2. Home Assistant DNS resolver (172.30.32.3)",
     serviceCheck: "3. Connection to a service (optional)",
@@ -308,7 +307,6 @@ const TRANSLATIONS = {
     lanDnsInfo: "Trage auf dem Gerät die IP-Adresse von Home Assistant als bevorzugten DNS-Server ein. Den bisherigen DNS-Server kannst du zusätzlich eintragen. Voraussetzung ist ein DNS-Dienst unter dieser Adresse, der Anfragen für diese Namen an den Rewrite-Dienst weiterleitet. Dies ist kein vollständiger DNS-Server: Andere Namen werden nicht beantwortet oder weitergeleitet.",
     lanDnsStatus: "LAN-DNS-Status",
     lanDnsRunning: "Der Rewrite-Dienst läuft.",
-    addLanRewrite: "Rewrite hinzufügen",
     directDnsCheck: "1. Direkter LAN-DNS-Listener",
     haDnsCheck: "2. Interner Home-Assistant-DNS-Resolver (172.30.32.3)",
     serviceCheck: "3. Verbindung zu einem Dienst (optional)",
@@ -1423,7 +1421,7 @@ function resetLanDnsEditor() {
   lanDnsEditIndex = null;
   $("lan-dns-domain").value = "";
   $("lan-dns-ip").value = "";
-  $("lan-dns-add").textContent = t("addLanRewrite");
+  $("lan-dns-add").textContent = t("addRule");
   $("lan-dns-error").hidden = true;
   showLanDnsForm(false);
 }
