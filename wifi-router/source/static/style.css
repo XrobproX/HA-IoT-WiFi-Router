@@ -31,7 +31,7 @@
 }
 
 * { box-sizing: border-box; }
-body {
+body { will-change: opacity;
   margin: 0;
   padding: 20px clamp(12px, 3vw, 32px) 32px;
   background: var(--bg);
