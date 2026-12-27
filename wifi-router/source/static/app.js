@@ -197,8 +197,6 @@ const TRANSLATIONS = {
     duplicateRule: "A rule for '{domain}' already exists.",
     wifiPage: "Wi-Fi",
     systemPage: "System",
-    devicesIntro: "All devices in your IoT Wi-Fi. Name them, block them or allow them internet access here.",
-    devicesIntroViewer: "All devices in the IoT Wi-Fi.",
     wifiIntro: "Name, password and radio settings of your IoT Wi-Fi.",
     networkIntro: "What the devices may reach, which addresses they get, and where names lead.",
     systemIntro: "Backup and settings of the app.",
@@ -451,8 +449,6 @@ const TRANSLATIONS = {
     duplicateRule: "Eine Regel für '{domain}' existiert bereits.",
     wifiPage: "WLAN",
     systemPage: "System",
-    devicesIntro: "Alle Geräte in deinem IoT-WLAN. Hier gibst du ihnen Namen, sperrst sie oder erlaubst Internet.",
-    devicesIntroViewer: "Alle Geräte im IoT-WLAN.",
     wifiIntro: "Name, Passwort und Funkeinstellungen deines IoT-WLANs.",
     networkIntro: "Was die Geräte erreichen dürfen, welche Adressen sie bekommen und wohin Namen führen.",
     systemIntro: "Sicherung und Einstellungen der App.",
@@ -824,7 +820,6 @@ async function api(method, path, body) {
 let access = null;
 
 function renderIntro() {
-  $("devices-intro").textContent = access ? t(access.admin ? "devicesIntro" : "devicesIntroViewer") : "";
 }
 
 async function loadAccess() {
