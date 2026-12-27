@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.2.0] Central backup and clearer pages
+
+- One backup for everything, on the new **System** page: devices, DNS and, new,
+  the router settings. When restoring, choose which of them to replace. The backup
+  files of earlier versions still work.
+- The file only contains the Wi-Fi password if you choose so.
+- The settings are now on the **Wi-Fi** page (adapter, name, password, channel) and
+  the **Network** page (access, mode and addresses, DNS), each with a short
+  explanation. All saved settings stay as they are.
+- The Wi-Fi adapter has its own section, with one sentence on whether it is suitable.
+- The Wi-Fi country comes from Home Assistant's general settings. The page only asks
+  for it when none is set there. The header shows its code,
+  and a shorter DHCP range.
+- A device's internet setting says whether it follows the Network page.
+- Reserved addresses and the network's addresses are checked while editing, with the
+  reason below the field.
+- The upstream interface is now chosen from a list, as "Connection to the home network".
+- The DHCP fields show the automatic range instead of being empty.
+- Each card is applied on its own, and keeps unsaved entries in the others.
+- The question whether to keep new settings shows on every page, also after
+  reloading it.
+- No error message anymore after rolling back a change yourself.
+
 ## [2.1.3] No dark flash in the mobile app
 
 - Keep drawing the page while Home Assistant shows it, so that it doesn't turn

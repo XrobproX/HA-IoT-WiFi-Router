@@ -237,6 +237,18 @@ def addresses():
             for link in data for a in link.get("addr_info", [])]
 
 
+def uplinks(wifi_interface=""):
+    """The interfaces that can lead to the LAN and the internet, for the web UI:
+    those with an address, without the app's own and the containers' ones."""
+    found = {}
+    for name, iface in addresses():
+        if name not in ("lo", "docker0", "hassio", wifi_interface) \
+                and not re.match(r"veth|br-[0-9a-f]{12}$", name):
+            found.setdefault(name, str(iface.ip))
+    return {"interfaces": [{"name": name, "address": ip} for name, ip in found.items()],
+            "automatic": default_route_interface()}
+
+
 def check_overlap(cfg, host_addresses):
     """The clients' network must not overlap another network of the host,
     e.g. the LAN: the host would no longer know where to send packets."""

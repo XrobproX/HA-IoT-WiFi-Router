@@ -6,9 +6,11 @@ import secrets
 import threading
 import time
 
+import backup
 import channel_scan
 import config
 import countries
+import dns_settings
 import netsetup
 from router import Router
 
@@ -96,6 +98,10 @@ class RouterManager:
                         0, self.pending["deadline"] - time.monotonic()),
                     "seconds_remaining": max(
                         0, int(self.pending["deadline"] - time.monotonic())),
+                    # From a backup: its other areas follow once this is confirmed
+                    "restore": "restore" in self.pending,
+                    "restores": list(self.pending.get("restore", ())),
+                    "adjusted": self.pending.get("adjusted", []),
                 }
             return {
                 "settings": (copy.deepcopy(self.pending["settings"]) if self.pending
@@ -191,15 +197,29 @@ class RouterManager:
             except (config.ConfigError, OSError) as err:
                 self._rollback(f"could not persist confirmed settings: {err}")
                 raise RuntimeError(f"Could not save router settings: {err}") from err
+            rest = self.pending.get("restore")
             self.pending = None
             self.on_change and self.on_change()
-            return self.settings_state()
+            result = {}
+            if rest is not None:
+                # The settings are saved by now: report a failure, don't raise it
+                try:
+                    self._restore_areas(rest)
+                    result = {"restored": [*rest, "router"]}
+                except (OSError, RuntimeError, ValueError) as err:
+                    log.error("Could not restore the rest of the backup: %s", err)
+                    result = {"restore_error": str(err)}
+            return {**self.settings_state(), **result}
 
     def rollback_settings(self, transaction_id):
         with self.lock:
             if not self.pending or transaction_id != self.pending["id"]:
                 raise ValueError("settings: no matching change is awaiting confirmation")
-            self._rollback("change rejected by user")
+            reason = "change rejected by user"
+            self._rollback(reason)
+            if self.router.error == reason:
+                # As asked for: nothing to warn about
+                self.router.error = None
             return self.settings_state()
 
     def _rollback(self, reason):
@@ -235,8 +255,84 @@ class RouterManager:
                 raise ValueError("DNS settings cannot change during a router settings transaction")
             return self.router.update_dns_settings(changes)
 
-    def import_dns_settings(self, data):
+    # Backup
+
+    def create_backup(self, include_passphrase=False):
+        with self.lock:
+            return backup.create(self.router.store.backup(),
+                                 self.router.dns_settings_store.get(),
+                                 self.settings_store.get(), include_passphrase)
+
+    def restore_backup(self, data, areas, confirm_host_risk=False):
+        """Replace the chosen areas with those of a backup file.
+
+        All are validated before the first one changes. The router settings are
+        applied like a change on the page: the other areas, which can depend on
+        the network, follow when the user confirms them."""
+        contents = backup.read(data)
+        if not isinstance(areas, list) or not areas or not isinstance(confirm_host_risk, bool) \
+                or not all(isinstance(area, str) and area in contents for area in areas):
+            raise ValueError("backup: choose what to restore from the file")
         with self.lock:
             if self.pending:
-                raise ValueError("DNS settings cannot change during a router settings transaction")
-            return self.router.import_dns_settings(data)
+                raise ValueError("backup: a change of the router settings awaits confirmation")
+            rest = {area: contents[area] for area in backup.AREAS
+                    if area in areas and area != "router"}
+            cfg, settings, adjusted = self.router.cfg, None, []
+            if "router" in areas:
+                settings, adjusted = self._restorable_settings(contents["router"])
+                cfg = config.parse(settings)
+            if "devices" in rest:
+                self.router.store.check(rest["devices"], cfg)
+            dns = self._dns_changes(rest)
+            if dns:
+                dns_settings.normalize({**self.router.dns_settings_store.get(), **dns})
+
+            restored = []
+            if settings:
+                self.apply_settings({"settings": settings, "confirmed_start": True,
+                                     "confirm_host_risk": confirm_host_risk})
+                if self.pending:
+                    self.pending.update(restore=rest, adjusted=adjusted)
+                    return {**self.settings_state(), "restored": []}
+                # They were in use already
+                restored.append("router")
+            self._restore_areas(rest)
+            return {**self.settings_state(), "restored": [*rest, *restored]}
+
+    @staticmethod
+    def _dns_changes(contents):
+        return {key: value for area in backup.DNS_AREAS
+                for key, value in contents.get(area, {}).items()}
+
+    def _restore_areas(self, contents):
+        dns = self._dns_changes(contents)
+        if dns:
+            self.router.update_dns_settings(dns)
+        if "devices" in contents:
+            self.router.restore_clients(contents["devices"])
+
+    def _restorable_settings(self, saved):
+        """The router settings of a backup, made to fit this host: returns them and
+        the names of those that had to differ. What the file lacks, e.g. the
+        password, stays as it is."""
+        current = self.settings_store.get()
+        settings = self.settings_store.validate({**current, **saved})
+        adjusted = []
+        available = netsetup.wifi_interfaces()
+        if settings["interface"] not in available:
+            # Adapters can have another name on another host
+            choices = [current["interface"]] if current["interface"] in available else available
+            if len(choices) == 1:
+                settings["interface"] = choices[0]
+                adjusted.append("interface")
+        cfg = config.parse(settings)
+        if cfg.channel and cfg.interface in available:
+            try:
+                channels = channel_scan.inspect_channels(cfg.interface, cfg.country)[cfg.band]
+            except (OSError, RuntimeError):
+                channels = []
+            if cfg.channel not in channels:
+                settings["channel_24" if cfg.band == "2.4" else "channel_5"] = "auto"
+                adjusted.append("channel")
+        return settings, adjusted
