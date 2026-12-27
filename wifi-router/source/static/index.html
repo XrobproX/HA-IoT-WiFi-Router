@@ -16,14 +16,7 @@
       </div>
     </div>
     <div class="header-actions">
-      <label class="language-picker">
-        <span class="sr" data-i18n="language">Language</span>
-        <select id="language" aria-label="Language" data-i18n-aria="language">
-          <option value="en">English</option>
-          <option value="de">Deutsch</option>
-        </select>
-      </label>
-      <span class="pill" id="status" data-i18n="loading">Loading…</span>
+      <span class="pill" id="status"></span>
     </div>
   </header>
 
@@ -257,7 +250,11 @@
         </div>
         <p class="hint" data-i18n="lanDnsHint">Assign an IP address to specific names on the LAN.</p>
         <div id="lan-dns-list" class="dns-rules"></div>
-        <form id="lan-dns-form" class="dns-rule-form">
+        <p class="empty" id="lan-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
+        <button type="button" class="icon-btn add-rule" id="lan-dns-open" data-i18n-aria="addRule" aria-label="Add rule">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+        <form id="lan-dns-form" class="dns-rule-form" hidden>
           <label><span data-i18n="domain">Domain</span>
             <input id="lan-dns-domain" placeholder="api.example.com" autocapitalize="none" spellcheck="false">
           </label>
@@ -266,7 +263,7 @@
               autocapitalize="none" spellcheck="false">
           </label>
           <button type="submit" id="lan-dns-add" data-i18n="addLanRewrite">Add rewrite</button>
-          <button type="button" id="lan-dns-cancel" class="secondary" data-i18n="cancelEdit" hidden>Cancel edit</button>
+          <button type="button" id="lan-dns-cancel" class="secondary" data-i18n="cancel">Cancel</button>
         </form>
         <p class="form-error" id="lan-dns-error" role="alert" hidden></p>
         <div class="dns-status">
@@ -354,16 +351,20 @@
         <p class="hint" id="edit-dns-warning" data-i18n="deviceRewriteBridgeWarning" hidden></p>
         <div id="edit-dns-rules" hidden>
           <p class="hint" data-i18n="rulesPerDevice">These rules apply only to this device.</p>
-          <div class="dns-rule-form">
+          <div class="dns-rules" id="edit-dns-rule-list"></div>
+          <p class="empty" id="edit-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
+          <button type="button" class="icon-btn add-rule" id="edit-dns-open" data-i18n-aria="addRule" aria-label="Add rule">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          </button>
+          <div class="dns-rule-form" id="edit-dns-form" hidden>
             <input name="dns_domain" placeholder="api.example.com" data-i18n-aria="domain"
               autocapitalize="none" spellcheck="false">
             <input name="dns_ip" placeholder="192.168.50.10" inputmode="text"
               autocapitalize="none" spellcheck="false" data-i18n-aria="targetIp">
             <button type="button" id="dns-add-rule" data-i18n="addRule">Add rule</button>
+            <button type="button" id="edit-dns-cancel" data-i18n="cancel">Cancel</button>
           </div>
           <p class="form-error" id="edit-dns-error" role="alert" hidden></p>
-          <div class="dns-rules" id="edit-dns-rule-list"></div>
-          <p class="empty" id="edit-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
         </div>
       </fieldset>
       <fieldset class="settings-section">
@@ -391,7 +392,7 @@
       <h2 id="confirm-title"></h2>
       <p id="confirm-text"></p>
       <div class="buttons">
-        <button value="cancel" data-i18n="cancel">Cancel</button>
+        <button value="cancel" id="confirm-cancel">Cancel</button>
         <button value="ok" class="danger" id="confirm-ok"></button>
       </div>
     </form>

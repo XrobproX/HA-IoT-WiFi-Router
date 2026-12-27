@@ -1909,6 +1909,33 @@ class TestRouterFirewall(unittest.TestCase):
         with open(router.paths["deny"]) as file:
             self.assertEqual(file.read(), f"{mac}\n")
 
+    def test_state_uses_the_last_poll_and_never_waits(self):
+        router = self.router
+        router.ctrl = unittest.mock.Mock()
+        router.ctrl.stations.return_value = {"aa:00:00:00:00:01": {"authorized": True}}
+        router.poll()
+        router.ctrl.reset_mock()
+        manager = router_manager.RouterManager.__new__(router_manager.RouterManager)
+        manager.router, manager.lock = router, threading.RLock()
+        self.assertEqual(manager.state()["counts"]["online"], 1)
+        locked, release = threading.Event(), threading.Event()
+
+        def hold():
+            with manager.lock, router.lock:
+                locked.set()
+                release.wait(5)
+        thread = threading.Thread(target=hold)
+        thread.start()
+        try:
+            locked.wait(5)
+            started = time.monotonic()
+            self.assertEqual(manager.state()["counts"]["online"], 1)
+            self.assertLess(time.monotonic() - started, 1)
+        finally:
+            release.set()
+            thread.join()
+        self.assertEqual(router.ctrl.mock_calls, [])
+
     def test_stations_without_the_password_are_not_recorded(self):
         self.router.ctrl = unittest.mock.Mock()
         self.router.ctrl.stations.return_value = {
@@ -2154,7 +2181,7 @@ class TestWeb(unittest.TestCase):
         self.assertIn('en: {', app)
         self.assertIn('de: {', app)
         self.assertIn('data-i18n="editDevice"', page)
-        self.assertIn('data-i18n-aria="language"', page)
+        self.assertNotIn('id="language"', page)
         self.assertIn('data-i18n="general"', page)
         self.assertIn('data-i18n="network"', page)
         self.assertIn('data-i18n="connection"', page)
@@ -2230,6 +2257,31 @@ class TestWeb(unittest.TestCase):
         self.assertEqual((status, json.loads(body)), (200, {"ok": True}))
         self.assertEqual(self.router.updates[-1], ("restore", self.router.backup))
         self.assertEqual(self.request("POST", "/api/clients/config", {"version": 2})[0], 400)
+
+    def test_static_files_are_cacheable_and_api_answers_are_not(self):
+        def get(path, **headers):
+            request = urllib.request.Request(self.base + path, headers=headers)
+            try:
+                with urllib.request.urlopen(request) as response:
+                    return response.status, response.headers, response.read()
+            except urllib.error.HTTPError as err:
+                with err:
+                    return err.code, err.headers, err.read()
+        status, headers, page = get("/")
+        self.assertEqual((status, headers["Cache-Control"]), (200, "no-cache"))
+        self.assertEqual(get("/", **{"If-None-Match": headers["ETag"]})[::2], (304, b""))
+        self.assertEqual(get("/", **{"If-None-Match": f'"x", W/{headers["ETag"]}'})[0], 304)
+        self.assertEqual(get("/", **{"If-None-Match": '"old"'})[0], 200)
+        for name in ("app.js", "style.css"):
+            address = page.decode().split(f'"{name}?v=')[1].split('"')[0]
+            status, headers, _ = get(f"/{name}?v={address}")
+            self.assertEqual(status, 200)
+            self.assertIn("immutable", headers["Cache-Control"])
+            for path in (f"/{name}", f"/{name}?v=other"):
+                self.assertEqual(get(path)[1]["Cache-Control"], "no-cache")
+        for path in ("/api/state", "/api/access", "/api/settings", "/missing"):
+            headers = get(path)[1]
+            self.assertEqual((headers["Cache-Control"], headers["ETag"]), ("no-store", None))
 
     def test_other_users_only_see_the_devices(self):
         self.access = {"admin": False, "verified": True}

@@ -30,8 +30,8 @@ controls for each.
   while other devices keep the normal DNS behavior.
 - **Device configuration backup**: download device settings as JSON and restore
   them later.
-- **English and German web interface**: change the language in the page header;
-  the selection is saved in the browser.
+- **English and German web interface**: the page follows the language of
+  the Home Assistant user, German or else English.
 
 ## Installation
 
@@ -274,7 +274,9 @@ address, for example:
 api.example.com -> 192.168.50.10
 ```
 
-Use **Add rule** to add each rule and the delete button to remove one. Select
+Use the **+** button to add a rule and the delete button to remove one. For each
+new rule, the page asks whether to also add it to the LAN DNS rewrites; that
+happens when the device is saved. Select
 **Save** to apply the settings; an entry left in the fields must first be added
 or cleared. Invalid domains, IPv4 addresses and duplicate domains are rejected.
 The IP address fields use a text keyboard so that periods can be entered on an

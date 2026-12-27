@@ -17,6 +17,8 @@ LOG_LEVELS = {"trace": logging.DEBUG, "debug": logging.DEBUG, "info": logging.IN
               "notice": logging.INFO, "warning": logging.WARNING, "error": logging.ERROR,
               "fatal": logging.CRITICAL}
 log = logging.getLogger("wifi-router")
+# The web UI shows the clients as last read from hostapd, it doesn't ask itself
+POLL_SECONDS = 5
 
 
 def main():
@@ -89,9 +91,14 @@ def main():
                         log.error("Could not publish router state: %s", err)
             changed.clear()
             # Every 30 s, or right away when a client connects or is changed
-            for _ in range(30):
+            for second in range(1, 31):
                 if stopping.wait(1) or changed.is_set():
                     break
+                if router and second % POLL_SECONDS == 0:
+                    try:
+                        router.poll()
+                    except (OSError, RuntimeError) as err:
+                        log.debug("Could not refresh the clients: %s", err)
     finally:
         log.info("Stopping the access point")
         if entities:

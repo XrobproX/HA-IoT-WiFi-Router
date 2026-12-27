@@ -109,7 +109,7 @@ class Router:
         self._pool_routes_added = False
         self._stations = {}
         self._leases = {}
-        self._polled = 0.0
+        self._clients = []
 
     # Setup
 
@@ -624,18 +624,20 @@ class Router:
             leases = {}
         with self.lock:
             self._stations, self._leases = stations, leases
-            self._polled = time.monotonic()
             self.store.seen(stations, leases)
 
     def clients(self):
-        with self.lock:
-            return self.store.merged(self._stations, self._leases)
+        """The clients as of the last poll. Never waits for hostapd: while the
+        lock is held for a longer change, returns the previous result."""
+        if self.lock.acquire(timeout=0.2):
+            try:
+                self._clients = self.store.merged(self._stations, self._leases)
+            finally:
+                self.lock.release()
+        return self._clients
 
     def state(self):
         cfg = self.cfg
-        if self.started_at and time.monotonic() - self._polled > 2:
-            # Live connection times and traffic for the page, which asks every 5 s
-            self.poll()
         clients = self.clients()
         return {
             "ap": {

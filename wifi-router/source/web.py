@@ -1,5 +1,6 @@
 """The web UI, shown in Home Assistant through ingress, and its JSON API."""
 
+import hashlib
 import json
 import logging
 import mimetypes
@@ -25,6 +26,21 @@ CLIENT_CONFIG_PATH = "/api/clients/config"
 # What users who aren't administrators get of /api/state
 VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan")
 VIEWER_HIDDEN_CLIENT_FIELDS = ("dns", "dns_rules")
+
+
+def content_version(data):
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def read_static(file):
+    """A static file; in index.html, the addresses of the others get their version."""
+    with open(file, "rb") as f:
+        data = f.read()
+    if os.path.basename(file) == "index.html":
+        for name in ("style.css", "app.js"):
+            version = content_version(read_static(os.path.join(STATIC_DIR, name)))
+            data = data.replace(f'"{name}"'.encode(), f'"{name}?v={version}"'.encode())
+    return data
 
 
 def viewer_state(state):
@@ -62,12 +78,14 @@ class Handler(BaseHTTPRequestHandler):
         self._send(403, {"error": "only for Home Assistant administrators"})
         return False
 
-    def _send(self, status, body, content_type="application/json"):
+    def _send(self, status, body, content_type="application/json", cache="no-store", etag=None):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
+        if etag:
+            self.send_header("ETag", etag)
         self.end_headers()
         self.wfile.write(data)
 
@@ -145,9 +163,25 @@ class Handler(BaseHTTPRequestHandler):
         file = os.path.join(STATIC_DIR, name)
         if name.startswith("..") or not os.path.isfile(file):
             return self._send(404, {"error": "not found"})
-        with open(file, "rb") as f:
-            content_type = mimetypes.guess_type(file)[0] or "application/octet-stream"
-            self._send(200, f.read(), content_type)
+        self._send_static(file, parse_qs(url.query).get("v", [""])[0])
+
+    def _send_static(self, file, version):
+        """A file of the page, cacheable by the browser: for good when its
+        address has the version of its content, else after asking whether it changed."""
+        data = read_static(file)
+        etag = f'"{content_version(data)}"'
+        cache = ("private, max-age=31536000, immutable"
+                 if version == content_version(data) else "no-cache")
+        known = [tag.strip().removeprefix("W/")
+                 for tag in self.headers.get("If-None-Match", "").split(",")]
+        if etag in known:
+            self.send_response(304)
+            self.send_header("Cache-Control", cache)
+            self.send_header("ETag", etag)
+            self.end_headers()
+            return
+        content_type = mimetypes.guess_type(file)[0] or "application/octet-stream"
+        self._send(200, data, content_type, cache, etag)
 
     def do_POST(self):
         if not self._allowed() or not self._admin_only():

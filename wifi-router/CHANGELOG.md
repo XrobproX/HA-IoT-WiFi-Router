@@ -23,6 +23,14 @@
 - DNS diagnostics: the service to check is now a setting, instead of a fixed
   address. Enter yours again if you used it.
 - Changes to a device are applied completely or not at all.
+- The page follows the language of the Home Assistant user: German, or English
+  for all others. The language menu is gone.
+- The device overview opens at once with the last known devices, and updates them
+  in the background. The app reads the devices every 5 seconds, so that the page
+  no longer waits for hostapd. Browsers can cache the page's files.
+- When adding a DNS rewrite to a device, the page offers to add it to the LAN DNS
+  rewrites too.
+- The fields for a new DNS rewrite only appear after selecting the + button.
 
 ## [2.0.1] Clearer DNS settings
 

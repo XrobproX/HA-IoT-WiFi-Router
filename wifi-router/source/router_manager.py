@@ -67,6 +67,10 @@ class RouterManager:
         with self.lock:
             self.router.poll()
 
+    def state(self):
+        # Without the lock: the page must not wait for a router that starts or stops
+        return self.router.state()
+
     def supervise(self):
         with self.lock:
             if self.pending and time.monotonic() >= self.pending["deadline"]:
