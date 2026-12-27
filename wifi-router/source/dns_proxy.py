@@ -2,6 +2,7 @@
 
 import ipaddress
 import logging
+import re
 import socket
 import socketserver
 import struct
@@ -88,6 +89,39 @@ def lan_unmatched_response(packet, server, client_ip):
     return refused_response(packet)
 
 
+def is_local_query(packet, network):
+    """Whether dnsmasq answers this query by itself, never asking a server on
+    the internet: names in .lan, plain names, and addresses of network."""
+    query = parse_query(packet)
+    if query is None:
+        return False
+    domain, qtype, question = query
+    labels = domain.split(".")
+    # Only names without unusual bytes, which dnsmasq could read differently
+    encoded = b"".join(bytes([len(label)]) + label.encode() for label in labels) + b"\0"
+    if question[:-4].lower() != encoded or question[-2:] != b"\0\1" \
+            or not re.fullmatch(r"[a-z0-9_.-]+", domain):
+        return False
+    if labels[-1] == "lan":
+        return True
+    if len(labels) == 1:
+        return qtype in (1, 28)
+    if len(labels) == 6 and labels[4:] == ["in-addr", "arpa"] and qtype == 12:
+        try:
+            return ipaddress.IPv4Address(".".join(reversed(labels[:4]))) in network
+        except ValueError:
+            return False
+    return False
+
+
+def _unmatched(packet, server, client_ip, forward):
+    """Answer a query without a rewrite: forward it, or refuse it."""
+    allowed = server.forward_unmatched
+    if callable(allowed):
+        allowed = allowed(packet)
+    return forward(packet) if allowed else lan_unmatched_response(packet, server, client_ip)
+
+
 def _rewrite(packet, server, client_ip):
     try:
         return rewrite_response(packet, server.rules(client_ip)), False
@@ -136,8 +170,7 @@ class _UDPHandler(socketserver.BaseRequestHandler):
             return
         rewritten = response is not None
         if response is None:
-            response = (self.server.forward(packet) if self.server.forward_unmatched
-                        else lan_unmatched_response(packet, self.server, client_ip))
+            response = _unmatched(packet, self.server, client_ip, self.server.forward)
         if response:
             try:
                 sock.sendto(response, self.client_address)
@@ -172,8 +205,7 @@ class _TCPHandler(socketserver.BaseRequestHandler):
             return
         rewritten = response is not None
         if response is None:
-            response = (self.server.forward_tcp(packet) if self.server.forward_unmatched
-                        else lan_unmatched_response(packet, self.server, client_ip))
+            response = _unmatched(packet, self.server, client_ip, self.server.forward_tcp)
         if response:
             try:
                 self.request.sendall(struct.pack("!H", len(response)) + response)
@@ -277,7 +309,9 @@ class _TCPServer(_Server, socketserver.TCPServer):
 
 
 class DnsProxy:
-    """DNS listener that rewrites matches and forwards or refuses other queries."""
+    """DNS listener that rewrites matches and forwards or refuses other queries.
+
+    forward_unmatched: True, False, or a function deciding it for a query."""
 
     def __init__(self, address, rules, port=PORT, forward_unmatched=True):
         self.address = address

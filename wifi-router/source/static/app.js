@@ -94,7 +94,12 @@ const TRANSLATIONS = {
     addLanRewrite: "Add rewrite",
     directDnsCheck: "1. Direct LAN DNS listener",
     haDnsCheck: "2. Home Assistant DNS resolver (172.30.32.3)",
-    roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
+    serviceCheck: "3. Connection to a service (optional)",
+    serviceAddress: "IPv4 address",
+    servicePort: "Port",
+    serviceInvalid: "Enter an IPv4 address and a port from 1 to 65535, or leave both empty.",
+    restrictDns: "Devices without internet only get local DNS",
+    restrictDnsHint: "They then resolve only local names (.lan) and their own DNS rewrites, so they can't send data out through DNS either. Some devices may report being offline. Router mode only.",
     notChecked: "Not checked yet.",
     runDiagnostics: "Run diagnostics",
     noHaDnsChange: "Diagnostics do not change Home Assistant's DNS configuration.",
@@ -304,7 +309,12 @@ const TRANSLATIONS = {
     addLanRewrite: "Rewrite hinzufügen",
     directDnsCheck: "1. Direkter LAN-DNS-Listener",
     haDnsCheck: "2. Interner Home-Assistant-DNS-Resolver (172.30.32.3)",
-    roborockCheck: "3. Roborock Local Server (192.168.2.48:555)",
+    serviceCheck: "3. Verbindung zu einem Dienst (optional)",
+    serviceAddress: "IPv4-Adresse",
+    servicePort: "Port",
+    serviceInvalid: "Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein oder lass beide Felder leer.",
+    restrictDns: "Geräte ohne Internet erhalten nur lokales DNS",
+    restrictDnsHint: "Sie lösen dann nur noch lokale Namen (.lan) und ihre eigenen DNS-Rewrites auf und können auch über DNS keine Daten nach außen senden. Manche Geräte melden dadurch möglicherweise, dass sie offline sind. Nur im Router-Modus.",
     notChecked: "Noch nicht geprüft.",
     runDiagnostics: "Diagnose starten",
     noHaDnsChange: "Die Diagnose ändert die DNS-Konfiguration von Home Assistant nicht.",
@@ -480,6 +490,7 @@ let dnsRuntime = null;
 let lanDnsEditIndex = null;
 let iotDnsDirty = false;
 let lanDnsDirty = false;
+let diagnosticDirty = false;
 let wifiDnsMode = "default";
 let customDnsDraft = [];
 let dnsRefreshError = false;
@@ -1175,10 +1186,54 @@ function renderDns() {
     : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
     : !lan || lan.status === "not_configured" ? "" : "bad";
+  const restrict = $("restrict-dns");
+  restrict.checked = Boolean(dnsRuntime?.settings.restrict_dns);
+  restrict.disabled = !dnsRuntime || state?.ap?.mode === "bridge";
+  $("restrict-dns-error").textContent = dnsRuntime?.restricted?.error || "";
+  $("restrict-dns-error").hidden = !dnsRuntime?.restricted?.error;
+  if (dnsRuntime && !diagnosticDirty) {
+    $("diagnostic-host").value = dnsRuntime.settings.diagnostic_host || "";
+    $("diagnostic-port").value = dnsRuntime.settings.diagnostic_port || "";
+  }
   $("save-iot-dns").disabled = !dnsRuntime || !iotDnsDirty
     || (wifiDnsMode === "custom" && !dnsSettings.dns_servers.length);
   $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty;
 }
+
+$("restrict-dns").addEventListener("change", async (event) => {
+  try {
+    dnsRuntime = await api("POST", "api/dns/settings", { restrict_dns: event.target.checked });
+    renderDns();
+    toast(t("saved"));
+  } catch (err) {
+    toast(err.message);
+    await refreshDns();
+  }
+});
+
+$("diagnostic-form").addEventListener("input", () => { diagnosticDirty = true; });
+$("diagnostic-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const host = $("diagnostic-host").value.trim();
+  const port = Number($("diagnostic-port").value);
+  const error = $("diagnostic-error");
+  error.hidden = true;
+  if ((host || port) && !(validIpv4(host) && Number.isInteger(port) && port >= 1 && port <= 65535)) {
+    error.textContent = t("serviceInvalid");
+    error.hidden = false;
+    return;
+  }
+  try {
+    dnsRuntime = await api("POST", "api/dns/settings",
+      { diagnostic_host: host, diagnostic_port: port });
+    diagnosticDirty = false;
+    renderDns();
+    toast(t("saved"));
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
+});
 
 async function saveDnsSettings(section) {
   $("iot-dns-error").hidden = true;
@@ -1264,7 +1319,7 @@ function renderDiagnostic(container, result) {
     }
   } else if (result.message) {
     container.append(document.createTextNode(` — ${result.message}`));
-  } else if (result.status === "not_configured") {
+  } else if (result.status === "not_configured" && result.checks) {
     container.append(document.createTextNode(` — ${t("diagnosticNoRules")}`));
   } else if (result.status === "working") {
     container.append(document.createTextNode(` — ${t("diagnosticPassed")}`));
@@ -1278,9 +1333,9 @@ async function runDnsDiagnostics() {
     const results = await api("POST", "api/dns/diagnose", {});
     renderDiagnostic($("diagnostic-direct"), results.lan_listener);
     renderDiagnostic($("diagnostic-ha"), results.home_assistant_resolver);
-    renderDiagnostic($("diagnostic-roborock"), results.roborock_server);
+    renderDiagnostic($("diagnostic-service"), results.service);
   } catch (err) {
-    for (const id of ["diagnostic-direct", "diagnostic-ha", "diagnostic-roborock"]) {
+    for (const id of ["diagnostic-direct", "diagnostic-ha", "diagnostic-service"]) {
       $(id).textContent = err.message;
       $(id).className = "hint bad";
     }

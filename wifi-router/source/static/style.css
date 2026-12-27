@@ -132,6 +132,7 @@ button, input, select { font: inherit; color: inherit; }
 .rule-actions button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px; }
 .rule-actions button.danger { color: var(--bad); }
 .dns-toggle { display: flex; align-items: center; gap: 10px; }
+.dns-restrict { margin-top: 18px; }
 .dns-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .dns-rule-form button[hidden], [hidden] { display: none !important; }
 .dns-rule-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

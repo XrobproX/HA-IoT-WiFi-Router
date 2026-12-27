@@ -242,6 +242,12 @@
           <span id="iot-dns-status"></span>
         </div>
         <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
+        <label class="dns-toggle dns-restrict">
+          <input type="checkbox" id="restrict-dns">
+          <span data-i18n="restrictDns">Devices without internet only get local DNS</span>
+        </label>
+        <p class="hint" data-i18n="restrictDnsHint"></p>
+        <p class="form-error" id="restrict-dns-error" role="alert" hidden></p>
       </div>
 
       <div class="dns-section">
@@ -281,8 +287,19 @@
             <p id="diagnostic-ha" class="hint" data-i18n="notChecked">Not checked yet.</p>
           </div>
           <div>
-            <strong data-i18n="roborockCheck">3. Roborock Local Server (192.168.2.48:555)</strong>
-            <p id="diagnostic-roborock" class="hint" data-i18n="notChecked">Not checked yet.</p>
+            <strong data-i18n="serviceCheck">3. Connection to a service (optional)</strong>
+            <form id="diagnostic-form" class="dns-rule-form">
+              <label><span data-i18n="serviceAddress">IPv4 address</span>
+                <input id="diagnostic-host" inputmode="text" placeholder="192.168.1.20"
+                  autocapitalize="none" spellcheck="false">
+              </label>
+              <label><span data-i18n="servicePort">Port</span>
+                <input id="diagnostic-port" type="number" min="1" max="65535" placeholder="8080">
+              </label>
+              <button type="submit" data-i18n="save">Save</button>
+            </form>
+            <p class="form-error" id="diagnostic-error" role="alert" hidden></p>
+            <p id="diagnostic-service" class="hint" data-i18n="notChecked">Not checked yet.</p>
           </div>
         </div>
         <button type="button" class="secondary" id="run-dns-diagnostics" data-i18n="runDiagnostics">

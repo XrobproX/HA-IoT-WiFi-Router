@@ -39,6 +39,8 @@ class Config:
     # "" = the interface of the default route
     upstream_interface: str = ""
     lan_dns_rewrites: list = field(default_factory=list)
+    # Clients without internet access only resolve local names (see dns_settings)
+    restrict_dns: bool = False
     # Bridge mode: the LAN's router, found when starting
     lan_gateway: ipaddress.IPv4Address = None
     device_trackers: bool = False

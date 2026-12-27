@@ -15,6 +15,14 @@
   or stored.
 - DNS proxy: limit simultaneous requests, drop slow TCP clients, and only accept
   answers from dnsmasq that match the query.
+- New switch on the DNS page: devices without internet only resolve local names
+  and their own rewrites, so that they can't send data out through DNS. Off by
+  default, router mode only.
+- Client isolation also covers the way from one device to another through Home
+  Assistant.
+- DNS diagnostics: the service to check is now a setting, instead of a fixed
+  address. Enter yours again if you used it.
+- Changes to a device are applied completely or not at all.
 
 ## [2.0.1] Clearer DNS settings
 
