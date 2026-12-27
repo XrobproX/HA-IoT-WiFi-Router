@@ -22,7 +22,7 @@ host and manage connected devices from its web UI.
    ```
 
    Install **Wi-Fi Router** from the app store.
-2. Start the app and open its web UI. On the **Router** page, select a detected
+2. Start the app and open its web UI. On the **Wi-Fi** page, select a detected
    Wi-Fi adapter and country, set the SSID and password, and choose **Apply and
    test**.
    New installations receive a random persistent Wi-Fi password if none is set.
@@ -30,7 +30,7 @@ host and manage connected devices from its web UI.
    adapter; the default is 2.4 GHz. The channel defaults to `auto`; optionally
    select your Zigbee channel to reduce overlap on 2.4 GHz.
 4. If `192.168.50.0/24` overlaps an existing network, change the access point
-   address and netmask on the **Router** page. Confirm the new settings after
+   address and netmask on the **Network** page. Confirm the new settings after
    the access point starts. The app automatically restores the previous
    settings if they are not confirmed within two minutes.
 5. Connect an IoT device to the new Wi-Fi and check that it appears in the

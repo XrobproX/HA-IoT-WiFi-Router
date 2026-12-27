@@ -28,8 +28,8 @@ controls for each.
   access point's state, and optionally a device tracker for each device.
 - **Per-device DNS rewrite**: selected devices can map domains to IPv4 addresses
   while other devices keep the normal DNS behavior.
-- **Device configuration backup**: download device settings as JSON and restore
-  them later.
+- **[Backup](#backup)**: save the devices, DNS and router settings in one file, and
+  choose what to restore from it.
 - **English and German web interface**: the page follows the language of
   the Home Assistant user, German or else English.
 
@@ -40,7 +40,7 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
 2. Open the app's web UI, select a detected adapter and country on the
-   **Router** page, set the Wi-Fi name and password, and choose **Apply and
+   **Wi-Fi** page, set the Wi-Fi name and password, and choose **Apply and
    test**. Keep the settings only after the access point starts successfully.
 3. The web UI is started independently from the access point. If no adapter is
    available, connect one, refresh the adapter list and select it without
@@ -88,7 +88,7 @@ Assistant's LAN address (e.g. `192.168.1.10`).
 
 The devices join your LAN: they get LAN addresses, with your router as their
 gateway and DNS server, and the LAN reaches them, with no double NAT. On the
-**Router** page, select the network mode **Bridge**, allow internet and home network
+**Network** page, select the network mode **Bridge**, allow internet and home network
 access, and set **DHCP start** and **DHCP end**, e.g. `192.168.1.230` and
 `192.168.1.250`: the addresses the app gives to the Wi-Fi devices.
 **Your router must not use them**: take them outside its DHCP range, and away from
@@ -103,7 +103,7 @@ consequences:
   and the LAN. Home Assistant receives them from both.
 - The access point address and netmask are not used, and DNS names like
   `kitchen-lamp.lan` don't work: your router does DNS, or the servers set on the
-  DNS page.
+  **Network** page.
 - The Wi-Fi devices get no IPv6.
 
 `client_internet` and `client_lan` work as in router mode.
@@ -151,8 +151,8 @@ With MQTT, a **Wi-Fi _\<ssid\>_** device with:
 
 ## Settings and migration
 
-Normal router settings are managed on the **Router** page. Wi-Fi DNS servers and
-LAN DNS rewrites remain separated on the **DNS** page. Existing DNS values are
+Settings are managed on two pages: the radio on **Wi-Fi**; access, addresses and
+DNS on **Network**. Existing DNS values are
 preserved in `/data/dns-settings.json`; device records and per-device rewrites
 remain in `/data/clients.json`.
 
@@ -168,14 +168,21 @@ warnings about old options still stored internally. Version 2.0.0 is marked as
 breaking to prevent automatic updates across it; manual updates can still skip
 versions and will not import the old options.
 
-The Router page includes:
+- **Wi-Fi**: adapter, SSID, password, band, channel and country; under **Expert
+  options** the Zigbee channel, device trackers, extra `hostapd` lines and the
+  log level.
+- **Network**: internet, LAN and client-isolation policies; router/bridge mode,
+  address, DHCP range and lease duration, with the upstream interface and extra
+  `dnsmasq` lines under **Expert options**; DNS servers, LAN DNS rewrites and
+  DNS diagnostics.
 
-- Wi-Fi adapter, SSID, password, band, channel and country.
-- Router/bridge mode, address, DHCP range and lease duration.
-- Internet, LAN and client-isolation policies.
-- An expert section for Zigbee channel, device trackers and extra
-  `hostapd`/`dnsmasq` lines. These lines retain their order and are still
-  appended after generated options, so existing overrides keep their effect.
+**Apply and test** applies the card it is in: entries in other cards stay, and
+aren't applied with it. The Wi-Fi restarts, and a message on every page asks to
+keep the new settings before the timer expires. The DNS cards have their own
+**Save** button and take effect at once.
+
+Extra `hostapd` and `dnsmasq` lines retain their order and are appended after the
+generated options, so that they can override them.
 
 If no adapter is selected or detected, the web UI remains available and the
 access point stays stopped until a valid adapter is selected and a confirmed
@@ -187,7 +194,7 @@ Setting details:
 
 - `dhcp_start`, `dhcp_end`, `lease_hours`, `upstream_interface`,
   `device_trackers`, `hostapd_options`, `dnsmasq_options` and `log_level` are
-  managed on the Router page. Defaults remain a 24-hour lease, the
+  managed on the Wi-Fi and Network pages. Defaults remain a 24-hour lease, the
   default-route interface, disabled trackers, no extra lines and `info` logs.
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
@@ -196,7 +203,7 @@ Setting details:
   currently effective regulatory domain and the adapter reports the channel
   usable for an access point. DFS, disabled and no-IR channels are omitted.
   If the domain cannot be checked or does not yet match, apply `auto` first
-  and reopen the Router page to refresh the list. A saved unavailable channel
+  and reopen the Wi-Fi page to refresh the list. A saved unavailable channel
   is retained but must be replaced with `auto` or a verified channel to apply.
   It considers channels 1, 6 and 11 on 2.4 GHz and supported non-DFS channels on
   5 GHz, excluding channels the adapter or regulatory domain disallows.
@@ -217,19 +224,46 @@ Setting details:
   if necessary. A successful scan does not detect every source of interference,
   so the selected channel is not guaranteed to be the best. Channels are not
   changed while the app is running.
-- `country_select`: choose the actual location in the Router page, e.g. Germany
+- `country_select`: choose the actual location on the Wi-Fi page, e.g. Germany
   (`DE`). A valid ISO alpha-2 code is required when applying settings. The app
   passes only that code to Linux and hostapd; the adapter and Linux must support
   it. Previously saved web settings are retained. If an existing installation
   has `none`, its settings are retained but the access point will not start
-  until a country is selected on the Router page.
+  until a country is selected on the Wi-Fi page.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
-- `dns_servers` and `lan_dns_rewrites`: managed separately on the DNS page.
+- `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
   override the app's, e.g. `ht_capab=[HT40+]` for hostapd.
+
+## Backup
+
+On the **System** page, **Download backup** saves one JSON file with:
+
+- the devices: names, reserved addresses, internet settings, blocks and DNS rules;
+- the LAN DNS rewrites;
+- the DNS servers for the Wi-Fi devices and the target of the diagnostics;
+- the router settings of the **Wi-Fi** and **Network** pages.
+
+The Wi-Fi password is only included if you select it. It is readable in the file
+then: keep the file in a safe place. Live connection data and traffic aren't included.
+
+**Restore** shows what a file contains, and lets you choose what to replace.
+Everything else stays as it is, and nothing changes if a chosen part is invalid.
+
+- The router settings aren't selected at first, since restoring them restarts the
+  Wi-Fi. As for any change, you then have two minutes to keep them. Devices and DNS
+  chosen with them follow once you do; otherwise nothing is restored.
+- Without a password in the file, the current one stays.
+- An adapter that isn't available is replaced by the current or only one, and a fixed
+  channel that can't be used by automatic selection. The page says so.
+- Reserved addresses must fit the network: to move to another one, restore the
+  router settings together with the devices.
+
+The separate backup files of the devices and of the DNS settings from before 2.2.0
+can be restored too.
 
 ## Troubleshooting
 
@@ -247,13 +281,11 @@ Setting details:
 
 ## DNS rewrite
 
-Global DNS settings are managed on the **DNS** page in the app's web UI. The
-**Wi-Fi DNS** section configures the DNS servers given to Wi-Fi clients by DHCP.
+Global DNS settings are managed on the **Network** page in the app's web UI. The
+**DNS servers** section configures the DNS servers given to Wi-Fi clients by DHCP.
 The recommended default distributes the router address in router mode, or the
 network gateway in bridge mode. Custom DNS servers can bypass per-device
 rewrites; the web UI warns before selecting them. Changes require saving.
-The DNS page also provides a separate backup and restore for these global DNS
-settings; device backups remain separate.
 
 The **LAN DNS rewrites** section manages rewrite rules for the wired home
 network. It is separate from Wi-Fi DNS and does not change Home Assistant's
@@ -332,7 +364,7 @@ may then report being offline. Devices with internet access are not affected.
 
 ## LAN DNS diagnostics
 
-The DNS page reports the LAN listener state and provides three independent
+The Network page reports the LAN listener state, and provides under **DNS diagnostics** three independent
 checks:
 
 1. A direct query to the LAN DNS listener for every configured rewrite.
@@ -390,21 +422,9 @@ python3 source/simulate.py
 ```
 
 Open <http://127.0.0.1:8199>. The simulator includes connected, offline and blocked
-devices; renaming, reserving addresses, blocking, disconnecting and forgetting devices
-all work in memory and reset when the simulator stops. Use `--host` or `--port` to
+devices. Changing devices and settings, confirming them and backups work as in the
+app, and are gone when the simulator stops. Use `--host` or `--port` to
 change the address, and `--viewer` to see what users who aren't administrators see.
 
 The device overview shows the effective Internet state next to the IP address.
 The label remains neutral; only the status badge is colored green or red.
-
-## Device configuration backup
-
-In the device overview, open the **gear** in the upper-right corner. Use
-**Download backup** to save the complete configured device list as a JSON file.
-Use **Restore backup** to select a backup file; the current device configuration
-is replaced only after the file has been validated.
-
-The backup contains the device settings, including names, reserved addresses,
-Internet settings, blocking state and DNS rewrite rules. It does not contain
-live connection data or traffic statistics. Backups are stored locally by the
-user and survive app restarts.

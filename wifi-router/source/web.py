@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import access
+import backup
 import channel_scan
 import countries
 import netsetup
@@ -22,7 +23,9 @@ STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 # Home Assistant's ingress proxy
 INGRESS_CLIENT = "172.30.32.2"
 CLIENT_PATH = re.compile(r"^/api/clients/([0-9a-fA-F:-]{17})(/kick)?$")
-CLIENT_CONFIG_PATH = "/api/clients/config"
+BODY_LIMIT = 64 * 1024
+# With all the devices and their rules
+BACKUP_BODY_LIMIT = 4 * 1024 * 1024
 # What users who aren't administrators get of /api/state
 VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan")
 VIEWER_HIDDEN_CLIENT_FIELDS = ("dns", "dns_rules")
@@ -91,9 +94,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _body(self):
+    def _body(self, limit=BODY_LIMIT):
         length = int(self.headers.get("Content-Length") or 0)
-        if not 0 <= length <= 65536:
+        if not 0 <= length <= limit:
             raise ValueError("invalid request size")
         data = json.loads(self.rfile.read(length) or b"{}")
         if not isinstance(data, dict):
@@ -151,14 +154,11 @@ class Handler(BaseHTTPRequestHandler):
             if not self.router:
                 return self._send(503, {"error": "router configuration is not available"})
             return self._send(200, self.router.dns_state())
-        if path == "/api/dns/config":
+        if path == "/api/backup":
             if not self.router:
                 return self._send(503, {"error": "router configuration is not available"})
-            return self._send(200, self.router.export_dns_settings())
-        if path == CLIENT_CONFIG_PATH:
-            if not self.router:
-                return self._send(503, {"error": "router configuration is not available"})
-            return self._send(200, self.router.export_clients())
+            passphrase = parse_qs(url.query).get("passphrase", [""])[0] == "1"
+            return self._send(200, self.router.create_backup(passphrase))
         if path == "/":
             path = "/index.html"
         name = os.path.normpath(path.lstrip("/"))
@@ -216,27 +216,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(err)})
             except (OSError, RuntimeError) as err:
                 return self._send(503, {"error": str(err)})
-        if path == CLIENT_CONFIG_PATH:
+        if path == "/api/backup/inspect":
             try:
-                self.router.import_clients(self._body())
-                return self._send(200, {"ok": True})
+                return self._send(200, backup.describe(self._body(BACKUP_BODY_LIMIT)))
             except ValueError as err:
                 return self._send(400, {"error": str(err)})
-            except OSError as err:
-                return self._send(503, {"error": f"access point not reachable: {err}"})
-            except RuntimeError as err:
-                return self._send(503, {"error": str(err)})
-        if path == "/api/dns/settings":
+        if path == "/api/backup/restore":
             try:
-                result = self.router.update_dns_settings(self._body())
-                return self._send(200, result)
+                body = self._body(BACKUP_BODY_LIMIT)
+                if set(body) != {"backup", "areas", "confirm_host_risk"}:
+                    raise ValueError("backup: expected backup, areas and confirm_host_risk")
+                return self._send(200, self.router.restore_backup(
+                    body["backup"], body["areas"], body["confirm_host_risk"]))
+            except HostConnectionConfirmationRequired as err:
+                return self._send(409, {
+                    "error": str(err), "confirmation_required": "host_connection_risk",
+                })
             except ValueError as err:
                 return self._send(400, {"error": str(err)})
             except (OSError, RuntimeError) as err:
                 return self._send(503, {"error": str(err)})
-        if path == "/api/dns/config":
+        if path == "/api/dns/settings":
             try:
-                result = self.router.import_dns_settings(self._body())
+                result = self.router.update_dns_settings(self._body())
                 return self._send(200, result)
             except ValueError as err:
                 return self._send(400, {"error": str(err)})

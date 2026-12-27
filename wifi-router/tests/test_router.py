@@ -1,9 +1,11 @@
 """Tests of the parts that don't need a Wi-Fi adapter. Run: python3 -m unittest discover tests"""
 
+import contextlib
 import http.client
 import ipaddress
 import json
 import os
+import re
 import signal
 import socket
 import struct
@@ -19,6 +21,7 @@ from email.message import Message
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "source"))
 
 import access  # noqa: E402
+import backup  # noqa: E402
 import channel_scan  # noqa: E402
 import config  # noqa: E402
 import countries  # noqa: E402
@@ -788,6 +791,172 @@ class TestRouterManager(unittest.TestCase):
             self.assertEqual(manager.router.cfg.ssid, "IoT")
             self.assertIsNotNone(manager.router.started_at)
 
+    # Backup and restore
+
+    MAC = "aa:00:00:00:00:01"
+
+    @contextlib.contextmanager
+    def running_manager(self, interfaces=("wlan0",), channels=(1, 6)):
+        """With the real Router, without its services."""
+        def start(router):
+            router.started_at = 1
+            router.hostapd = unittest.mock.Mock()
+
+        def stop(router):
+            router.started_at = router.hostapd = None
+        with tempfile.TemporaryDirectory() as directory, \
+                unittest.mock.patch.multiple(Router, start=start, stop=stop,
+                                             _configure_lan_dns=lambda _self: None), \
+                unittest.mock.patch("router.dns_probe.resolve_a", side_effect=OSError), \
+                unittest.mock.patch("router_manager.netsetup.wifi_interfaces",
+                                    return_value=list(interfaces)), \
+                unittest.mock.patch("router_manager.channel_scan.inspect_channels",
+                                    return_value={"2.4": list(channels), "5": []}), \
+                unittest.mock.patch("router_manager.netsetup.wifi_adapter_statuses",
+                                    return_value={"interfaces": []}):
+            store = router_settings.RouterSettingsStore(
+                os.path.join(directory, "router-settings.json"),
+                TestRouterSettingsStore().legacy_options())
+            manager = router_manager.RouterManager(
+                config.parse(store.get()), store, data_dir=directory, run_dir=directory)
+            manager.start()
+            yield manager
+
+    @staticmethod
+    def contents(manager):
+        return {key: value for key, value in manager.create_backup(True).items()
+                if key != "created"}
+
+    def moved(self, manager):
+        """A backup from a host with another network."""
+        saved = manager.create_backup(True)
+        saved["devices"] = {self.MAC: {"name": "Lamp", "reserved_ip": "10.9.0.50"}}
+        saved["dns"].update(dns_servers=["9.9.9.9"],
+                            lan_dns_rewrites=[{"domain": "nas.example", "ip": "10.0.0.2"}])
+        saved["router"].update(ssid="Moved", address="10.9.0.1", passphrase="other-password")
+        return saved
+
+    def test_backup_leaves_out_the_password_unless_asked(self):
+        with self.running_manager() as manager:
+            self.assertNotIn("passphrase", manager.create_backup()["router"])
+            self.assertEqual(manager.create_backup(True)["router"], manager.settings_store.get())
+
+    def test_restore_replaces_only_the_chosen_areas(self):
+        with self.running_manager() as manager:
+            saved = self.moved(manager)
+            saved["devices"][self.MAC]["reserved_ip"] = ""
+            before = self.contents(manager)
+            result = manager.restore_backup(saved, ["rewrites", "devices"])
+            self.assertEqual((result["restored"], result["transaction"]),
+                             (["devices", "rewrites"], None))
+            after = self.contents(manager)
+            self.assertEqual(after["router"], before["router"])
+            self.assertEqual(after["dns"], dns_values(
+                lan_dns_rewrites=saved["dns"]["lan_dns_rewrites"]))
+            self.assertEqual(after["devices"][self.MAC]["name"], "Lamp")
+
+    def test_restore_changes_nothing_when_an_area_is_invalid(self):
+        with self.running_manager() as manager:
+            before = self.contents(manager)
+            for part, change in (
+                    ("devices", {self.MAC: {"internet": "sometimes"}}),
+                    ("dns", {"dns_servers": ["nowhere"]}),
+                    ("dns", {"lan_dns_rewrites": [{"domain": "x"}]}),
+                    ("router", {"netmask": "wrong"}), ("router", {"unknown": 1})):
+                saved = self.moved(manager)
+                saved[part].update(change)
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    manager.restore_backup(saved, list(backup.AREAS))
+                self.assertIsNone(manager.pending)
+                self.assertEqual(self.contents(manager), before)
+            # Its addresses belong to the network that isn't restored
+            with self.assertRaisesRegex(ValueError, "10.9.0.50"):
+                manager.restore_backup(self.moved(manager), ["devices", "dns"])
+            self.assertEqual(self.contents(manager), before)
+            for areas in ([], ["other"], "devices", [["devices"]]):
+                with self.subTest(areas=areas), self.assertRaises(ValueError):
+                    manager.restore_backup(self.moved(manager), areas)
+
+    def test_restored_router_settings_await_confirmation_before_the_rest(self):
+        with self.running_manager() as manager:
+            before = self.contents(manager)
+            saved = self.moved(manager)
+            for end in ("rollback", "timeout"):
+                transaction = manager.restore_backup(saved, list(backup.AREAS))["transaction"]
+                self.assertEqual((transaction["restore"], transaction["restores"]),
+                                 (True, ["devices", "rewrites", "dns"]))
+                self.assertEqual(self.contents(manager), before)
+                with self.assertRaisesRegex(ValueError, "awaits"):
+                    manager.restore_backup(saved, ["dns"])
+                if end == "rollback":
+                    self.assertIsNone(manager.rollback_settings(transaction["id"])["error"])
+                else:
+                    manager.pending["deadline"] = time.monotonic() - 1
+                    manager.supervise()
+                self.assertEqual(self.contents(manager), before)
+            transaction = manager.restore_backup(saved, list(backup.AREAS))["transaction"]
+            result = manager.confirm_settings(transaction["id"])
+            self.assertEqual(result["restored"], list(backup.AREAS))
+            after = self.contents(manager)
+            self.assertEqual((after["router"], after["dns"]), (saved["router"], saved["dns"]))
+            self.assertEqual(after["devices"][self.MAC]["reserved_ip"], "10.9.0.50")
+
+    def test_a_failure_after_the_confirmation_is_reported(self):
+        with self.running_manager() as manager:
+            transaction = manager.restore_backup(self.moved(manager), ["router", "devices"])
+            with unittest.mock.patch.object(Router, "restore_clients",
+                                            side_effect=OSError("disk full")), \
+                    self.assertLogs("router_manager", "ERROR"):
+                result = manager.confirm_settings(transaction["transaction"]["id"])
+            self.assertEqual(result["restore_error"], "disk full")
+            self.assertEqual(manager.settings_store.get()["ssid"], "Moved")
+
+    def test_restored_router_settings_are_made_to_fit_the_host(self):
+        with self.running_manager() as manager:
+            password = manager.settings_store.get()["passphrase"]
+            saved = manager.create_backup()
+            saved["router"].update(interface="wlan7", channel_24="11", ssid="Fits")
+            transaction = manager.restore_backup(saved, ["router"])["transaction"]
+            self.assertEqual(transaction["adjusted"], ["interface", "channel"])
+            result = manager.confirm_settings(transaction["id"])
+            self.assertEqual(result["restored"], ["router"])
+            settings = manager.settings_store.get()
+            self.assertEqual((settings["interface"], settings["channel_24"], settings["ssid"],
+                              settings["passphrase"]), ("wlan0", "auto", "Fits", password))
+
+    def test_separate_backups_from_before_are_read(self):
+        with self.running_manager() as manager:
+            manager.update_dns_settings({"diagnostic_host": "192.168.1.2", "diagnostic_port": 80})
+            devices = {"version": 1, "clients": {self.MAC: {"name": "Old", "blocked": True}}}
+            dns = {"version": 1, "dns_servers": ["1.1.1.1"], "lan_dns_rewrites": [],
+                   "restrict_dns": False}
+            self.assertEqual(set(backup.describe(devices)["areas"]), {"devices"})
+            self.assertEqual(set(backup.describe(dns)["areas"]), {"rewrites", "dns"})
+            manager.router.ctrl = unittest.mock.Mock()
+            manager.restore_backup(devices, ["devices"])
+            manager.router.ctrl.deny.assert_called_once_with(self.MAC)
+            manager.restore_backup(dns, ["rewrites", "dns"])
+            after = self.contents(manager)
+            self.assertEqual(after["devices"][self.MAC]["name"], "Old")
+            self.assertEqual(after["dns"], dns_values(
+                dns_servers=["1.1.1.1"], diagnostic_host="192.168.1.2", diagnostic_port=80))
+
+    def test_devices_can_be_restored_while_the_access_point_is_off(self):
+        with self.running_manager() as manager:
+            manager.stop()
+            blocked = {"version": 1, "clients": {self.MAC: {"blocked": True}}}
+            self.assertEqual(manager.restore_backup(blocked, ["devices"])["restored"], ["devices"])
+            with open(manager.router.paths["deny"]) as file:
+                self.assertEqual(file.read(), f"{self.MAC}\n")
+
+    def test_other_files_are_not_taken_for_backups(self):
+        for data in ([], {}, {"version": 1}, {"version": 2}, {"version": 3, "devices": {}},
+                     {"version": 2, "devices": []}, {"version": 2, "router": {}},
+                     {"version": 1, "clients": {}, "other": 1}, {"version": 2, "dns": {}},
+                     {"version": 2, "dns": {"dns_servers": [], "lan_dns_rewrites": 1}}):
+            with self.subTest(data=data), self.assertRaisesRegex(ValueError, "^backup:"):
+                backup.read(data)
+
     def test_apply_retries_saved_settings_when_access_point_is_not_running(self):
         with tempfile.TemporaryDirectory() as directory:
             store = router_settings.RouterSettingsStore(
@@ -954,9 +1123,9 @@ class TestDnsSettings(unittest.TestCase):
             self.assertEqual(dns_settings.DnsSettingsStore(path, cfg()).get(), saved)
             router = Router(cfg(), data_dir=directory, run_dir=directory)
             # A backup from before these settings keeps them
-            router.import_dns_settings({"version": 1, "dns_servers": [], "lan_dns_rewrites": []})
-            self.assertEqual(router.export_dns_settings(), {"version": 1, **saved})
-            router.import_dns_settings({"version": 1, **dns_values()})
+            router.update_dns_settings({"dns_servers": [], "lan_dns_rewrites": []})
+            self.assertEqual(router.dns_settings_store.get(), saved)
+            router.update_dns_settings(dns_values())
             self.assertEqual(router.dns_settings_store.get(), dns_values())
 
     def test_corrupt_persistent_settings_are_not_replaced_by_legacy_values(self):
@@ -1623,8 +1792,7 @@ class TestClients(unittest.TestCase):
             "dns": "rewrite", "dns_rules": [{"domain": "api.example.com", "ip": "11.0.0.10"}],
         }, self.cfg)
         backup = self.store.backup()
-        self.assertEqual(backup["version"], 1)
-        self.assertEqual(backup["clients"]["aa:00:00:00:00:01"]["name"], "Lamp")
+        self.assertEqual(backup["aa:00:00:00:00:01"]["name"], "Lamp")
 
         self.store.update("aa:00:00:00:00:01", {"name": "Changed"}, self.cfg)
         self.store.restore(backup, self.cfg)
@@ -1634,19 +1802,13 @@ class TestClients(unittest.TestCase):
     def test_restore_is_atomic_and_validates(self):
         self.store.update("aa:00:00:00:00:01", {"name": "Original"}, self.cfg)
         invalid = {
-            "version": 1,
-            "clients": {
-                "aa:00:00:00:00:02": {"dns": "invalid"},
-                "aa:00:00:00:00:03": {"name": "Would be imported"},
-            },
+            "aa:00:00:00:00:02": {"dns": "invalid"},
+            "aa:00:00:00:00:03": {"name": "Would be imported"},
         }
         with self.assertRaisesRegex(ValueError, "dns"):
             self.store.restore(invalid, self.cfg)
         self.assertEqual(self.store.get("aa:00:00:00:00:01")["name"], "Original")
         self.assertNotIn("aa:00:00:00:00:03", self.store.clients)
-
-        with self.assertRaisesRegex(ValueError, "version 1"):
-            self.store.restore({"version": 2, "clients": {}}, self.cfg)
 
     def test_merged(self):
         self.store.update("aa:00:00:00:00:01", {"name": "Lamp"}, self.cfg)
@@ -1680,7 +1842,7 @@ class TestClients(unittest.TestCase):
         self.store.update(mac, {"name": "Custom name", "dns": "rewrite"}, self.cfg)
         self.store.forget(mac)
         self.assertEqual([c["mac"] for c in self.store.merged({}, leases)], [other])
-        self.assertNotIn(mac, self.store.backup()["clients"])
+        self.assertNotIn(mac, self.store.backup())
 
         restarted = ClientStore(self.path, clock=lambda: self.now)
         restarted.seen({}, leases)
@@ -1695,7 +1857,7 @@ class TestClients(unittest.TestCase):
         mac = "aa:00:00:00:00:01"
         leases = {mac: {"ip": "11.0.0.101", "hostname": "lamp", "expiry": 0}}
         self.store.forget(mac)
-        self.store.restore({"version": 1, "clients": {mac: {"name": "Restored"}}}, self.cfg)
+        self.store.restore({mac: {"name": "Restored"}}, self.cfg)
         self.assertEqual(self.store.merged({}, leases)[0]["name"], "Restored")
         self.store.forget(mac)
         self.store.update(mac, {"name": "Updated"}, self.cfg)
@@ -1939,11 +2101,11 @@ class TestRouterFirewall(unittest.TestCase):
             self.assertIsNone(router.dns_state()["restricted"]["error"])
 
     def test_the_former_restrict_dns_switch_is_ignored(self):
-        backup = {**self.router.export_dns_settings(), "restrict_dns": False}
-        self.router.import_dns_settings(backup)
+        old = {**self.router.dns_settings_store.get(), "restrict_dns": False}
+        self.router.update_dns_settings(old)
         self.assertNotIn("restrict_dns", self.router.dns_settings_store.get())
         with open(self.router.dns_settings_store.path, "w") as file:
-            json.dump(backup, file)
+            json.dump({"version": 1, **old}, file)
         store = dns_settings.DnsSettingsStore(self.router.dns_settings_store.path, None)
         self.assertNotIn("restrict_dns", store.get())
 
@@ -2039,11 +2201,8 @@ class TestRouterClientConfig(unittest.TestCase):
             router.ctrl = FakeControl()
             router.dnsmasq = FakeDnsmasq()
             router.firewall = FakeFirewall()
-            router.import_clients({
-                "version": 1,
-                "clients": {
-                    "aa:00:00:00:00:02": {"blocked": True, "internet": "allow"},
-                },
+            router.restore_clients({
+                "aa:00:00:00:00:02": {"blocked": True, "internet": "allow"},
             })
 
             self.assertEqual(router.ctrl.allowed, ["aa:00:00:00:00:01"])
@@ -2055,7 +2214,6 @@ class TestRouterClientConfig(unittest.TestCase):
 class FakeRouter:
     def __init__(self):
         self.updates = []
-        self.backup = {"version": 1, "clients": {}}
         self.dns = {"dns_servers": [], "lan_dns_rewrites": []}
 
     def state(self):
@@ -2101,18 +2259,6 @@ class FakeRouter:
             "service": {"status": "reachable"},
         }
 
-    def export_dns_settings(self):
-        return {"version": 1, **self.dns}
-
-    def import_dns_settings(self, data):
-        if not isinstance(data, dict) or data.get("version") != 1:
-            raise ValueError("invalid DNS backup")
-        self.dns = {
-            "dns_servers": data["dns_servers"],
-            "lan_dns_rewrites": data["lan_dns_rewrites"],
-        }
-        return self.dns_state()
-
     def update_client(self, mac, changes):
         if "bad" in changes:
             raise ValueError("bad setting")
@@ -2125,13 +2271,15 @@ class FakeRouter:
     def forget(self, mac):
         self.updates.append((mac, None))
 
-    def export_clients(self):
-        return self.backup
+    def create_backup(self, include_passphrase=False):
+        return backup.create({}, dns_values(), {"ssid": "IoT", "passphrase": "secret123"},
+                             include_passphrase)
 
-    def import_clients(self, data):
-        if data != self.backup:
-            raise ValueError("invalid backup")
-        self.updates.append(("restore", data))
+    def restore_backup(self, data, areas, confirm_host_risk=False):
+        if not confirm_host_risk:
+            raise router_manager.HostConnectionConfirmationRequired("risk")
+        self.updates.append((areas, data))
+        return {"restored": areas}
 
 
 class TestWeb(unittest.TestCase):
@@ -2242,21 +2390,31 @@ class TestWeb(unittest.TestCase):
         self.assertIn('class: "internet-cell"', app)
         self.assertIn('class: `tag ${internetState.className}`', app)
         self.assertNotIn('class: "internet-label"', app)
-        self.assertIn('id="backup-config"', page)
-        self.assertIn('id="restore-config"', page)
-        self.assertIn('id="config-menu"', page)
-        self.assertIn('id="config"', page)
-        self.assertIn('id="dns-page"', page)
+        self.assertEqual(re.findall('data-page="(.*?)"', page),
+                         ["devices", "wifi", "network", "system"])
+        for name in ("devices", "wifi", "network", "system"):
+            self.assertIn(f'id="{name}-page"', page)
+        self.assertIn('id="open-backup"', page)
+        self.assertIn('id="open-restore"', page)
         self.assertIn('id="diagnostic-direct"', page)
         self.assertIn('id="diagnostic-ha"', page)
         self.assertIn('id="diagnostic-service"', page)
         self.assertIn('DNS-Rewrite für dieses Gerät aktivieren', app)
         self.assertIn('deviceRewriteBridgeWarning', app)
-        self.assertIn('data-page="router"', page)
         self.assertIn('id="refresh-adapters"', page)
         self.assertIn("adapterApSupported", app)
         for key in router_settings.SETTINGS_KEYS:
-            self.assertIn(f'name="{key}"', page)
+            self.assertEqual(page.count(f'name="{key}"'), 1 + (key == "passphrase"), key)
+
+    def test_the_page_only_uses_existing_addresses(self):
+        source = os.path.join(os.path.dirname(__file__), "..", "source")
+        with open(os.path.join(source, "static", "app.js")) as f:
+            used = set(re.findall(r'["`](api/[a-z/]+[a-z])', f.read()))
+        with open(os.path.join(source, "web.py")) as f:
+            server = f.read()
+        self.assertIn("api/backup", used)
+        for path in used:
+            self.assertIn(f"/{path}", server)
 
     def test_client_actions(self):
         mac = "aa:00:00:00:00:01"
@@ -2292,20 +2450,29 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(set(json.loads(body)), {
             "lan_listener", "home_assistant_resolver", "service",
         })
-        status, body = self.request("GET", "/api/dns/config")
-        self.assertEqual(json.loads(body), {"version": 1, **settings})
-        status, body = self.request("POST", "/api/dns/config", {"version": 2})
-        self.assertEqual(status, 400)
 
-    def test_client_config_backup_and_restore(self):
-        status, body = self.request("GET", "/api/clients/config")
-        self.assertEqual((status, json.loads(body)), (200, self.router.backup))
-        status, body = self.request("GET", "/api/clients/config/")
-        self.assertEqual((status, json.loads(body)), (200, self.router.backup))
-        status, body = self.request("POST", "/api/clients/config", self.router.backup)
-        self.assertEqual((status, json.loads(body)), (200, {"ok": True}))
-        self.assertEqual(self.router.updates[-1], ("restore", self.router.backup))
-        self.assertEqual(self.request("POST", "/api/clients/config", {"version": 2})[0], 400)
+    def test_backup_endpoints(self):
+        status, body = self.request("GET", "/api/backup")
+        saved = json.loads(body)
+        self.assertEqual((status, saved["router"]), (200, {"ssid": "IoT"}))
+        body = self.request("GET", "/api/backup?passphrase=1")[1]
+        self.assertEqual(json.loads(body)["router"]["passphrase"], "secret123")
+        status, body = self.request("POST", "/api/backup/inspect", saved)
+        self.assertEqual((status, set(json.loads(body)["areas"])), (200, set(backup.AREAS)))
+        self.assertEqual(self.request("POST", "/api/backup/inspect", {"version": 9})[0], 400)
+        request = {"backup": saved, "areas": ["dns"], "confirm_host_risk": False}
+        status, body = self.request("POST", "/api/backup/restore", request)
+        self.assertEqual((status, json.loads(body)["confirmation_required"]),
+                         (409, "host_connection_risk"))
+        self.assertEqual(self.request("POST", "/api/backup/restore",
+                                      {**request, "confirm_host_risk": True})[0], 200)
+        self.assertEqual(self.router.updates[-1], (["dns"], saved))
+        self.assertEqual(self.request("POST", "/api/backup/restore", {"backup": saved})[0], 400)
+        # Many devices don't fit in the usual limit
+        saved["devices"] = {f"aa:00:00:00:{i // 256:02x}:{i % 256:02x}": {"name": "x" * 60}
+                            for i in range(1500)}
+        status, body = self.request("POST", "/api/backup/inspect", saved)
+        self.assertEqual(json.loads(body)["areas"]["devices"], {"count": 1500})
 
     def test_static_files_are_cacheable_and_api_answers_are_not(self):
         def get(path, **headers):
@@ -2348,11 +2515,12 @@ class TestWeb(unittest.TestCase):
         mac = "aa:00:00:00:00:01"
         for method, path in (
                 ("GET", "/api/settings"), ("GET", "/api/settings/"), ("GET", "/api/dns"),
-                ("GET", "/api/dns/config"), ("GET", "/api/clients/config"),
+                ("GET", "/api/backup"), ("GET", "/api/backup?passphrase=1"),
                 ("GET", "/api/adapters"), ("GET", "/api/channels"), ("GET", "/api/countries"),
                 ("POST", "/api/settings/apply"), ("POST", "/api/settings/confirm"),
                 ("POST", "/api/dns/settings"), ("POST", "/api/dns/diagnose"),
-                ("POST", "/api/clients/config"), ("POST", f"/api/clients/{mac}"),
+                ("POST", "/api/backup/inspect"), ("POST", "/api/backup/restore"),
+                ("POST", f"/api/clients/{mac}"),
                 ("POST", f"/api/clients/{mac}/kick"), ("DELETE", f"/api/clients/{mac}")):
             with self.subTest(method=method, path=path):
                 self.assertEqual(self.request(method, path, {} if method == "POST" else None)[0],
@@ -2379,7 +2547,7 @@ class TestWeb(unittest.TestCase):
 
     def test_invalid_content_length(self):
         with socket.create_connection(self.server.server_address, timeout=3) as client:
-            client.sendall(b"POST /api/clients/config HTTP/1.0\r\nContent-Length: -1\r\n\r\n")
+            client.sendall(b"POST /api/backup/inspect HTTP/1.0\r\nContent-Length: -1\r\n\r\n")
             self.assertIn(b" 400 ", client.recv(4096))
 
 

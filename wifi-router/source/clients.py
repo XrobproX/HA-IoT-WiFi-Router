@@ -62,23 +62,15 @@ class ClientStore:
         os.replace(tmp, self.path)
 
     def backup(self):
-        """Return a portable snapshot of the configured client settings."""
-        return {
-            "version": 1,
-            "clients": {
-                mac: {key: self.get(mac)[key] for key in SETTINGS}
-                for mac in sorted(self.clients)
-            },
-        }
+        """A portable snapshot of the configured client settings, {mac: settings}."""
+        return {mac: {key: self.get(mac)[key] for key in SETTINGS}
+                for mac in sorted(self.clients)}
 
-    def restore(self, data, cfg):
-        """Validate and replace the client configuration atomically."""
-        if not isinstance(data, dict) or data.get("version") != 1 \
-                or not isinstance(data.get("clients"), dict):
-            raise ValueError("backup: expected a Wi-Fi Router version 1 backup")
+    def check(self, clients, cfg):
+        """Validate the clients of a backup: a store with them, not saved."""
         candidate = ClientStore(clock=self.clock)
         normalized = set()
-        for mac, settings in data["clients"].items():
+        for mac, settings in clients.items():
             mac = normalize_mac(mac)
             if mac in normalized:
                 raise ValueError(f"backup: duplicate MAC address '{mac}'")
@@ -86,6 +78,11 @@ class ClientStore:
             if not isinstance(settings, dict):
                 raise ValueError(f"backup: settings for '{mac}' must be an object")
             candidate.update(mac, settings, cfg)
+        return candidate
+
+    def restore(self, clients, cfg):
+        """Validate and replace the client configuration atomically."""
+        candidate = self.check(clients, cfg)
         forgotten = self.forgotten - set(candidate.clients)
         self._write(candidate.clients, forgotten)
         self.clients, self.forgotten = candidate.clients, forgotten

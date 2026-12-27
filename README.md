@@ -19,7 +19,7 @@ access point app using the adapter.
    ```
 
    Install **Wi-Fi Router** from the app store.
-2. Start the app and open its web UI. On the **Router** page, select a detected
+2. Start the app and open its web UI. On the **Wi-Fi** page, select a detected
    Wi-Fi adapter and country, set the SSID and password, and choose **Apply and
    test**.
    New installations receive a random persistent Wi-Fi password if none is set.
@@ -28,7 +28,7 @@ access point app using the adapter.
    select your Zigbee channel to reduce overlap on 2.4 GHz.
 4. The default IoT network is `192.168.50.0/24`. If it overlaps your LAN or
    another host network, set an unused access point address and netmask on the
-   **Router** page. Confirm the configuration after the access point starts;
+   **Network** page. Confirm the configuration after the access point starts;
    otherwise the app automatically rolls back after two minutes.
 5. Connect an IoT device to the new Wi-Fi and check that it appears in the
    device list. If no adapter is available, connect one and refresh the list

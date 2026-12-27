@@ -24,13 +24,26 @@
 
   <div class="error-banner" id="access-note" data-i18n="accessUnverified" hidden></div>
 
+  <section class="transaction-banner" id="settings-transaction" hidden>
+    <strong data-i18n="confirmSettingsTitle">Confirm network settings</strong>
+    <p id="transaction-countdown" class="hint"></p>
+    <p id="transaction-restore" class="hint" hidden></p>
+    <p class="form-error" id="transaction-error" role="alert" hidden></p>
+    <div class="buttons">
+      <button type="button" class="secondary" id="rollback-settings" data-i18n="rollback">Roll back</button>
+      <button type="button" class="primary" id="confirm-settings" data-i18n="keepSettings">Keep settings</button>
+    </div>
+  </section>
+
   <nav class="page-nav" id="page-nav" aria-label="Pages" hidden>
     <button type="button" class="active" data-page="devices" data-i18n="devicesPage">Devices</button>
-    <button type="button" data-page="router" data-i18n="routerPage">Router</button>
-    <button type="button" data-page="dns" data-i18n="dnsPage">DNS</button>
+    <button type="button" data-page="wifi" data-i18n="wifiPage">Wi-Fi</button>
+    <button type="button" data-page="network" data-i18n="network">Network</button>
+    <button type="button" data-page="system" data-i18n="systemPage">System</button>
   </nav>
 
   <main id="devices-page">
+  <p class="page-intro" id="devices-intro"></p>
   <section class="stats">
     <div class="stat"><span class="value" id="count-online">–</span><span class="label" data-i18n="connected">Connected</span></div>
     <div class="stat"><span class="value" id="count-known">–</span><span class="label" data-i18n="knownDevices">Known devices</span></div>
@@ -48,11 +61,6 @@
       </div>
       <div class="toolbar-actions">
         <input type="search" id="search" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="search">
-        <button type="button" class="icon-btn settings-button" id="config-menu" hidden
-          aria-label="Device configuration" data-i18n-aria="deviceConfiguration">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.07-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.61-.22l-2.39.96a7.2 7.2 0 0 0-1.62-.94L14.38 2.8a.49.49 0 0 0-.49-.4h-3.84a.49.49 0 0 0-.49.4L9.2 5.32c-.58.24-1.12.56-1.62.94L5.19 5.3a.49.49 0 0 0-.61.22L2.66 8.84a.49.49 0 0 0 .12.64l2.03 1.58c-.05.31-.08.64-.08.94s.03.63.08.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.12.22.37.31.61.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.52c.04.24.24.4.49.4h3.84c.25 0 .45-.16.49-.4l.36-2.52c.58-.24 1.12-.56 1.62-.94l2.39.96c.24.09.49 0 .61-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.02-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg>
-        </button>
-        <input type="file" id="restore-file" accept=".json,application/json" hidden>
       </div>
     </div>
     <table class="clients">
@@ -67,133 +75,253 @@
     <p class="empty" id="empty" hidden></p>
   </section>
 
-  <p class="footnote" data-i18n-html="footnote"></p>
   </main>
 
-  <main id="router-page" hidden>
-    <section class="card dns-page-card">
-      <div class="dns-section">
-        <h2 data-i18n="routerSettings">WLAN router settings</h2>
-        <p class="hint" data-i18n="routerSettingsHint">
-          Changes restart the Wi-Fi services, not the app. Confirm the working setup before the timer expires.
-        </p>
-        <form id="router-settings-form">
-          <div class="router-settings-grid">
-            <label><span data-i18n="wifiAdapter">Wi-Fi adapter</span>
-              <select name="interface" id="setting-interface" required></select>
-            </label>
-            <button type="button" class="secondary" id="refresh-adapters" data-i18n="refreshAdapters">
-              Refresh adapters
-            </button>
-            <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
-              <input name="ssid" maxlength="32" required>
-            </label>
-            <label><span data-i18n="passphrase">Wi-Fi password</span>
-              <input name="passphrase" type="password" minlength="8" maxlength="64" required>
-            </label>
-            <label><span data-i18n="band">Band</span>
-              <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select>
-            </label>
-            <label><span data-i18n="mode">Network mode</span>
-              <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
-                <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
-            </label>
-            <label data-band="2.4"><span data-i18n="channel24">2.4 GHz channel</span>
-              <select name="channel_24">
-                <option value="auto">Auto</option>
-                <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-                <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-                <option value="7">7</option><option value="8">8</option><option value="9">9</option>
-                <option value="10">10</option><option value="11">11</option><option value="12">12</option>
-                <option value="13">13</option><option value="14">14</option>
-              </select>
-            </label>
-            <label data-band="5"><span data-i18n="channel5">5 GHz channel</span>
-              <select name="channel_5">
-                <option value="auto">Auto</option>
-                <option value="36">36</option><option value="40">40</option><option value="44">44</option>
-                <option value="48">48</option><option value="52">52</option><option value="56">56</option>
-                <option value="60">60</option><option value="64">64</option><option value="100">100</option>
-                <option value="104">104</option><option value="108">108</option>
-                <option value="112">112</option><option value="116">116</option>
-                <option value="120">120</option><option value="124">124</option>
-                <option value="128">128</option><option value="132">132</option>
-                <option value="136">136</option><option value="140">140</option>
-                <option value="144">144</option><option value="149">149</option>
-                <option value="153">153</option><option value="157">157</option>
-                <option value="161">161</option><option value="165">165</option>
-                <option value="169">169</option><option value="173">173</option>
-                <option value="177">177</option>
-              </select>
-            </label>
-            <label><span data-i18n="country">Country code</span>
-              <select name="country_select" required><option value="" data-i18n="selectCountry">Select country</option></select>
-            </label>
-            <label data-mode="router"><span data-i18n="apAddress">Access point address</span>
-              <input name="address" inputmode="text" required>
-            </label>
-            <label data-mode="router"><span data-i18n="netmask">Netmask</span>
-              <input name="netmask" inputmode="text" required>
-            </label>
-            <label><span data-i18n="dhcpStart">DHCP start</span>
-              <input name="dhcp_start" inputmode="text">
-            </label>
-            <label><span data-i18n="dhcpEnd">DHCP end</span>
-              <input name="dhcp_end" inputmode="text">
-            </label>
-            <label><span data-i18n="leaseHours">DHCP lease (hours)</span>
-              <input name="lease_hours" type="number" min="1" required>
-            </label>
-            <label><span data-i18n="upstreamInterface">Upstream interface (optional)</span>
-              <input name="upstream_interface">
-            </label>
-          </div>
-          <p class="hint" id="channel-warning" role="status" hidden></p>
-          <div class="router-checks">
-            <label class="check-row"><input name="hide_ssid" type="checkbox">
-              <span data-i18n="hideSsid">Hide SSID</span></label>
-            <label class="check-row"><input name="client_internet" type="checkbox">
-              <span data-i18n="allowInternet">Allow internet access</span></label>
-            <label class="check-row"><input name="client_lan" type="checkbox">
-              <span data-i18n="allowLan">Allow access to the home network</span></label>
-            <label class="check-row"><input name="client_isolation" type="checkbox">
-              <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
-          </div>
-          <details class="expert-settings">
-            <summary data-i18n="expertOptions">Expert options</summary>
-            <label data-band="2.4"><span data-i18n="zigbeeChannel">Zigbee channel (optional)</span>
-              <input name="zigbee_channel" placeholder="none or 11–26"></label>
-            <label><span data-i18n="deviceTrackers">Publish device trackers to Home Assistant</span>
-              <input name="device_trackers" type="checkbox"></label>
-            <label><span data-i18n="hostapdOptions">Additional hostapd options</span>
-              <textarea name="hostapd_options" rows="4"></textarea></label>
-            <label><span data-i18n="dnsmasqOptions">Additional dnsmasq options</span>
-              <textarea name="dnsmasq_options" rows="4"></textarea></label>
-            <label><span data-i18n="logLevel">Log level</span>
-              <select name="log_level"><option value="debug">Debug</option>
-                <option value="info">Info</option><option value="warning">Warning</option>
-                <option value="error">Error</option></select></label>
-          </details>
-          <div class="adapter-list" id="adapter-list"></div>
-          <p class="form-error" id="adapter-error" role="alert" hidden></p>
-          <p class="form-error" id="settings-error" role="alert" hidden></p>
-          <div class="transaction-banner" id="settings-transaction" hidden>
-            <strong data-i18n="confirmSettingsTitle">Confirm network settings</strong>
-            <p id="transaction-countdown" class="hint"></p>
-            <div class="buttons">
-              <button type="button" class="secondary" id="rollback-settings" data-i18n="rollback">
-                Roll back
-              </button>
-              <button type="button" class="primary-button" id="confirm-settings" data-i18n="keepSettings">
-                Keep settings
-              </button>
-            </div>
-          </div>
-          <button type="submit" class="primary-button" id="apply-router-settings" data-i18n="applyAndTest">
-            Apply and test
+  <main class="page" id="wifi-page" hidden>
+    <p class="page-intro" data-i18n="wifiIntro"></p>
+    <section class="card page-card">
+      <form class="settings-form" id="wifi-form">
+        <div class="router-settings-grid">
+          <label><span data-i18n="wifiAdapter">Wi-Fi adapter</span>
+            <select name="interface" id="setting-interface" required></select>
+          </label>
+          <button type="button" class="secondary" id="refresh-adapters" data-i18n="refreshAdapters">
+            Refresh adapters
           </button>
-        </form>
+          <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
+            <input name="ssid" maxlength="32" required>
+          </label>
+          <label><span data-i18n="passphrase">Wi-Fi password</span>
+            <input name="passphrase" type="password" minlength="8" maxlength="64" required>
+          </label>
+          <label><span data-i18n="band">Band</span>
+            <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select>
+          </label>
+          <label data-band="2.4"><span data-i18n="channel24">2.4 GHz channel</span>
+            <select name="channel_24">
+              <option value="auto">Auto</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+              <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+              <option value="10">10</option><option value="11">11</option><option value="12">12</option>
+              <option value="13">13</option><option value="14">14</option>
+            </select>
+          </label>
+          <label data-band="5"><span data-i18n="channel5">5 GHz channel</span>
+            <select name="channel_5">
+              <option value="auto">Auto</option>
+              <option value="36">36</option><option value="40">40</option><option value="44">44</option>
+              <option value="48">48</option><option value="52">52</option><option value="56">56</option>
+              <option value="60">60</option><option value="64">64</option><option value="100">100</option>
+              <option value="104">104</option><option value="108">108</option>
+              <option value="112">112</option><option value="116">116</option>
+              <option value="120">120</option><option value="124">124</option>
+              <option value="128">128</option><option value="132">132</option>
+              <option value="136">136</option><option value="140">140</option>
+              <option value="144">144</option><option value="149">149</option>
+              <option value="153">153</option><option value="157">157</option>
+              <option value="161">161</option><option value="165">165</option>
+              <option value="169">169</option><option value="173">173</option>
+              <option value="177">177</option>
+            </select>
+          </label>
+          <label><span data-i18n="country">Country code</span>
+            <select name="country_select" required><option value="" data-i18n="selectCountry">Select country</option></select>
+          </label>
+        </div>
+        <p class="hint" id="channel-warning" role="status" hidden></p>
+        <div class="router-checks">
+          <label class="check-row"><input name="hide_ssid" type="checkbox">
+            <span data-i18n="hideSsid">Hide SSID</span></label>
+        </div>
+        <details class="expert-settings">
+          <summary data-i18n="expertOptions">Expert options</summary>
+          <label data-band="2.4"><span data-i18n="zigbeeChannel">Zigbee channel (optional)</span>
+            <input name="zigbee_channel" placeholder="none or 11–26"></label>
+          <label><span data-i18n="deviceTrackers">Publish device trackers to Home Assistant</span>
+            <input name="device_trackers" type="checkbox"></label>
+          <label><span data-i18n="hostapdOptions">Additional hostapd options</span>
+            <textarea name="hostapd_options" rows="4"></textarea></label>
+          <label><span data-i18n="logLevel">Log level</span>
+            <select name="log_level"><option value="debug">Debug</option>
+              <option value="info">Info</option><option value="warning">Warning</option>
+              <option value="error">Error</option></select></label>
+        </details>
+        <div class="adapter-list" id="adapter-list"></div>
+        <p class="form-error" id="adapter-error" role="alert" hidden></p>
+        <p class="form-error settings-error" role="alert" hidden></p>
+        <p class="hint" data-i18n="routerSettingsHint"></p>
+        <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
+      </form>
+    </section>
+  </main>
+
+  <main class="page" id="network-page" hidden>
+    <p class="page-intro" data-i18n="networkIntro"></p>
+    <section class="card page-card">
+      <h2 data-i18n="accessTitle">Access</h2>
+      <p class="hint" data-i18n="accessHint"></p>
+      <form class="settings-form" id="access-form">
+        <div class="router-checks">
+          <label class="check-row"><input name="client_internet" type="checkbox">
+            <span data-i18n="allowInternet">Allow internet access</span></label>
+          <label class="check-row"><input name="client_lan" type="checkbox">
+            <span data-i18n="allowLan">Allow access to the home network</span></label>
+          <label class="check-row"><input name="client_isolation" type="checkbox">
+            <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
+        </div>
+        <p class="form-error settings-error" role="alert" hidden></p>
+        <p class="hint" data-i18n="routerSettingsHint"></p>
+        <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
+      </form>
+    </section>
+    <section class="card page-card">
+      <h2 data-i18n="addressesTitle">Mode and addresses</h2>
+      <p class="hint" data-i18n="addressesHint"></p>
+      <form class="settings-form" id="network-form">
+        <div class="router-settings-grid">
+          <label><span data-i18n="mode">Network mode</span>
+            <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
+              <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
+          </label>
+          <label data-mode="router"><span data-i18n="apAddress">Access point address</span>
+            <input name="address" inputmode="text" required>
+          </label>
+          <label data-mode="router"><span data-i18n="netmask">Netmask</span>
+            <input name="netmask" inputmode="text" required>
+          </label>
+          <label><span data-i18n="dhcpStart">DHCP start</span>
+            <input name="dhcp_start" inputmode="text">
+          </label>
+          <label><span data-i18n="dhcpEnd">DHCP end</span>
+            <input name="dhcp_end" inputmode="text">
+          </label>
+          <label><span data-i18n="leaseHours">DHCP lease (hours)</span>
+            <input name="lease_hours" type="number" min="1" required>
+          </label>
+        </div>
+        <details class="expert-settings">
+          <summary data-i18n="expertOptions">Expert options</summary>
+          <label><span data-i18n="upstreamInterface">Upstream interface (optional)</span>
+            <input name="upstream_interface">
+          </label>
+          <label><span data-i18n="dnsmasqOptions">Additional dnsmasq options</span>
+            <textarea name="dnsmasq_options" rows="4"></textarea></label>
+        </details>
+        <p class="form-error settings-error" role="alert" hidden></p>
+        <p class="hint" data-i18n="routerSettingsHint"></p>
+        <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
+      </form>
+    </section>
+    <section class="card page-card">
+      <div class="dns-heading">
+        <h2 data-i18n="iotDnsTitle">Wi-Fi DNS</h2>
+        <button type="button" class="router-field-info-button" id="iot-dns-info">ⓘ</button>
       </div>
+      <p class="hint" data-i18n="wifiDnsServers">DNS servers for Wi-Fi devices</p>
+      <div class="dns-choices">
+        <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-default" value="default">
+          <span id="wifi-dns-default-label"></span></label>
+        <div class="dns-default-address mono" id="wifi-dns-default-address"></div>
+        <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-custom" value="custom">
+          <span data-i18n="wifiDnsCustom">Use custom DNS servers</span></label>
+      </div>
+      <div id="wifi-dns-custom-settings" hidden>
+        <div id="iot-dns-list" class="dns-rules"></div>
+        <button type="button" class="icon-btn add-rule" id="iot-dns-open" data-i18n-aria="addServer" aria-label="Add DNS server">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        </button>
+        <form id="iot-dns-form" class="dns-rule-form single" hidden>
+          <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1" data-i18n-aria="dnsServer"
+            autocapitalize="none" spellcheck="false">
+          <button type="submit" data-i18n="addServer">Add DNS server</button>
+          <button type="button" id="iot-dns-cancel" data-i18n="cancel">Cancel</button>
+        </form>
+        <p class="hint" data-i18n="wifiDnsCustomRequired">Add at least one DNS server before saving.</p>
+      </div>
+      <p class="form-error" id="iot-dns-error" role="alert" hidden></p>
+      <div class="dns-status">
+        <strong data-i18n="iotDnsStatus">Wi-Fi DNS status</strong>
+        <span id="iot-dns-status"></span>
+      </div>
+      <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
+      <p class="hint dns-restrict" id="restrict-dns-hint" data-i18n="restrictDnsHint"></p>
+      <p class="form-error" id="restrict-dns-error" role="alert" hidden></p>
+    </section>
+    <section class="card page-card">
+      <div class="dns-heading">
+        <h2 data-i18n="lanDnsTitle">LAN DNS rewrites</h2>
+        <button type="button" class="router-field-info-button" id="lan-dns-info">ⓘ</button>
+      </div>
+      <p class="hint" data-i18n="lanDnsHint">Assign an IP address to specific names on the LAN.</p>
+      <div id="lan-dns-list" class="dns-rules"></div>
+      <p class="empty" id="lan-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
+      <button type="button" class="icon-btn add-rule" id="lan-dns-open" data-i18n-aria="addRule" aria-label="Add rule">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+      </button>
+      <form id="lan-dns-form" class="dns-rule-form" hidden>
+        <input id="lan-dns-domain" placeholder="api.example.com" data-i18n-aria="domain"
+          autocapitalize="none" spellcheck="false">
+        <input id="lan-dns-ip" placeholder="192.168.50.10" inputmode="text"
+          autocapitalize="none" spellcheck="false" data-i18n-aria="targetIp">
+        <button type="submit" id="lan-dns-add" data-i18n="addRule">Add rule</button>
+        <button type="button" id="lan-dns-cancel" data-i18n="cancel">Cancel</button>
+      </form>
+      <p class="form-error" id="lan-dns-error" role="alert" hidden></p>
+      <div class="dns-status">
+        <strong data-i18n="lanDnsStatus">LAN DNS listener</strong>
+        <span id="lan-dns-status"></span>
+      </div>
+      <button type="button" class="primary-button" id="save-lan-dns" data-i18n="save">Save</button>
+    </section>
+    <details class="card page-card" id="dns-diagnostics">
+      <summary data-i18n="diagnosticsTitle">DNS diagnostics</summary>
+      <div class="diagnostics">
+        <div>
+          <strong data-i18n="directDnsCheck">1. Direct LAN DNS listener</strong>
+          <p id="diagnostic-direct" class="hint" data-i18n="notChecked">Not checked yet.</p>
+        </div>
+        <div>
+          <strong data-i18n="haDnsCheck">2. Home Assistant DNS resolver (172.30.32.3)</strong>
+          <p id="diagnostic-ha" class="hint" data-i18n="notChecked">Not checked yet.</p>
+        </div>
+        <div>
+          <strong data-i18n="serviceCheck">3. Connection to a service (optional)</strong>
+          <form id="diagnostic-form" class="dns-rule-form">
+            <label><span data-i18n="serviceAddress">IPv4 address</span>
+              <input id="diagnostic-host" inputmode="text" placeholder="192.168.1.20"
+                autocapitalize="none" spellcheck="false">
+            </label>
+            <label><span data-i18n="servicePort">Port</span>
+              <input id="diagnostic-port" type="number" min="1" max="65535" placeholder="8080">
+            </label>
+            <button type="submit" data-i18n="save">Save</button>
+          </form>
+          <p class="form-error" id="diagnostic-error" role="alert" hidden></p>
+          <p id="diagnostic-service" class="hint" data-i18n="notChecked">Not checked yet.</p>
+        </div>
+      </div>
+      <button type="button" class="secondary" id="run-dns-diagnostics" data-i18n="runDiagnostics">
+        Run diagnostics
+      </button>
+      <p class="hint" data-i18n="noHaDnsChange">
+        Diagnostics do not change Home Assistant's DNS configuration.
+      </p>
+    </details>
+  </main>
+
+  <main class="page" id="system-page" hidden>
+    <p class="page-intro" data-i18n="systemIntro"></p>
+    <section class="card page-card">
+      <h2 data-i18n="backup">Backup</h2>
+      <p class="hint" data-i18n="backupHint"></p>
+      <div class="card-actions">
+        <button type="button" class="secondary" id="open-backup" data-i18n="downloadBackup">Download backup</button>
+        <button type="button" class="secondary" id="open-restore" data-i18n="restore">Restore</button>
+        <input type="file" id="restore-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="hint" id="restore-result" role="status" hidden></p>
+      <p class="form-error" id="backup-error" role="alert" hidden></p>
     </section>
   </main>
 
@@ -202,118 +330,6 @@
     <p id="router-field-info-text"></p>
     <div class="buttons"><button type="button" class="secondary" id="router-field-info-close" data-i18n="close">Close</button></div>
   </dialog>
-
-  <main id="dns-page" hidden>
-    <section class="card dns-page-card">
-      <div class="dns-section">
-        <div class="dns-heading">
-          <h2 data-i18n="iotDnsTitle">Wi-Fi DNS</h2>
-          <button type="button" class="router-field-info-button" id="iot-dns-info">ⓘ</button>
-        </div>
-        <p data-i18n="wifiDnsServers">DNS servers for Wi-Fi devices</p>
-        <div class="dns-choices">
-          <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-default" value="default">
-            <span id="wifi-dns-default-label"></span></label>
-          <div class="dns-default-address mono" id="wifi-dns-default-address"></div>
-          <label><input type="radio" name="wifi-dns-mode" id="wifi-dns-custom" value="custom">
-            <span data-i18n="wifiDnsCustom">Use custom DNS servers</span></label>
-        </div>
-        <div id="wifi-dns-custom-settings" hidden>
-          <div id="iot-dns-list" class="dns-rules"></div>
-          <button type="button" class="icon-btn add-rule" id="iot-dns-open" data-i18n-aria="addServer" aria-label="Add DNS server">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-          </button>
-          <form id="iot-dns-form" class="dns-rule-form single" hidden>
-            <input id="iot-dns-input" inputmode="text" placeholder="1.1.1.1" data-i18n-aria="dnsServer"
-              autocapitalize="none" spellcheck="false">
-            <button type="submit" data-i18n="addServer">Add DNS server</button>
-            <button type="button" id="iot-dns-cancel" data-i18n="cancel">Cancel</button>
-          </form>
-          <p class="hint" data-i18n="wifiDnsCustomRequired">Add at least one DNS server before saving.</p>
-        </div>
-        <p class="form-error" id="iot-dns-error" role="alert" hidden></p>
-        <div class="dns-status">
-          <strong data-i18n="iotDnsStatus">Wi-Fi DNS status</strong>
-          <span id="iot-dns-status"></span>
-        </div>
-        <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
-        <p class="hint dns-restrict" id="restrict-dns-hint" data-i18n="restrictDnsHint"></p>
-        <p class="form-error" id="restrict-dns-error" role="alert" hidden></p>
-      </div>
-
-      <div class="dns-section">
-        <div class="dns-heading">
-          <h2 data-i18n="lanDnsTitle">LAN DNS rewrites</h2>
-          <button type="button" class="router-field-info-button" id="lan-dns-info">ⓘ</button>
-        </div>
-        <p class="hint" data-i18n="lanDnsHint">Assign an IP address to specific names on the LAN.</p>
-        <div id="lan-dns-list" class="dns-rules"></div>
-        <p class="empty" id="lan-dns-empty" data-i18n="noDnsRules">No DNS rewrite rules.</p>
-        <button type="button" class="icon-btn add-rule" id="lan-dns-open" data-i18n-aria="addRule" aria-label="Add rule">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
-        </button>
-        <form id="lan-dns-form" class="dns-rule-form" hidden>
-          <input id="lan-dns-domain" placeholder="api.example.com" data-i18n-aria="domain"
-            autocapitalize="none" spellcheck="false">
-          <input id="lan-dns-ip" placeholder="192.168.50.10" inputmode="text"
-            autocapitalize="none" spellcheck="false" data-i18n-aria="targetIp">
-          <button type="submit" id="lan-dns-add" data-i18n="addRule">Add rule</button>
-          <button type="button" id="lan-dns-cancel" data-i18n="cancel">Cancel</button>
-        </form>
-        <p class="form-error" id="lan-dns-error" role="alert" hidden></p>
-        <div class="dns-status">
-          <strong data-i18n="lanDnsStatus">LAN DNS listener</strong>
-          <span id="lan-dns-status"></span>
-        </div>
-        <button type="button" class="primary-button" id="save-lan-dns" data-i18n="save">Save</button>
-      </div>
-      <details class="expert-settings dns-experts">
-        <summary data-i18n="expertOptions">Expert options</summary>
-        <div class="diagnostics">
-          <div>
-            <strong data-i18n="directDnsCheck">1. Direct LAN DNS listener</strong>
-            <p id="diagnostic-direct" class="hint" data-i18n="notChecked">Not checked yet.</p>
-          </div>
-          <div>
-            <strong data-i18n="haDnsCheck">2. Home Assistant DNS resolver (172.30.32.3)</strong>
-            <p id="diagnostic-ha" class="hint" data-i18n="notChecked">Not checked yet.</p>
-          </div>
-          <div>
-            <strong data-i18n="serviceCheck">3. Connection to a service (optional)</strong>
-            <form id="diagnostic-form" class="dns-rule-form">
-              <label><span data-i18n="serviceAddress">IPv4 address</span>
-                <input id="diagnostic-host" inputmode="text" placeholder="192.168.1.20"
-                  autocapitalize="none" spellcheck="false">
-              </label>
-              <label><span data-i18n="servicePort">Port</span>
-                <input id="diagnostic-port" type="number" min="1" max="65535" placeholder="8080">
-              </label>
-              <button type="submit" data-i18n="save">Save</button>
-            </form>
-            <p class="form-error" id="diagnostic-error" role="alert" hidden></p>
-            <p id="diagnostic-service" class="hint" data-i18n="notChecked">Not checked yet.</p>
-          </div>
-        </div>
-        <button type="button" class="secondary" id="run-dns-diagnostics" data-i18n="runDiagnostics">
-          Run diagnostics
-        </button>
-        <p class="hint" data-i18n="noHaDnsChange">
-          Diagnostics do not change Home Assistant's DNS configuration.
-        </p>
-      </details>
-      <div class="dns-section">
-        <div class="dns-backup-tools">
-          <button type="button" class="secondary" id="backup-dns" data-i18n="backupDns">
-            Download DNS backup
-          </button>
-          <button type="button" class="secondary" id="restore-dns" data-i18n="restoreDns">
-            Restore DNS backup
-          </button>
-          <input type="file" id="restore-dns-file" accept=".json,application/json" hidden>
-        </div>
-      </div>
-    </section>
-  </main>
 
   <dialog id="edit">
     <form method="dialog" id="edit-form">
@@ -393,26 +409,40 @@
     </form>
   </dialog>
 
-  <dialog id="config">
-    <div class="config-header">
-      <div>
-        <h2 data-i18n="deviceConfiguration">Device configuration</h2>
-        <p class="sub" data-i18n="configurationHint">Download or restore all device settings.</p>
+  <dialog id="backup-dialog">
+    <form method="dialog" id="backup-form">
+      <h2 data-i18n="downloadBackup">Download backup</h2>
+      <p class="hint" data-i18n="backupContents"></p>
+      <label class="check-row"><input type="checkbox" name="passphrase">
+        <span><strong data-i18n="includePassphrase"></strong>
+          <span class="hint" data-i18n="includePassphraseHint"></span></span></label>
+      <p class="form-error" id="backup-dialog-error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" id="backup-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary" data-i18n="download">Download</button>
       </div>
-      <button type="button" class="icon-btn" id="config-close" aria-label="Close" data-i18n-aria="close">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.3 5.71 12 12l6.3 6.29-1.41 1.42L10.59 13.41l-6.3 6.3-1.41-1.42L9.17 12 2.88 5.71 4.29 4.29l6.3 6.3 6.3-6.3 1.41 1.42Z"/></svg>
-      </button>
-    </div>
-    <div class="config-actions">
-      <button type="button" class="config-action" id="backup-config">
-        <strong data-i18n="backup">Download backup</strong>
-        <span data-i18n="backupHint">Save the current device configuration as JSON.</span>
-      </button>
-      <button type="button" class="config-action" id="restore-config">
-        <strong data-i18n="restore">Restore backup</strong>
-        <span data-i18n="restoreHint">Replace the device configuration from a JSON file.</span>
-      </button>
-    </div>
+    </form>
+  </dialog>
+
+  <dialog id="restore-dialog">
+    <form method="dialog" id="restore-form">
+      <h2 data-i18n="restoreTitle">Restore a backup</h2>
+      <p class="sub" id="restore-about"></p>
+      <p class="hint" data-i18n="restoreHint"></p>
+      <label class="check-row"><input type="checkbox" name="area" value="devices">
+        <span><strong data-i18n="areaDevices"></strong><span class="hint" data-area-info="devices"></span></span></label>
+      <label class="check-row"><input type="checkbox" name="area" value="rewrites">
+        <span><strong data-i18n="areaRewrites"></strong><span class="hint" data-area-info="rewrites"></span></span></label>
+      <label class="check-row"><input type="checkbox" name="area" value="dns">
+        <span><strong data-i18n="areaDns"></strong><span class="hint" data-area-info="dns"></span></span></label>
+      <label class="check-row"><input type="checkbox" name="area" value="router">
+        <span><strong data-i18n="areaRouter"></strong><span class="hint" data-area-info="router"></span></span></label>
+      <p class="form-error" id="restore-error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" id="restore-cancel" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="primary" id="restore-submit" data-i18n="restore">Restore</button>
+      </div>
+    </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" hidden></div>

@@ -7,8 +7,6 @@ const TRANSLATIONS = {
   en: {
     connected: "Connected",
     devicesPage: "Devices",
-    dnsPage: "DNS",
-    routerPage: "Router",
     refreshAdapters: "Refresh adapters",
     adapterRecognized: "Detected",
     adapterMissing: "Not available",
@@ -25,8 +23,7 @@ const TRANSLATIONS = {
     adapterHostSafe: "No active host route or address detected",
     adapterInspectError: "Could not fully inspect host network usage: {error}",
     adapterSupportError: "AP mode check unavailable: {error}",
-    routerSettings: "Wi-Fi router settings",
-    routerSettingsHint: "Changes restart Wi-Fi services, not the app. Confirm the new setup before the timer expires.",
+    routerSettingsHint: "The Wi-Fi restarts briefly. Then confirm the new settings before the timer expires.",
     wifiAdapter: "Wi-Fi adapter",
     ssidLabel: "Wi-Fi name (SSID)",
     passphrase: "Wi-Fi password",
@@ -58,7 +55,7 @@ const TRANSLATIONS = {
     dnsmasqOptions: "Additional dnsmasq options",
     logLevel: "Log level",
     applyAndTest: "Apply and test",
-    confirmSettingsTitle: "Confirm network settings",
+    confirmSettingsTitle: "Keep the new settings?",
     keepSettings: "Keep settings",
     rollback: "Roll back",
     hostRiskConfirmation: "This adapter may be used by the Home Assistant host. Applying it can interrupt Home Assistant's network connection. Continue?",
@@ -67,7 +64,7 @@ const TRANSLATIONS = {
     settingsRolledBack: "Previous router settings restored.",
     transactionSeconds: "Automatic rollback in {seconds} seconds unless you keep these settings.",
     adapterSelectUnavailable: "Saved adapter: {name} (not currently detected)",
-    iotDnsTitle: "Wi-Fi DNS",
+    iotDnsTitle: "DNS servers",
     wifiDnsServers: "DNS servers for Wi-Fi devices",
     wifiDnsDefault: "Use the Wi-Fi router (recommended)",
     wifiDnsBridgeDefault: "Use the network gateway (default)",
@@ -114,13 +111,6 @@ const TRANSLATIONS = {
     dnsSaveFailed: "Could not save DNS settings.",
     editRule: "Edit rule",
     saved: "Saved",
-    backupDns: "Download DNS backup",
-    restoreDns: "Restore DNS backup",
-    restoreDnsConfirm: "Restore DNS settings?",
-    restoreDnsText: "The current global DNS settings will be replaced.",
-    dnsBackupDone: "DNS backup downloaded.",
-    invalidDnsBackup: "The selected file is not a valid DNS backup.",
-    dnsRestoreDone: "DNS settings restored.",
     knownDevices: "Known devices",
     blocked: "Blocked",
     accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
@@ -137,19 +127,7 @@ const TRANSLATIONS = {
     signal: "Signal",
     traffic: "Traffic",
     actions: "Actions",
-    deviceConfiguration: "Device configuration",
-    configurationHint: "Download or restore all device settings.",
     close: "Close",
-    backup: "Backup",
-    restore: "Restore",
-    backupHint: "Save the current device configuration as JSON.",
-    restoreHint: "Replace the device configuration from a JSON file.",
-    backupDone: "Device configuration downloaded.",
-    restoreConfirm: "Restore device configuration?",
-    restoreText: "The current device configuration will be replaced by this backup.",
-    restoreDone: "Device configuration restored.",
-    invalidBackup: "The selected file is not a valid Wi-Fi Router backup.",
-    footnote: "Manage Wi-Fi and network settings on the <strong>Router</strong> page.",
     editDevice: "Edit device",
     name: "Name",
     namePlaceholder: "e.g. Kitchen lamp",
@@ -212,12 +190,53 @@ const TRANSLATIONS = {
     invalidDnsIp: "Enter a valid IPv4 address, e.g. 192.168.50.10.",
     addPendingRule: "Add the DNS rule before saving, or clear both fields.",
     duplicateRule: "A rule for '{domain}' already exists.",
+    wifiPage: "Wi-Fi",
+    systemPage: "System",
+    devicesIntro: "All devices in your IoT Wi-Fi. Name them, block them or allow them internet access here.",
+    devicesIntroViewer: "All devices in the IoT Wi-Fi.",
+    wifiIntro: "Name, password and radio settings of your IoT Wi-Fi.",
+    networkIntro: "What the devices may reach, which addresses they get, and where names lead.",
+    systemIntro: "Backup and settings of the app.",
+    accessTitle: "Access",
+    accessHint: "Applies to all devices. Internet access can be set differently for each device.",
+    addressesTitle: "Mode and addresses",
+    addressesHint: "How the devices join the network, and which IP addresses they get (DHCP).",
+    diagnosticsTitle: "DNS diagnostics",
+    transactionRestores: "Then also restored: {areas}.",
+    transactionInterface: "The adapter in the backup isn't available here, another one is used.",
+    transactionChannel: "The channel in the backup can't be used here right now: it is chosen automatically.",
+    backup: "Backup",
+    backupHint: "Saves devices, DNS and router settings in one file.",
+    downloadBackup: "Download backup",
+    backupContents: "The file contains the devices and their rules, the DNS settings and the router settings.",
+    includePassphrase: "Include the Wi-Fi password",
+    includePassphraseHint: "It is readable in the file: keep the file in a safe place. Without it, the current password stays when you restore.",
+    download: "Download",
+    backupDone: "Backup downloaded.",
+    restore: "Restore",
+    restoreTitle: "Restore a backup",
+    restoreAbout: "Backup from {date}, version {version}",
+    restoreAboutOld: "Older backup: {file}",
+    restoreHint: "What you select is replaced. Everything else stays as it is.",
+    areaDevices: "Devices and their DNS rules",
+    areaRewrites: "LAN DNS rewrites",
+    areaDns: "DNS servers and diagnostics",
+    areaRouter: "Router settings",
+    deviceCount: "Devices in the file: {count}",
+    ruleCount: "Rules in the file: {count}",
+    dnsAreaInfo: "DNS servers for the Wi-Fi devices and the diagnostics' target",
+    routerAreaInfo: "Wi-Fi “{ssid}”, access and addresses. The Wi-Fi restarts, and you confirm the settings afterwards.",
+    routerAreaNoPassphrase: "The file has no Wi-Fi password: the current one stays.",
+    notInFile: "Not in this file",
+    invalidBackup: "The selected file is not a valid Wi-Fi Router backup.",
+    restoreFailed: "Nothing was restored: {error}",
+    restoreDone: "Restored: {areas}.",
+    restoreCancelled: "The router settings were not kept, so nothing was restored.",
+    restoreRestFailed: "The router settings are restored, but not the rest: {error}",
   },
   de: {
     connected: "Verbunden",
     devicesPage: "Geräte",
-    dnsPage: "DNS",
-    routerPage: "Router",
     refreshAdapters: "Adapter aktualisieren",
     adapterRecognized: "Erkannt",
     adapterMissing: "Nicht verfügbar",
@@ -234,8 +253,7 @@ const TRANSLATIONS = {
     adapterHostSafe: "Keine aktive Host-Route oder IP-Adresse erkannt",
     adapterInspectError: "Host-Netzwerknutzung nicht vollständig prüfbar: {error}",
     adapterSupportError: "AP-Modus-Prüfung nicht verfügbar: {error}",
-    routerSettings: "WLAN-Router-Einstellungen",
-    routerSettingsHint: "Änderungen starten die WLAN-Dienste neu, nicht die App. Bestätige die neue Konfiguration vor Ablauf der Frist.",
+    routerSettingsHint: "Das WLAN startet dabei kurz neu. Bestätige die neuen Einstellungen danach vor Ablauf der Frist.",
     wifiAdapter: "WLAN-Adapter",
     ssidLabel: "WLAN-Name (SSID)",
     passphrase: "WLAN-Passwort",
@@ -267,7 +285,7 @@ const TRANSLATIONS = {
     dnsmasqOptions: "Zusätzliche dnsmasq-Optionen",
     logLevel: "Protokollierungsstufe",
     applyAndTest: "Anwenden und testen",
-    confirmSettingsTitle: "Netzwerkeinstellungen bestätigen",
+    confirmSettingsTitle: "Neue Einstellungen behalten?",
     keepSettings: "Einstellungen behalten",
     rollback: "Zurückrollen",
     hostRiskConfirmation: "Dieser Adapter wird möglicherweise von Home Assistant für die Host-Netzwerkverbindung verwendet. Die Anwendung kann diese Verbindung unterbrechen. Fortfahren?",
@@ -276,7 +294,7 @@ const TRANSLATIONS = {
     settingsRolledBack: "Vorherige Router-Einstellungen wiederhergestellt.",
     transactionSeconds: "Automatischer Rollback in {seconds} Sekunden, falls du diese Einstellungen nicht bestätigst.",
     adapterSelectUnavailable: "Gespeicherter Adapter: {name} (aktuell nicht erkannt)",
-    iotDnsTitle: "WLAN-DNS",
+    iotDnsTitle: "DNS-Server",
     wifiDnsServers: "DNS-Server für WLAN-Geräte",
     wifiDnsDefault: "WLAN-Router verwenden (empfohlen)",
     wifiDnsBridgeDefault: "Netzwerk-Gateway verwenden (Standard)",
@@ -323,13 +341,6 @@ const TRANSLATIONS = {
     dnsSaveFailed: "DNS-Einstellungen konnten nicht gespeichert werden.",
     editRule: "Regel bearbeiten",
     saved: "Gespeichert",
-    backupDns: "DNS-Sicherung herunterladen",
-    restoreDns: "DNS-Sicherung wiederherstellen",
-    restoreDnsConfirm: "DNS-Einstellungen wiederherstellen?",
-    restoreDnsText: "Die aktuellen globalen DNS-Einstellungen werden ersetzt.",
-    dnsBackupDone: "DNS-Sicherung heruntergeladen.",
-    invalidDnsBackup: "Die ausgewählte Datei ist keine gültige DNS-Sicherung.",
-    dnsRestoreDone: "DNS-Einstellungen wiederhergestellt.",
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
     accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
@@ -346,19 +357,7 @@ const TRANSLATIONS = {
     signal: "Signal",
     traffic: "Datenverkehr",
     actions: "Aktionen",
-    deviceConfiguration: "Gerätekonfiguration",
-    configurationHint: "Alle Geräteeinstellungen sichern oder wiederherstellen.",
     close: "Schließen",
-    backup: "Sicherung",
-    restore: "Wiederherstellen",
-    backupHint: "Aktuelle Gerätekonfiguration als JSON speichern.",
-    restoreHint: "Gerätekonfiguration aus einer JSON-Datei ersetzen.",
-    backupDone: "Gerätekonfiguration heruntergeladen.",
-    restoreConfirm: "Gerätekonfiguration wiederherstellen?",
-    restoreText: "Die aktuelle Gerätekonfiguration wird durch diese Sicherung ersetzt.",
-    restoreDone: "Gerätekonfiguration wiederhergestellt.",
-    invalidBackup: "Die ausgewählte Datei ist keine gültige Wi-Fi-Router-Sicherung.",
-    footnote: "WLAN- und Netzwerkeinstellungen verwaltest du auf der Seite <strong>Router</strong>.",
     editDevice: "Gerät bearbeiten",
     name: "Name",
     namePlaceholder: "z. B. Küchenlampe",
@@ -421,6 +420,49 @@ const TRANSLATIONS = {
     invalidDnsIp: "Gib eine gültige IPv4-Adresse ein, z. B. 192.168.50.10.",
     addPendingRule: "Füge die DNS-Regel vor dem Speichern hinzu oder leere beide Felder.",
     duplicateRule: "Eine Regel für '{domain}' existiert bereits.",
+    wifiPage: "WLAN",
+    systemPage: "System",
+    devicesIntro: "Alle Geräte in deinem IoT-WLAN. Hier gibst du ihnen Namen, sperrst sie oder erlaubst Internet.",
+    devicesIntroViewer: "Alle Geräte im IoT-WLAN.",
+    wifiIntro: "Name, Passwort und Funkeinstellungen deines IoT-WLANs.",
+    networkIntro: "Was die Geräte erreichen dürfen, welche Adressen sie bekommen und wohin Namen führen.",
+    systemIntro: "Sicherung und Einstellungen der App.",
+    accessTitle: "Zugriff",
+    accessHint: "Gilt für alle Geräte. Den Internetzugriff kannst du pro Gerät abweichend einstellen.",
+    addressesTitle: "Modus und Adressen",
+    addressesHint: "Wie die Geräte ins Netz kommen und welche IP-Adressen sie erhalten (DHCP).",
+    diagnosticsTitle: "DNS-Diagnose",
+    transactionRestores: "Danach wird noch wiederhergestellt: {areas}.",
+    transactionInterface: "Der Adapter aus der Sicherung ist hier nicht vorhanden, es wird ein anderer verwendet.",
+    transactionChannel: "Der Kanal aus der Sicherung ist hier gerade nicht nutzbar: Er wird automatisch gewählt.",
+    backup: "Sicherung",
+    backupHint: "Sichert Geräte, DNS und Router-Einstellungen in einer Datei.",
+    downloadBackup: "Sicherung herunterladen",
+    backupContents: "Die Datei enthält die Geräte mit ihren Regeln, die DNS-Einstellungen und die Router-Einstellungen.",
+    includePassphrase: "WLAN-Passwort mitsichern",
+    includePassphraseHint: "Es steht lesbar in der Datei: Bewahre sie sicher auf. Ohne Passwort bleibt beim Wiederherstellen das aktuelle.",
+    download: "Herunterladen",
+    backupDone: "Sicherung heruntergeladen.",
+    restore: "Wiederherstellen",
+    restoreTitle: "Sicherung wiederherstellen",
+    restoreAbout: "Sicherung vom {date}, Version {version}",
+    restoreAboutOld: "Ältere Sicherung: {file}",
+    restoreHint: "Was du auswählst, wird ersetzt. Alles andere bleibt, wie es ist.",
+    areaDevices: "Geräte und ihre DNS-Regeln",
+    areaRewrites: "LAN-DNS-Rewrites",
+    areaDns: "DNS-Server und Diagnose",
+    areaRouter: "Router-Einstellungen",
+    deviceCount: "Geräte in der Datei: {count}",
+    ruleCount: "Regeln in der Datei: {count}",
+    dnsAreaInfo: "DNS-Server für die WLAN-Geräte und Ziel der Diagnose",
+    routerAreaInfo: "WLAN „{ssid}“, Zugriff und Adressen. Das WLAN startet neu, danach bestätigst du die Einstellungen.",
+    routerAreaNoPassphrase: "Die Datei enthält kein WLAN-Passwort: Das aktuelle bleibt.",
+    notInFile: "Nicht in dieser Datei",
+    invalidBackup: "Die ausgewählte Datei ist keine gültige Wi-Fi-Router-Sicherung.",
+    restoreFailed: "Es wurde nichts wiederhergestellt: {error}",
+    restoreDone: "Wiederhergestellt: {areas}.",
+    restoreCancelled: "Die Router-Einstellungen wurden nicht behalten, daher wurde nichts wiederhergestellt.",
+    restoreRestFailed: "Die Router-Einstellungen sind wiederhergestellt, der Rest nicht: {error}",
   },
 };
 
@@ -465,9 +507,6 @@ function applyTranslations() {
   document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
     node.setAttribute("aria-label", t(node.dataset.i18nAria));
   });
-  document.querySelectorAll("[data-i18n-html]").forEach((node) => {
-    node.innerHTML = t(node.dataset.i18nHtml);
-  });
   document.querySelectorAll(".router-field").forEach((wrapper) => {
     const label = wrapper.querySelector("label [data-i18n]");
     const button = wrapper.querySelector(".router-field-info-button");
@@ -502,7 +541,8 @@ let dnsRefreshError = false;
 let adapterInventory = [];
 let currentSettings = null;
 let settingsTransaction = null;
-let transactionTimer = null;
+// The forms with changes that aren't applied yet: kept, whatever happens to the others
+const editedForms = new Set();
 let countryCodes = null;
 let channelAvailability = null;
 let channelRequest = 0;
@@ -675,11 +715,16 @@ async function api(method, path, body) {
 // enforces it; this only hides what the user can't use.
 let access = null;
 
+function renderIntro() {
+  $("devices-intro").textContent = access ? t(access.admin ? "devicesIntro" : "devicesIntroViewer") : "";
+}
+
 async function loadAccess() {
   access = await api("GET", "api/access");
   $("page-nav").hidden = !access.admin;
-  $("config-menu").hidden = !access.admin;
   $("access-note").hidden = access.verified;
+  renderIntro();
+  if (access.admin) refreshTransaction();
 }
 
 // The devices of the last successful refresh, shown until the first one of this
@@ -734,7 +779,7 @@ async function refresh() {
     refreshed = true;
     render();
     saveDevices();
-    if (!$("dns-page").hidden) renderDnsGateway();
+    if (!$("network-page").hidden) renderDnsGateway();
   } catch {
     if (id !== refreshId) return;
     refreshed = true;
@@ -847,7 +892,8 @@ function renderAdapters(result) {
   }));
   const select = $("setting-interface");
   if (select) {
-    const selected = currentSettings?.interface || select.value;
+    const selected = (editedForms.has($("wifi-form")) && select.value)
+      || currentSettings?.interface || select.value;
     const options = adapterInventory.map((adapter) => el("option", {
       value: adapter.name,
       text: adapter.available ? adapter.name : t("adapterSelectUnavailable", {
@@ -866,6 +912,29 @@ function renderAdapters(result) {
   }
 }
 
+function settingsForms() {
+  return [$("wifi-form"), $("access-form"), $("network-form")];
+}
+
+function showSettingsError(message, forms = settingsForms()) {
+  for (const form of forms) {
+    const error = form.querySelector(".settings-error");
+    error.textContent = message;
+    error.hidden = !message;
+  }
+}
+
+// A change can await confirmation when the page opens
+async function refreshTransaction() {
+  try {
+    const result = await api("GET", "api/settings");
+    if (result.transaction) {
+      currentSettings = result.settings;
+      renderSettingsTransaction(result);
+    }
+  } catch { /* the settings show the error */ }
+}
+
 async function refreshRouterSettings() {
   try {
     if (!countryCodes) {
@@ -875,24 +944,20 @@ async function refreshRouterSettings() {
     }
     const result = await api("GET", "api/settings");
     currentSettings = result.settings;
+    showSettingsError("");
     fillRouterSettings(currentSettings);
-    if (result.error) {
-      $("settings-error").textContent = result.error;
-      $("settings-error").hidden = false;
-    }
     renderSettingsTransaction(result);
     const adapters = await api("GET", "api/adapters");
     renderAdapters(adapters);
     refreshChannels();
   } catch (err) {
-    $("settings-error").textContent = err.message;
-    $("settings-error").hidden = false;
+    showSettingsError(err.message);
     await refreshAdapters();
   }
 }
 
 function renderCountries() {
-  const field = $("router-settings-form").elements.country_select;
+  const field = $("wifi-form").elements.country_select;
   const selected = field.value;
   const names = typeof Intl.DisplayNames === "function"
     ? new Intl.DisplayNames([language], { type: "region" }) : null;
@@ -905,7 +970,7 @@ function renderCountries() {
 }
 
 function renderChannelOptions() {
-  const form = $("router-settings-form");
+  const form = $("wifi-form");
   for (const [band, name] of [["2.4", "channel_24"], ["5", "channel_5"]]) {
     const field = form.elements[name];
     const current = field.value;
@@ -926,7 +991,7 @@ function renderChannelOptions() {
 
 async function refreshChannels() {
   const request = ++channelRequest;
-  const form = $("router-settings-form");
+  const form = $("wifi-form");
   channelAvailability = null;
   renderChannelOptions();
   const warning = $("channel-warning");
@@ -950,32 +1015,34 @@ async function refreshChannels() {
 }
 
 function fillRouterSettings(settings) {
-  const form = $("router-settings-form");
-  for (const [key, value] of Object.entries(settings)) {
-    const field = form.elements.namedItem(key);
-    if (!field) continue;
-    if (field.type === "checkbox") field.checked = Boolean(value);
-    else if (Array.isArray(value)) field.value = value.join("\n");
-    else if (key === "country_select" && typeof value === "string") {
-      field.value = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
-    } else field.value = value ?? "";
+  for (const form of settingsForms()) {
+    if (editedForms.has(form)) continue;
+    for (const [key, value] of Object.entries(settings)) {
+      const field = form.elements.namedItem(key);
+      if (!field) continue;
+      if (field.type === "checkbox") field.checked = Boolean(value);
+      else if (Array.isArray(value)) field.value = value.join("\n");
+      else if (key === "country_select" && typeof value === "string") {
+        field.value = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
+      } else field.value = value ?? "";
+    }
   }
   updateRouterFields();
-  $("settings-error").hidden = true;
 }
 
 function updateRouterFields() {
-  const form = $("router-settings-form");
-  for (const wrapper of form.querySelectorAll(".router-field")) {
+  const band = $("wifi-form").elements.band.value;
+  const mode = $("network-form").elements.mode.value;
+  for (const wrapper of document.querySelectorAll(".router-field")) {
     const label = wrapper.querySelector("label");
-    const visible = (!label.dataset.mode || label.dataset.mode === form.elements.mode.value)
-      && (!label.dataset.band || label.dataset.band === form.elements.band.value);
+    const visible = (!label.dataset.mode || label.dataset.mode === mode)
+      && (!label.dataset.band || label.dataset.band === band);
     wrapper.hidden = !visible;
     for (const field of label.querySelectorAll("[data-required-when-visible]")) {
       field.required = visible;
     }
-    renderChannelOptions();
   }
+  renderChannelOptions();
 }
 
 const ROUTER_FIELD_HELP = {
@@ -1032,8 +1099,8 @@ const ROUTER_FIELD_HELP = {
 };
 
 function initializeRouterFieldHelp() {
-  const form = $("router-settings-form");
-  for (const label of form.querySelectorAll("label")) {
+  const form = $("wifi-form");
+  for (const label of document.querySelectorAll(".settings-form label")) {
     const field = label.querySelector("[name]");
     if (!field || !ROUTER_FIELD_HELP.en[field.name]) continue;
     const wrapper = document.createElement("div");
@@ -1051,7 +1118,7 @@ function initializeRouterFieldHelp() {
     button.setAttribute("aria-label", `${label.querySelector("[data-i18n]")?.textContent || field.name} – Info`);
     wrapper.append(button);
   }
-  form.elements.mode.addEventListener("change", updateRouterFields);
+  $("network-form").elements.mode.addEventListener("change", updateRouterFields);
   form.elements.band.addEventListener("change", updateRouterFields);
   form.elements.interface.addEventListener("change", refreshChannels);
   form.elements.country_select.addEventListener("change", refreshChannels);
@@ -1061,9 +1128,9 @@ function initializeRouterFieldHelp() {
   updateRouterFields();
 }
 
-function collectRouterSettings() {
-  const form = $("router-settings-form");
-  const settings = {};
+// The settings with the changes of one form; those of the others stay as saved
+function collectRouterSettings(form) {
+  const settings = { ...currentSettings };
   for (const field of form.elements) {
     if (!field.name || field.type === "submit" || field.type === "button") continue;
     if (field.type === "checkbox") settings[field.name] = field.checked;
@@ -1079,48 +1146,83 @@ function collectRouterSettings() {
   return settings;
 }
 
+function areaNames(areas) {
+  const names = { devices: "areaDevices", rewrites: "areaRewrites", dns: "areaDns", router: "areaRouter" };
+  return areas.map((area) => t(names[area])).join(", ");
+}
+
 function renderSettingsTransaction(result) {
   settingsTransaction = result.transaction;
   const pending = Boolean(settingsTransaction);
   $("settings-transaction").hidden = !pending;
-  $("apply-router-settings").hidden = pending;
-  for (const field of $("router-settings-form").elements) {
-    if (field.id !== "confirm-settings" && field.id !== "rollback-settings"
-        && !field.classList.contains("router-field-info-button")) {
-      field.disabled = pending;
+  $("open-restore").disabled = pending;
+  for (const form of settingsForms()) {
+    for (const field of form.elements) {
+      if (!field.classList.contains("router-field-info-button")) field.disabled = pending;
     }
   }
   if (pending) {
     $("transaction-countdown").textContent = t("transactionSeconds", {
       seconds: settingsTransaction.seconds_remaining,
     });
+    const { restores = [], adjusted = [] } = settingsTransaction;
+    const notes = [];
+    if (adjusted.includes("interface")) notes.push(t("transactionInterface"));
+    if (adjusted.includes("channel")) notes.push(t("transactionChannel"));
+    if (restores.length) notes.push(t("transactionRestores", { areas: areaNames(restores) }));
+    $("transaction-restore").textContent = notes.join(" ");
+    $("transaction-restore").hidden = !notes.length;
+  } else {
+    $("transaction-error").hidden = true;
   }
+  renderDns();
 }
 
-async function submitRouterSettings(confirmHostRisk = false) {
-  $("settings-error").hidden = true;
+function showTransactionError(message) {
+  $("transaction-error").textContent = message;
+  $("transaction-error").hidden = false;
+}
+
+async function submitRouterSettings(form, confirmHostRisk = false) {
+  showSettingsError("", [form]);
+  if (!currentSettings) return;
   const request = {
-    settings: collectRouterSettings(),
+    settings: collectRouterSettings(form),
     confirmed_start: true,
     confirm_host_risk: confirmHostRisk,
   };
+  const button = form.querySelector("[type=submit]");
+  button.disabled = true;
   try {
     const result = await api("POST", "api/settings/apply", request);
     currentSettings = result.settings;
+    editedForms.delete(form);
     renderSettingsTransaction(result);
     if (settingsTransaction) toast(t("settingsApplied"));
     else toast(t("settingsKept"));
+    refresh();
   } catch (err) {
+    button.disabled = false;
     if (err.responseData?.confirmation_required === "host_connection_risk"
         && !confirmHostRisk) {
       confirmAction(t("confirmSettingsTitle"), t("hostRiskConfirmation"),
-        t("applyAndTest"), () => submitRouterSettings(true));
+        t("applyAndTest"), () => submitRouterSettings(form, true));
       return;
     }
-    await refreshRouterSettings();
-    $("settings-error").textContent = err.message;
-    $("settings-error").hidden = false;
+    showSettingsError(err.message, [form]);
   }
+}
+
+// The transaction is over: show what is in use now
+async function finishTransaction(result, kept) {
+  const restoring = settingsTransaction?.restore;
+  currentSettings = result.settings;
+  fillRouterSettings(currentSettings);
+  renderSettingsTransaction(result);
+  refreshChannels();
+  toast(t(kept ? "settingsKept" : "settingsRolledBack"));
+  if (restoring) await finishRestore(result, kept);
+  await refresh();
 }
 
 async function confirmRouterSettings(keep) {
@@ -1128,34 +1230,28 @@ async function confirmRouterSettings(keep) {
   try {
     const endpoint = keep ? "api/settings/confirm" : "api/settings/rollback";
     const result = await api("POST", endpoint, { transaction_id: settingsTransaction.id });
-    currentSettings = result.settings;
-    fillRouterSettings(currentSettings);
-    renderSettingsTransaction(result);
-    refreshChannels();
-    toast(t(keep ? "settingsKept" : "settingsRolledBack"));
-    await refresh();
+    await finishTransaction(result, keep);
   } catch (err) {
-    $("settings-error").textContent = err.message;
-    $("settings-error").hidden = false;
+    showTransactionError(err.message);
   }
 }
 
 async function pollSettingsTransaction() {
   if (!settingsTransaction) return;
+  const { id } = settingsTransaction;
   try {
     const result = await api("GET", "api/settings");
-    const wasPending = Boolean(settingsTransaction);
-    if (!result.transaction) {
+    // Confirmed or rolled back here in the meantime
+    if (settingsTransaction?.id !== id) return;
+    if (result.transaction) {
       currentSettings = result.settings;
-      fillRouterSettings(currentSettings);
       renderSettingsTransaction(result);
-      if (wasPending) toast(t(result.error ? "settingsRolledBack" : "settingsKept"));
-      return;
+    } else {
+      const same = JSON.stringify(result.settings) === JSON.stringify(currentSettings);
+      await finishTransaction(result, same && !result.error);
     }
-    renderSettingsTransaction(result);
   } catch (err) {
-    $("settings-error").textContent = err.message;
-    $("settings-error").hidden = false;
+    showTransactionError(err.message);
   }
 }
 
@@ -1248,9 +1344,9 @@ function renderDns() {
     $("diagnostic-host").value = dnsRuntime.settings.diagnostic_host || "";
     $("diagnostic-port").value = dnsRuntime.settings.diagnostic_port || "";
   }
-  $("save-iot-dns").disabled = !dnsRuntime || !iotDnsDirty
+  $("save-iot-dns").disabled = !dnsRuntime || !iotDnsDirty || Boolean(settingsTransaction)
     || (wifiDnsMode === "custom" && !dnsSettings.dns_servers.length);
-  $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty;
+  $("save-lan-dns").disabled = !dnsRuntime || !lanDnsDirty || Boolean(settingsTransaction);
 }
 
 $("diagnostic-form").addEventListener("input", () => { diagnosticDirty = true; });
@@ -1299,51 +1395,6 @@ async function saveDnsSettings(section) {
     toast(err.message || t("dnsSaveFailed"));
     await refreshDns();
   }
-}
-
-async function downloadDnsBackup() {
-  try {
-    const data = await api("GET", "api/dns/config");
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `wifi-router-dns-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast(t("dnsBackupDone"));
-  } catch (err) {
-    toast(err.message);
-  }
-}
-
-async function restoreDnsBackup(file) {
-  let data;
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    toast(t("invalidDnsBackup"));
-    return;
-  }
-  confirmAction(t("restoreDnsConfirm"), t("restoreDnsText"), t("restore"), async () => {
-    try {
-      dnsRuntime = await api("POST", "api/dns/config", data);
-      iotDnsDirty = false;
-      lanDnsDirty = false;
-      dnsSettings = {
-        dns_servers: [...dnsRuntime.settings.dns_servers],
-        lan_dns_rewrites: dnsRuntime.settings.lan_dns_rewrites.map((rule) => ({ ...rule })),
-      };
-      customDnsDraft = [...dnsSettings.dns_servers];
-      wifiDnsMode = customDnsDraft.length ? "custom" : "default";
-      resetLanDnsEditor();
-      renderDns();
-      toast(t("dnsRestoreDone"));
-    } catch (err) {
-      toast(err.message);
-      await refreshDns();
-    }
-  });
 }
 
 function renderDiagnostic(container, result) {
@@ -1501,14 +1552,6 @@ $("lan-dns-cancel").addEventListener("click", resetLanDnsEditor);
 $("lan-dns-open").addEventListener("click", () => showLanDnsForm(true));
 $("save-lan-dns").addEventListener("click", () => saveDnsSettings("lan"));
 $("run-dns-diagnostics").addEventListener("click", runDnsDiagnostics);
-$("backup-dns").addEventListener("click", downloadDnsBackup);
-$("restore-dns").addEventListener("click", () => $("restore-dns-file").click());
-$("restore-dns-file").addEventListener("change", (event) => {
-  const [file] = event.target.files;
-  if (file) restoreDnsBackup(file);
-  event.target.value = "";
-});
-
 async function kick(c) {
   try {
     await api("POST", `api/clients/${c.mac}/kick`);
@@ -1522,40 +1565,165 @@ async function forget(c) {
   refresh();
 }
 
-async function backupConfig() {
+// Backup
+
+let restoreFile = null;
+
+function showBackupError(message) {
+  $("backup-error").textContent = message;
+  $("backup-error").hidden = !message;
+}
+
+function showRestoreResult(message) {
+  $("restore-result").textContent = message;
+  $("restore-result").hidden = !message;
+}
+
+async function downloadBackup(includePassphrase) {
+  const data = await api("GET", `api/backup${includePassphrase ? "?passphrase=1" : ""}`);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const now = new Date();
+  const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, "0")).join("-");
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `wifi-router-backup-${date}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+async function openRestore(file) {
+  showBackupError("");
+  showRestoreResult("");
+  let summary;
   try {
-    const data = await api("GET", "./api/clients/config");
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `wifi-router-clients-${new Date().toISOString().slice(0, 10)}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
-    toast(t("backupDone"));
+    const data = JSON.parse(await file.text());
+    summary = await api("POST", "api/backup/inspect", data);
+    restoreFile = data;
   } catch (err) {
-    toast(err.message);
+    showBackupError(err instanceof SyntaxError || err.responseData?.error?.startsWith("backup:")
+      ? t("invalidBackup") : err.message);
+    return;
+  }
+  const { created, app_version: version, areas } = summary;
+  const date = new Date(created);
+  $("restore-about").textContent = created && !Number.isNaN(date.getTime())
+    ? t("restoreAbout", {
+        date: date.toLocaleString(language, { dateStyle: "medium", timeStyle: "short" }), version: version || "–",
+      })
+    : t("restoreAboutOld", { file: file.name });
+  const info = {
+    devices: () => t("deviceCount", areas.devices),
+    rewrites: () => t("ruleCount", areas.rewrites),
+    dns: () => t("dnsAreaInfo"),
+    router: () => [t("routerAreaInfo", areas.router),
+      areas.router.passphrase ? "" : t("routerAreaNoPassphrase")].join(" ").trim(),
+  };
+  for (const box of $("restore-form").querySelectorAll("[name=area]")) {
+    const area = box.value;
+    box.disabled = !areas[area];
+    // The Wi-Fi restarts for the router settings: only when asked for
+    box.checked = Boolean(areas[area]) && (area !== "router" || Object.keys(areas).length === 1);
+    box.closest("label").classList.toggle("disabled", box.disabled);
+    document.querySelector(`[data-area-info=${area}]`).textContent =
+      areas[area] ? info[area]() : t("notInFile");
+  }
+  $("restore-error").hidden = true;
+  updateRestoreButton();
+  $("restore-dialog").showModal();
+}
+
+function selectedAreas() {
+  return [...$("restore-form").querySelectorAll("[name=area]:checked")].map((box) => box.value);
+}
+
+function updateRestoreButton() {
+  $("restore-submit").disabled = !selectedAreas().length;
+}
+
+async function restoreBackup(areas, confirmHostRisk = false) {
+  $("restore-error").hidden = true;
+  $("restore-submit").disabled = true;
+  try {
+    const result = await api("POST", "api/backup/restore", {
+      backup: restoreFile, areas, confirm_host_risk: confirmHostRisk,
+    });
+    $("restore-dialog").close();
+    if (areas.includes("router")) {
+      editedForms.clear();
+      currentSettings = result.settings;
+    }
+    renderSettingsTransaction(result);
+    if (settingsTransaction) {
+      toast(t("settingsApplied"));
+      refresh();
+    } else await finishRestore(result, true);
+  } catch (err) {
+    if (err.responseData?.confirmation_required === "host_connection_risk" && !confirmHostRisk) {
+      confirmAction(t("areaRouter"), t("hostRiskConfirmation"),
+        t("applyAndTest"), () => restoreBackup(areas, true));
+      return;
+    }
+    $("restore-error").textContent = t("restoreFailed", { error: err.message });
+    $("restore-error").hidden = false;
+  } finally {
+    updateRestoreButton();
   }
 }
 
-async function restoreConfig(file) {
-  let data;
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    toast(t("invalidBackup"));
+// Say what became of a restore, at once or after the router settings were confirmed
+async function finishRestore(result, kept) {
+  showPage("system");
+  if (!kept) {
+    showRestoreResult(t("restoreCancelled"));
     return;
   }
-  confirmAction(t("restoreConfirm"), t("restoreText"), t("restore"), async () => {
-    try {
-      await api("POST", "./api/clients/config", data);
-      await refresh();
-      toast(t("restoreDone"));
-    } catch (err) {
-      toast(err.message);
+  if (result.restore_error) {
+    showBackupError(t("restoreRestFailed", { error: result.restore_error }));
+  } else if (result.restored) {
+    const message = t("restoreDone", { areas: areaNames(result.restored) });
+    showRestoreResult(message);
+    toast(message);
+    // Not over the restored settings
+    if (result.restored.includes("dns")) iotDnsDirty = diagnosticDirty = false;
+    if (result.restored.includes("rewrites")) {
+      lanDnsDirty = false;
+      resetLanDnsEditor();
     }
-  });
+  }
+  await refresh();
 }
+
+$("open-backup").addEventListener("click", () => {
+  $("backup-form").reset();
+  $("backup-dialog-error").hidden = true;
+  $("backup-dialog").showModal();
+});
+$("backup-cancel").addEventListener("click", () => $("backup-dialog").close());
+$("backup-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    await downloadBackup(event.target.passphrase.checked);
+    $("backup-dialog").close();
+    toast(t("backupDone"));
+  } catch (err) {
+    $("backup-dialog-error").textContent = err.message;
+    $("backup-dialog-error").hidden = false;
+  }
+});
+$("open-restore").addEventListener("click", () => $("restore-file").click());
+$("restore-file").addEventListener("change", (event) => {
+  const [file] = event.target.files;
+  if (file) openRestore(file);
+  event.target.value = "";
+});
+$("restore-form").addEventListener("change", updateRestoreButton);
+$("restore-cancel").addEventListener("click", () => $("restore-dialog").close());
+$("restore-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  restoreBackup(selectedAreas());
+});
 
 // Dialogs
 
@@ -1588,7 +1756,7 @@ function openEdit(c) {
   editingDnsRules = (c.dns_rules || []).map((rule) => ({ ...rule }));
   rulesForLan = new Set();
   lanRules = [];
-  api("GET", "api/dns/config").then((config) => { lanRules = config.lan_dns_rewrites; })
+  api("GET", "api/dns").then(({ settings }) => { lanRules = settings.lan_dns_rewrites; })
     .catch(() => { /* only used to mention a rule that would be replaced */ });
   renderEditingDnsRules();
   $("edit-dns-rules").hidden = !form.dns.checked;
@@ -1643,9 +1811,9 @@ async function saveRulesForLan() {
   if (!added.length) return;
   const merge = (rules) => [...rules.filter((rule) => !rulesForLan.has(rule.domain)), ...added]
     .map((rule) => ({ ...rule }));
-  const { lan_dns_rewrites: current } = await api("GET", "api/dns/config");
+  const { lan_dns_rewrites: current } = (await api("GET", "api/dns")).settings;
   dnsRuntime = await api("POST", "api/dns/settings", { lan_dns_rewrites: merge(current) });
-  // Keep changes on the DNS page that aren't saved yet
+  // Keep changes on the network page that aren't saved yet
   dnsSettings.lan_dns_rewrites = lanDnsDirty ? merge(dnsSettings.lan_dns_rewrites)
     : dnsRuntime.settings.lan_dns_rewrites.map((rule) => ({ ...rule }));
   if (lanDnsEditIndex != null) resetLanDnsEditor();
@@ -1766,46 +1934,37 @@ for (const tab of document.querySelectorAll(".tabs button")) {
     if (state) render();
   });
 }
+function showPage(page) {
+  for (const button of document.querySelectorAll(".page-nav button")) {
+    const active = button.dataset.page === page;
+    button.classList.toggle("active", active);
+    $(`${button.dataset.page}-page`).hidden = !active;
+  }
+  if (page === "network") refreshDns();
+  if (page === "wifi" || page === "network") refreshRouterSettings();
+}
 $("page-nav")?.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-page]");
   if (!button) return;
-  const page = button.dataset.page;
-  $("devices-page").hidden = page !== "devices";
-  $("dns-page").hidden = page !== "dns";
-  $("router-page").hidden = page !== "router";
-  document.querySelectorAll(".page-nav button").forEach((item) =>
-    item.classList.toggle("active", item === button));
-  if (page === "dns") refreshDns();
-  if (page === "router") refreshRouterSettings();
+  showPage(button.dataset.page);
 });
 $("refresh-adapters").addEventListener("click", refreshAdapters);
-$("router-settings-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  submitRouterSettings();
-});
+for (const form of settingsForms()) {
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitRouterSettings(form);
+  });
+  for (const type of ["input", "change"]) form.addEventListener(type, () => editedForms.add(form));
+}
 $("confirm-settings").addEventListener("click", () => confirmRouterSettings(true));
 $("rollback-settings").addEventListener("click", () => confirmRouterSettings(false));
 $("search").addEventListener("input", () => state && render());
-$("config-menu").addEventListener("click", () => $("config").showModal());
-$("config-close").addEventListener("click", () => $("config").close());
-$("backup-config").addEventListener("click", async () => {
-  await backupConfig();
-  $("config").close();
-});
-$("restore-config").addEventListener("click", () => {
-  $("config").close();
-  $("restore-file").click();
-});
-$("restore-file").addEventListener("change", (event) => {
-  const [file] = event.target.files;
-  if (file) restoreConfig(file);
-  event.target.value = "";
-});
 function updateLanguage() {
   if (detectLanguage() === language) return;
   language = detectLanguage();
   if (countryCodes) renderCountries();
   applyTranslations();
+  renderIntro();
   renderChannelOptions();
   if (state) render();
   renderDns();
@@ -1846,7 +2005,7 @@ if (document.readyState === "complete") redrawFor(1500);
 else window.addEventListener("load", () => redrawFor(1500));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) redrawFor(1500); });
 setInterval(() => {
-  if (!$("dns-page").hidden && !document.querySelector("dialog[open]")
+  if (!$("network-page").hidden && !document.querySelector("dialog[open]")
       && !["INPUT", "BUTTON"].includes(document.activeElement?.tagName)) refreshDns();
 }, 15000);
 setInterval(pollSettingsTransaction, 2000);

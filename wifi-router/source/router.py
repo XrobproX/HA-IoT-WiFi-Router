@@ -476,18 +476,6 @@ class Router:
         self.on_change()
         return self.dns_state()
 
-    def export_dns_settings(self):
-        return {"version": 1, **self.dns_settings_store.get()}
-
-    def import_dns_settings(self, data):
-        if (not isinstance(data, dict) or set(data) != {
-                "version", *dns_settings.REQUIRED} | (
-                    set(data) & (set(dns_settings.OPTIONAL) | dns_settings.IGNORED))
-                or data.get("version") != 1):
-            raise ValueError("DNS backup: expected a version 1 DNS settings file")
-        # Older backups lack some settings: those stay as they are
-        return self.update_dns_settings({k: v for k, v in data.items() if k != "version"})
-
     def _apply_firewall(self):
         """Set the clients' firewall rules. When that fails, turns the Wi-Fi off
         (supervise() retries) and raises: no clients without their rules."""
@@ -703,21 +691,24 @@ class Router:
                 self.ctrl.allow(mac)
         self.on_change()
 
-    def export_clients(self):
-        return self.store.backup()
-
-    def import_clients(self, data):
+    def restore_clients(self, clients):
+        """Replace the clients' settings with those of a backup, {mac: settings}."""
         with self.lock:
             old_blocked = set(self.store.blocked())
-            self.store.restore(data, self.cfg)
+            self.store.restore(clients, self.cfg)
             new_blocked = set(self.store.blocked())
             self._write_deny_file()
             self._write_hosts_file()
             if self.dnsmasq:
                 self.dnsmasq.signal(signal.SIGHUP)
             self._apply_firewall()
-            for mac in new_blocked - old_blocked:
-                self.ctrl.deny(mac)
-            for mac in old_blocked - new_blocked:
-                self.ctrl.allow(mac)
+            try:
+                for mac in new_blocked - old_blocked:
+                    self.ctrl.deny(mac)
+                for mac in old_blocked - new_blocked:
+                    self.ctrl.allow(mac)
+            except OSError:
+                # While the access point is off, it reads the deny file when it starts
+                if self.hostapd and self.hostapd.running():
+                    raise
         self.on_change()

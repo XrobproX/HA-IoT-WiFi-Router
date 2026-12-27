@@ -1,186 +1,145 @@
-"""Run the Wi-Fi Router web UI with fake devices."""
+"""Run the Wi-Fi Router web UI with fake devices.
+
+Only the hardware and the services are fake: the settings, their confirmation and
+the backups work as in the app, in a temporary folder."""
 
 import argparse
-import copy
-import ipaddress
+import os
+import tempfile
+import threading
 import time
 
+import channel_scan
+import config
+import netsetup
+import router_manager
+import router_settings
 import web
-from clients import normalize_mac
-from dnsmasq import validate_domain, validate_ip
+from router import Router
+
+DEVICES = {
+    "aa:bb:cc:dd:ee:01": {
+        "name": "Kitchen lamp", "reserved_ip": "192.168.50.101", "internet": "deny",
+        "dns": "rewrite", "dns_rules": [{"domain": "api.example.com", "ip": "192.168.50.10"}]},
+    "aa:bb:cc:dd:ee:02": {"name": "ESP thermostat"},
+    "aa:bb:cc:dd:ee:03": {"name": "Printer", "internet": "allow"},
+    "aa:bb:cc:dd:ee:04": {"blocked": True},
+}
+LEASES = {
+    "aa:bb:cc:dd:ee:01": {"hostname": "kitchen-lamp", "ip": "192.168.50.101"},
+    "aa:bb:cc:dd:ee:02": {"hostname": "esp-thermostat", "ip": "192.168.50.102"},
+    "aa:bb:cc:dd:ee:03": {"hostname": "printer", "ip": "192.168.50.103"},
+    "aa:bb:cc:dd:ee:04": {"hostname": "", "ip": "192.168.50.104"},
+}
 
 
-class FakeRouter:
+class FakeControl:
+    """hostapd's control interface: two connected devices."""
+
     def __init__(self):
-        self.started_at = time.time() - 3 * 60 * 60
-        self.clients = {
-            "aa:bb:cc:dd:ee:01": {
-                "name": "Kitchen lamp", "hostname": "kitchen-lamp", "ip": "192.168.50.101",
-                "reserved_ip": "192.168.50.101", "online": True, "blocked": False,
-                "internet": "deny", "dns": "rewrite",
-                "dns_rules": [{"domain": "api.example.com", "ip": "192.168.50.10"}],
-                "signal": -54, "connected_time": 42 * 60,
-                "rx_bytes": 12_500_000, "tx_bytes": 3_400_000,
-            },
-            "aa:bb:cc:dd:ee:02": {
-                "name": "ESP thermostat", "hostname": "esp-thermostat", "ip": "192.168.50.102",
-                "reserved_ip": "", "online": True, "blocked": False,
-                "internet": "default", "dns": "default", "dns_rules": [],
-                "signal": -68, "connected_time": 18 * 60,
-                "rx_bytes": 1_200_000, "tx_bytes": 840_000,
-            },
-            "aa:bb:cc:dd:ee:03": {
-                "name": "Printer", "hostname": "printer", "ip": "192.168.50.103",
-                "reserved_ip": "", "online": False, "blocked": False,
-                "internet": "allow", "dns": "default", "dns_rules": [],
-                "last_seen": time.time() - 25 * 60,
-            },
-            "aa:bb:cc:dd:ee:04": {
-                "name": "Unknown device", "hostname": "", "ip": "192.168.50.104",
-                "reserved_ip": "", "online": False, "blocked": True,
-                "internet": "default", "dns": "default", "dns_rules": [],
-                "last_seen": time.time() - 2 * 60 * 60,
-            },
+        self.connected = {
+            "aa:bb:cc:dd:ee:01": {"signal": -54, "connected_time": 42 * 60,
+                                  "rx_bytes": 12_500_000, "tx_bytes": 3_400_000},
+            "aa:bb:cc:dd:ee:02": {"signal": -68, "connected_time": 18 * 60,
+                                  "rx_bytes": 1_200_000, "tx_bytes": 840_000},
         }
 
-    def state(self):
-        now = time.time()
-        clients = []
-        for mac, client in self.clients.items():
-            item = copy.deepcopy(client)
-            item.update({
-                "mac": mac,
-                "custom_name": item["name"] if item["name"] != item["hostname"] else "",
-                "first_seen": self.started_at,
-                "last_seen": now if item["online"] else item.get("last_seen"),
-            })
-            clients.append(item)
-        clients.sort(key=lambda item: (not item["online"], item["name"].lower(), item["mac"]))
+    def stations(self):
+        return {mac: {"authorized": True, **info} for mac, info in self.connected.items()}
 
-        return {
-            "ap": {
-                "ssid": "IoT Simulator",
-                "interface": "wlan0",
-                "band": "2.4",
-                "channel": 6,
-                "country": "DE",
-                "hidden": False,
-                "mode": "router",
-                "address": "192.168.50.1",
-                "network": "192.168.50.0/24",
-                "gateway": "192.168.50.1",
-                "dhcp_range": ["192.168.50.100", "192.168.50.200"],
-                "client_internet": False,
-                "client_lan": True,
-                "client_isolation": False,
-                "upstream": "eth0",
-                "running": True,
-                "started_at": self.started_at,
-                "error": None,
-            },
-            "counts": {
-                "online": sum(client["online"] for client in clients),
-                "known": len(clients),
-                "blocked": sum(client["blocked"] for client in clients),
-            },
-            "clients": clients,
-            "now": now,
-        }
+    def deauthenticate(self, mac):
+        return self.connected.pop(mac, None) is not None
 
-    def update_client(self, mac, changes):
-        mac = normalize_mac(mac)
-        if mac not in self.clients:
-            raise ValueError("unknown device")
-        client = self.clients[mac]
-        changed = []
-        for key, value in changes.items():
-            if key == "name":
-                value = str(value).strip()[:64]
-            elif key == "reserved_ip":
-                value = str(value).strip()
-                if value:
-                    address = ipaddress.IPv4Address(value)
-                    if address not in ipaddress.IPv4Network("192.168.50.0/24") \
-                            or address in (ipaddress.IPv4Address("192.168.50.1"),
-                                           ipaddress.IPv4Address("192.168.50.255")):
-                        raise ValueError(f"{value} is not a free address in 192.168.50.0/24")
-            elif key == "blocked":
-                value = bool(value)
-                if value:
-                    client["online"] = False
-            elif key == "internet":
-                if value not in ("default", "allow", "deny"):
-                    raise ValueError("internet: one of default, allow, deny")
-            elif key == "dns":
-                if value not in ("default", "rewrite"):
-                    raise ValueError("dns: one of default, rewrite")
-            elif key == "dns_rules":
-                if not isinstance(value, list):
-                    raise ValueError("dns_rules: expected a list")
-                rules = []
-                domains = set()
-                for rule in value:
-                    domain = validate_domain(rule["domain"])
-                    if domain in domains:
-                        raise ValueError(f"dns_rules: duplicate domain '{domain}'")
-                    domains.add(domain)
-                    rules.append({"domain": domain, "ip": validate_ip(rule["ip"])})
-                value = rules
-            else:
-                raise ValueError(f"unknown setting '{key}'")
-            if client.get(key) != value:
-                client[key] = value
-                changed.append(key)
-        return changed
+    deny = deauthenticate
 
-    def kick(self, mac):
-        mac = normalize_mac(mac)
-        if mac not in self.clients:
-            raise ValueError("unknown device")
-        self.clients[mac]["online"] = False
-        self.clients[mac]["last_seen"] = time.time()
+    def allow(self, _mac):
         return True
 
-    def forget(self, mac):
-        mac = normalize_mac(mac)
-        if mac not in self.clients:
-            raise ValueError("unknown device")
-        del self.clients[mac]
 
-    def export_clients(self):
+class FakeProcess:
+    @staticmethod
+    def running():
+        return True
+
+
+class FakeRouter(Router):
+    control = FakeControl()
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.ctrl = self.control
+
+    def start(self):
+        self.upstream = "eth0"
+        self.hostapd = FakeProcess()
+        self.started_at = time.time()
+        self.adapter_tested = True
+        if self.cfg.mode == "bridge":
+            self.cfg.lan_gateway = "192.168.1.1"
+
+    def stop(self):
+        self.hostapd = self.started_at = None
+
+    def supervise(self):
+        pass
+
+    def poll(self):
+        with self.lock:
+            self._stations, self._leases = self.ctrl.stations(), LEASES
+            self.store.seen(self._stations, self._leases)
+
+    def state(self):
+        self.poll()
+        return super().state()
+
+    def _configure_lan_dns(self, host_addresses=None):
+        pass
+
+    def dns_state(self):
+        settings = self.dns_settings_store.get()
         return {
-            "version": 1,
-            "clients": {
-                mac: {
-                    key: client[key]
-                    for key in ("name", "reserved_ip", "blocked", "internet", "dns", "dns_rules")
-                }
-                for mac, client in sorted(self.clients.items())
-            },
+            "settings": settings,
+            "restricted": {"error": None},
+            "iot": {"status": "unavailable" if self.cfg.mode == "bridge" else "working",
+                    "message": ""},
+            "lan": {"status": "running" if settings["lan_dns_rewrites"] else "not_configured",
+                    "message": ""},
         }
 
-    def import_clients(self, data):
-        if not isinstance(data, dict) or data.get("version") != 1 \
-                or not isinstance(data.get("clients"), dict):
-            raise ValueError("backup: expected a Wi-Fi Router version 1 backup")
-        imported = {}
-        for mac, settings in data["clients"].items():
-            mac = normalize_mac(mac)
-            if mac in imported or not isinstance(settings, dict):
-                raise ValueError("backup: invalid client configuration")
-            imported[mac] = {
-                "name": str(settings.get("name", "")),
-                "reserved_ip": str(settings.get("reserved_ip", "")),
-                "blocked": bool(settings.get("blocked", False)),
-                "internet": settings.get("internet", "default"),
-                "dns": settings.get("dns", "default"),
-                "dns_rules": settings.get("dns_rules", []),
-                "hostname": "",
-                "ip": settings.get("reserved_ip", ""),
-                "online": False,
-                "last_seen": time.time(),
-            }
-        self.clients = imported
+    def diagnose_dns(self):
+        settings = self.dns_settings_store.get()
+        return {
+            "lan_listener": {"status": "not_configured", "checks": []},
+            "home_assistant_resolver": {"status": "not_configured", "checks": []},
+            "service": {"status": "reachable" if settings["diagnostic_host"]
+                        else "not_configured"},
+        }
+
+
+def fake_adapters(configured="", tested="", usable=""):
+    return {"error": None, "interfaces": [{
+        "name": name, "recognized": True, "ap_mode_supported": True, "support_error": None,
+        "tested": name == tested, "usable": name == usable, "available": True,
+        "availability_status": "available", "availability_reason": None,
+        "host_connection_risk": False, "host_connection_reasons": [],
+    } for name in ("wlan0", "wlan1")]}
+
+
+def create_router(data_dir):
+    netsetup.wifi_interfaces = lambda: ["wlan0", "wlan1"]
+    netsetup.wifi_adapter_statuses = fake_adapters
+    channel_scan.inspect_channels = lambda _interface, _country: {
+        "2.4": list(range(1, 14)), "5": [36, 40, 44, 48]}
+    router_manager.Router = FakeRouter
+    store = router_settings.RouterSettingsStore(os.path.join(data_dir, "router-settings.json"), {
+        "interface": "wlan0", "ssid": "IoT Simulator", "country_select": "DE",
+        "channel_24": "6", "client_lan": True})
+    router = router_manager.RouterManager(config.parse(store.get()), store,
+                                          data_dir=data_dir, run_dir=data_dir)
+    router.restore_clients(DEVICES)
+    router.start()
+    return router
+
 
 def main():
     parser = argparse.ArgumentParser(description="Simulate the Wi-Fi Router web UI")
@@ -190,18 +149,21 @@ def main():
                         help="show what users who aren't administrators see")
     args = parser.parse_args()
 
-    server = web.serve(FakeRouter(), args.host, args.port,
-                       allowed_clients=(args.host, "::1"),
-                       check_access=lambda _headers: {"admin": not args.viewer, "verified": True})
-    print(f"Wi-Fi Router simulation: http://{args.host}:{server.server_address[1]}")
-    print("Press Ctrl+C to stop.")
-    try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.shutdown()
-        server.server_close()
+    with tempfile.TemporaryDirectory() as data_dir:
+        router = create_router(data_dir)
+        server = web.serve(router, args.host, args.port, allowed_clients=(args.host, "::1"),
+                           check_access=lambda _headers: {"admin": not args.viewer,
+                                                          "verified": True})
+        print(f"Wi-Fi Router simulation: http://{args.host}:{server.server_address[1]}")
+        print("Press Ctrl+C to stop.")
+        try:
+            while not threading.Event().wait(1):
+                router.supervise()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.shutdown()
+            server.server_close()
 
 
 if __name__ == "__main__":
