@@ -20,7 +20,7 @@ access point app using the adapter.
 
    Install **Wi-Fi Router** from the app store.
 2. Start the app and open its web UI. On the **Wi-Fi** page, select a detected
-   Wi-Fi adapter and country, set the SSID and password, and choose **Apply and
+   Wi-Fi adapter, set the SSID and password, and choose **Apply and
    test**.
    New installations receive a random persistent Wi-Fi password if none is set.
 3. Keep router mode for a separate network. Select a band supported by the

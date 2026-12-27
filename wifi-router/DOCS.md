@@ -39,7 +39,7 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
-2. Open the app's web UI, select a detected adapter and country on the
+2. Open the app's web UI, select a detected adapter on the
    **Wi-Fi** page, set the Wi-Fi name and password, and choose **Apply and
    test**. Keep the settings only after the access point starts successfully.
 3. The web UI is started independently from the access point. If no adapter is
@@ -168,7 +168,7 @@ warnings about old options still stored internally. Version 2.0.0 is marked as
 breaking to prevent automatic updates across it; manual updates can still skip
 versions and will not import the old options.
 
-- **Wi-Fi**: adapter, SSID, password, band, channel and country; under **Expert
+- **Wi-Fi**: adapter, SSID, password, band, channel and, if Home Assistant has none set, country; under **Expert
   options** the Zigbee channel, device trackers, extra `hostapd` lines and the
   log level.
 - **Network**: internet, LAN and client-isolation policies; router/bridge mode,
@@ -199,7 +199,7 @@ Setting details:
 - `channel_24` and `channel_5`: choose `auto` or a fixed channel for each band.
   Only the setting for the selected band is used. In automatic mode the app
   scans when it starts and logs the detected channels and its choice.
-  The web UI lists fixed channels only when the selected country matches the
+  The web UI lists fixed channels only when the country matches the
   currently effective regulatory domain and the adapter reports the channel
   usable for an access point. DFS, disabled and no-IR channels are omitted.
   If the domain cannot be checked or does not yet match, apply `auto` first
@@ -224,13 +224,12 @@ Setting details:
   if necessary. A successful scan does not detect every source of interference,
   so the selected channel is not guaranteed to be the best. Channels are not
   changed while the app is running.
-- `country_select`: choose the actual location on the Wi-Fi page, e.g. Germany
-  (`DE`). A valid ISO alpha-2 code is required when applying settings. The app
-  passes only that code to Linux and hostapd; the adapter and Linux must support
-  it. Previously saved web settings are retained. If an existing installation
-  has `none`, its settings are retained but the access point will not start
-  until a country is selected on the Wi-Fi page. The page then suggests the country
-  from Home Assistant's general settings; a country already chosen isn't changed.
+- `country_select`: the country the adapter operates in, which decides on the allowed
+  channels. The page takes it from Home Assistant's general settings (**Settings →
+  System → General**) when you apply the Wi-Fi page, and only asks for it when none is
+  set there. If it differs from the saved one, the page says so before. Without a
+  country, the access point doesn't start. The app passes only the ISO alpha-2 code to
+  Linux and hostapd; the adapter and Linux must support it.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
   `/24` network.
 - `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.

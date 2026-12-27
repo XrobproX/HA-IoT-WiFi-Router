@@ -218,7 +218,7 @@ const TRANSLATIONS = {
     restoreDone: "Restored: {areas}.",
     restoreCancelled: "The router settings were not kept, so nothing was restored.",
     restoreRestFailed: "The router settings are restored, but not the rest: {error}",
-    countryDetected: "Taken from Home Assistant. Please check it before applying.",
+    countryChanges: "When you apply this page, the Wi-Fi country changes from {saved} to {country}, as set in Home Assistant.",
     adapterTitle: "Wi-Fi adapter",
     adapterHint: "Broadcasts the IoT Wi-Fi: the built-in Wi-Fi of your Home Assistant host, or e.g. a USB stick.",
     wifiTitle: "Wi-Fi network",
@@ -452,7 +452,7 @@ const TRANSLATIONS = {
     restoreDone: "Wiederhergestellt: {areas}.",
     restoreCancelled: "Die Router-Einstellungen wurden nicht behalten, daher wurde nichts wiederhergestellt.",
     restoreRestFailed: "Die Router-Einstellungen sind wiederhergestellt, der Rest nicht: {error}",
-    countryDetected: "Aus Home Assistant übernommen. Prüfe es bitte vor dem Anwenden.",
+    countryChanges: "Beim Anwenden dieser Seite ändert sich das WLAN-Land von {saved} zu {country}, wie in Home Assistant eingestellt.",
     adapterTitle: "WLAN-Adapter",
     adapterHint: "Sendet das IoT-WLAN aus: das interne WLAN deines Home-Assistant-Geräts oder z. B. ein USB-Stick.",
     wifiTitle: "WLAN-Netz",
@@ -962,13 +962,17 @@ async function refreshRouterSettings() {
   }
 }
 
+function countryName(code) {
+  const names = code && typeof Intl.DisplayNames === "function"
+    ? new Intl.DisplayNames([language], { type: "region" }) : null;
+  return names?.of(code) || code || "";
+}
+
 function renderCountries() {
   const field = $("wifi-form").elements.country_select;
   const selected = field.value;
-  const names = typeof Intl.DisplayNames === "function"
-    ? new Intl.DisplayNames([language], { type: "region" }) : null;
   const options = countryCodes.map((code) => ({
-    code, label: `${names?.of(code) || code} (${code})`,
+    code, label: `${countryName(code)} (${code})`,
   })).sort((a, b) => a.label.localeCompare(b.label, language));
   field.replaceChildren(el("option", { value: "", text: t("selectCountry") }),
     ...options.map(({ code, label }) => el("option", { value: code, text: label })));
@@ -1030,9 +1034,12 @@ function fillRouterSettings(settings) {
       else if (Array.isArray(value)) field.value = value.join("\n");
       else if (key === "country_select" && typeof value === "string") {
         const saved = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1];
-        // Only a suggestion for the first setup: a choice of the user stays
-        field.value = saved || detectCountry();
-        $("country-detected").hidden = Boolean(saved) || !field.value;
+        const detected = detectCountry();
+        field.value = detected || saved || "";
+        $("country-changes").hidden = !saved || !detected || saved === detected;
+        $("country-changes").textContent = t("countryChanges", {
+          saved: countryName(saved), country: countryName(detected),
+        });
       } else field.value = value ?? "";
     }
   }
@@ -1045,7 +1052,9 @@ function updateRouterFields() {
   for (const wrapper of document.querySelectorAll(".router-field")) {
     const label = wrapper.querySelector("label");
     const visible = (!label.dataset.mode || label.dataset.mode === mode)
-      && (!label.dataset.band || label.dataset.band === band);
+      && (!label.dataset.band || label.dataset.band === band)
+      // Only asked for when Home Assistant doesn't know it
+      && (label.dataset.unknown !== "country" || !detectCountry());
     wrapper.hidden = !visible;
     for (const field of label.querySelectorAll("[data-required-when-visible]")) {
       field.required = visible;
@@ -1060,8 +1069,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "Wi-Fi password: 8–63 printable ASCII characters or 64 hexadecimal digits.",
     band: "Select the Wi-Fi frequency band. The adapter must support it.",
     mode: "Router creates a separate network; bridge uses a reserved range in the home network.",
-    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and local rules limit availability.",
-    channel_5: "Select a 5 GHz channel or Auto. Hardware and local rules limit availability.",
+    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and the rules of your country limit availability.",
+    channel_5: "Select a 5 GHz channel or Auto. Hardware and the rules of your country limit availability.",
     country_select: "Choose the country where the adapter operates. An incorrect country can prevent operation.",
     address: "Gateway IPv4 address of the separate router-mode network.",
     netmask: "IPv4 netmask of the separate router-mode network.",
@@ -1084,8 +1093,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "WLAN-Passwort: 8–63 druckbare ASCII-Zeichen oder 64 Hexadezimalzeichen.",
     band: "WLAN-Frequenzband auswählen. Der Adapter muss es unterstützen.",
     mode: "Router erstellt ein eigenes Netz; Bridge nutzt einen reservierten Bereich im Heimnetz.",
-    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und örtliche Regeln begrenzen die Auswahl.",
-    channel_5: "5-GHz-Kanal oder Auto. Hardware und örtliche Regeln begrenzen die Auswahl.",
+    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
+    channel_5: "5-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
     country_select: "Land auswählen, in dem der Adapter betrieben wird. Ein falsches Land kann den Betrieb verhindern.",
     address: "IPv4-Gateway-Adresse des getrennten Netzwerks im Router-Modus.",
     netmask: "IPv4-Netzmaske des getrennten Netzwerks im Router-Modus.",
@@ -1131,10 +1140,7 @@ function initializeRouterFieldHelp() {
     renderAdapterStatus();
     refreshChannels();
   });
-  form.elements.country_select.addEventListener("change", () => {
-    $("country-detected").hidden = true;
-    refreshChannels();
-  });
+  form.elements.country_select.addEventListener("change", refreshChannels);
   form.elements.channel_24.addEventListener("change", renderChannelOptions);
   form.elements.channel_5.addEventListener("change", renderChannelOptions);
   $("router-field-info-close").addEventListener("click", () => $("router-field-info").close());
