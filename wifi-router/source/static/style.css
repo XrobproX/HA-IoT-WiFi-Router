@@ -295,7 +295,8 @@ table.clients { width: 100%; border-collapse: collapse; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--secondary-text-color); flex: none; }
 .online .dot { background: var(--success-color); }
 .blocked .dot { background: var(--error-color); }
-.name { overflow-wrap: anywhere; }
+.name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; overflow-wrap: anywhere; }
+.name .tag { margin: 0; }
 .clients td > .mono { margin-right: 8px; }
 .clients td > .mono ~ .tag { margin: 2px 4px 2px 0; }
 .mono, .num { font-variant-numeric: tabular-nums; }
@@ -343,16 +344,17 @@ dialog .check-row { margin-top: 8px; }
   .clients tr:last-child { border-bottom: 0; }
   .clients td, .clients td:first-child { display: block; height: auto; padding: 0; border: 0;
     color: var(--secondary-text-color); }
-  .clients td.c-device { flex: 0 0 calc(100% + 26px); margin-left: -26px; padding-right: 88px; color: inherit; }
+  .clients td.c-device { flex: 0 0 calc(100% + 26px); margin-left: -26px; padding-right: 48px; color: inherit; }
+  /* Those can be removed as well: a second button */
+  .clients tr.offline td.c-device { padding-right: 88px; }
   .clients td.actions { position: absolute; top: 2px; right: 4px; }
   .clients td.ip-cell { display: contents; }
   .clients td.ip-cell > .mono, .clients td.num:not(.traffic), .clients td:has(> .num) { margin-right: 8px; }
   .clients tbody tr::before { content: ""; order: 1; flex: 0 0 100%; margin-top: -4px; }
   .clients td.internet-cell { order: 2; display: flex; }
   .clients .internet-status { display: flex; }
-  .clients td.ip-cell > .tag { order: 3; margin: 0; }
   .clients td.ip-cell > .symbol { margin-left: -10px; margin-right: 4px; }
-  .clients td.traffic { order: 4; margin-left: 4px; }
+  .clients td.traffic { order: 3; margin-left: 4px; }
   .clients tr.offline td.ip-cell > * { opacity: .6; }
   .clients .in-table { display: none; }
   .clients .in-list { display: inline-flex; }

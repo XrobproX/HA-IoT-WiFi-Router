@@ -784,7 +784,8 @@ function row(c) {
   if (c.dns === "rewrite" && c.dns_rules?.length) {
     ipCell.append(el("span", {
       class: "tag in-table", title: t("dnsRewriteRules"), text: t("dnsRewrite"),
-    }), el("span", {
+    }));
+    name.append(el("span", {
       class: "tag in-list", title: t("dnsRewriteRules"), text: "DNS", onclick: () => toast(t("dnsRewriteRules")),
     }));
   }
