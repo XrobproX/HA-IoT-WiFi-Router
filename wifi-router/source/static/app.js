@@ -146,6 +146,10 @@ const TRANSLATIONS = {
     reservedAddress: "Reserved address",
     reserved: "reserved",
     internetState: "Internet status",
+    internetAllowed: "Internet allowed",
+    internetBlocked: "Internet blocked",
+    internetAlwaysAllowed: "Internet always allowed",
+    internetAlwaysBlocked: "Internet always blocked",
     standardAllowed: "Standard (allowed)",
     standardBlocked: "Standard (blocked)",
     defaultWithState: "Standard from “Network” ({state})",
@@ -398,6 +402,10 @@ const TRANSLATIONS = {
     reservedAddress: "Reservierte Adresse",
     reserved: "reserviert",
     internetState: "Internetstatus",
+    internetAllowed: "Internet erlaubt",
+    internetBlocked: "Internet blockiert",
+    internetAlwaysAllowed: "Internet immer erlaubt",
+    internetAlwaysBlocked: "Internet immer blockiert",
     standardAllowed: "Standard (erlaubt)",
     standardBlocked: "Standard (blockiert)",
     defaultWithState: "Standard aus „Netzwerk“ ({state})",
@@ -770,20 +778,21 @@ function row(c) {
     }));
   }
   const internetState = c.internet === "allow"
-    ? { label: t("alwaysAllow"), className: "ok" }
+    ? { label: t("alwaysAllow"), full: t("internetAlwaysAllowed"), className: "ok" }
     : c.internet === "deny"
-      ? { label: t("alwaysBlock"), className: "bad" }
+      ? { label: t("alwaysBlock"), full: t("internetAlwaysBlocked"), className: "bad" }
       : {
           label: state.ap.client_internet ? t("standardAllowed") : t("standardBlocked"),
+          full: state.ap.client_internet ? t("internetAllowed") : t("internetBlocked"),
           className: state.ap.client_internet ? "ok" : "bad",
         };
   const connected = c.online ? duration(c.connected_time) : ago(c.last_seen);
   const traffic = c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}` : "";
 
   const actions = !access?.admin ? el("td", { class: "actions" }) : el("td", { class: "actions" },
-    iconButton("edit", t("renameDevice"), () => openEdit(c)),
     !c.online ? iconButton("forget", t("forget"), () => confirmAction(t("forgetDevice"),
       t("forgetText"), t("forget"), () => forget(c)), "danger") : null,
+    iconButton("edit", t("renameDevice"), () => openEdit(c)),
   );
 
   return el("tr", { class: classes },
@@ -795,7 +804,10 @@ function row(c) {
     el("td", { class: "internet-cell", "data-label": t("internet") }, el("span", {
       class: "internet-status",
       title: t("internetState"),
-    }, el("span", { class: `tag ${internetState.className}`, text: internetState.label }))),
+    }, el("span", { class: `tag ${internetState.className}` },
+      // Without the heading of the table, on a phone, the label names the internet itself
+      el("span", { class: "in-table", text: internetState.label }),
+      el("span", { class: "in-list", text: internetState.full })))),
     actions);
 }
 
