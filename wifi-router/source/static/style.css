@@ -302,6 +302,10 @@ table.clients { width: 100%; border-collapse: collapse; }
 .num { white-space: nowrap; }
 .internet-cell .tag { margin-left: 0; }
 .in-list { display: none; }
+.symbol svg { width: 20px; height: 20px; fill: currentColor; }
+.symbol.ok { color: var(--success-color); }
+.symbol.bad { color: var(--error-color); }
+.ip-cell .symbol svg { width: 16px; height: 16px; }
 .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .bars i { width: 3px; background: var(--divider-color); border-radius: 1px; }
 .bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; }
@@ -328,11 +332,11 @@ dialog .check-row { margin-top: 8px; }
   max-width: calc(100vw - 32px); padding: 14px 16px; border-radius: 4px; background: #323232; color: #fff;
   box-shadow: 0 3px 8px #0005; }
 
-/* Narrow: one entry per device, always with its name, its values and its labels
-   (internet, reserved IP, DNS) in a line each. The host name, the MAC address
-   and the traffic are in its settings. */
+/* Narrow: one entry per device, always with the same lines: its name, its
+   connection, its internet access and traffic. The host name and the MAC address
+   are in its settings. */
 @media (max-width: 760px) {
-  .clients thead, .clients .details, .clients td.traffic, .clients td:empty { display: none; }
+  .clients thead, .clients .details, .clients td:empty { display: none; }
   .clients, .clients tbody { display: block; width: 100%; }
   .clients tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 12px 8px 12px 42px;
     border-bottom: 1px solid var(--divider-color); }
@@ -342,13 +346,16 @@ dialog .check-row { margin-top: 8px; }
   .clients td.c-device { flex: 0 0 calc(100% + 26px); margin-left: -26px; padding-right: 88px; color: inherit; }
   .clients td.actions { position: absolute; top: 2px; right: 4px; }
   .clients td.ip-cell { display: contents; }
-  .clients td.ip-cell > .mono, .clients td.num, .clients td:has(> .num) { margin-right: 8px; }
+  .clients td.ip-cell > .mono, .clients td.num:not(.traffic), .clients td:has(> .num) { margin-right: 8px; }
   .clients tbody tr::before { content: ""; order: 1; flex: 0 0 100%; margin-top: -4px; }
-  .clients td.internet-cell { order: 2; }
+  .clients td.internet-cell { order: 2; display: flex; }
+  .clients .internet-status { display: flex; }
   .clients td.ip-cell > .tag { order: 3; margin: 0; }
+  .clients td.ip-cell > .symbol { margin-left: -10px; margin-right: 4px; }
+  .clients td.traffic { order: 4; margin-left: 4px; }
   .clients tr.offline td.ip-cell > * { opacity: .6; }
   .clients .in-table { display: none; }
-  .clients .in-list { display: inline; }
+  .clients .in-list { display: inline-flex; }
   .toolbar-actions, input[type=search]:not(.x) { width: 100%; }
   /* Two flat rows: the three numbers, then internet and LAN */
   .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -382,7 +389,4 @@ dialog .check-row { margin-top: 8px; }
   #edit { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: 16px; }
   #edit .buttons { position: sticky; bottom: -16px; margin: 24px -16px -16px; padding: 8px 16px;
     background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
-}
-@media (max-width: 400px) {
-  .clients td .tag { font-size: 11px; padding-inline: 6px; }
 }

@@ -2408,7 +2408,8 @@ class TestWeb(unittest.TestCase):
         self.assertIn('c.dns === "rewrite" && c.dns_rules?.length', app)
         self.assertIn('class: "internet-status"', app)
         self.assertIn('class: "internet-cell"', app)
-        self.assertIn('class: `tag ${internetState.className}`', app)
+        self.assertIn('class: `tag in-table ${internetState.className}`', app)
+        self.assertIn('"internet" : "noInternet", internetState.full', app)
         self.assertNotIn('class: "internet-label"', app)
         self.assertEqual(re.findall('data-page="(.*?)"', page),
                          ["devices", "wifi", "network", "system"])
