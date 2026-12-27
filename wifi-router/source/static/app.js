@@ -516,6 +516,7 @@ function applyTranslations() {
   });
   document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
     node.setAttribute("aria-label", t(node.dataset.i18nAria));
+    if (node.id === "refresh-adapters") node.title = t(node.dataset.i18nAria);
   });
   document.querySelectorAll(".router-field").forEach((wrapper) => {
     const label = wrapper.querySelector("label [data-i18n]");
@@ -1037,7 +1038,6 @@ function updateRouterFields() {
 
 const ROUTER_FIELD_HELP = {
   en: {
-    interface: "Select the adapter used for the access point. Applying changes restarts Wi-Fi services.",
     ssid: "Network name shown to devices; up to 32 UTF-8 bytes.",
     passphrase: "Wi-Fi password: 8–63 printable ASCII characters or 64 hexadecimal digits.",
     band: "Select the Wi-Fi frequency band. The adapter must support it.",
@@ -1062,7 +1062,6 @@ const ROUTER_FIELD_HELP = {
     log_level: "Minimum severity of messages written to the app log.",
   },
   de: {
-    interface: "Adapter für den Access Point. Beim Anwenden werden WLAN-Dienste neu gestartet.",
     ssid: "Für Geräte sichtbarer WLAN-Name; höchstens 32 UTF-8-Bytes.",
     passphrase: "WLAN-Passwort: 8–63 druckbare ASCII-Zeichen oder 64 Hexadezimalzeichen.",
     band: "WLAN-Frequenzband auswählen. Der Adapter muss es unterstützen.",
