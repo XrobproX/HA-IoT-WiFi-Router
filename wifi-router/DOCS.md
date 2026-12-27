@@ -231,7 +231,8 @@ Setting details:
   country, the access point doesn't start. The app passes only the ISO alpha-2 code to
   Linux and hostapd; the adapter and Linux must support it.
 - `dhcp_start` and `dhcp_end`: in router mode, by default `.100` to `.200` of a
-  `/24` network.
+  `/24` network. The page shows this range, and it follows `address` until you
+  change it.
 - `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.
 - `upstream_interface`: the interface towards the LAN and the internet, by default
   the one with the default route.

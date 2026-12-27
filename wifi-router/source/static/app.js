@@ -1049,8 +1049,36 @@ function fillRouterSettings(settings) {
         });
       } else field.value = value ?? "";
     }
+    if (form === $("network-form")) showAutomaticRange();
   }
   updateRouterFields();
+}
+
+// The DHCP range the app uses when none is set: default_dhcp_range() in config.py
+function automaticRange(address, netmask) {
+  const number = (ip) => (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) && ip.split(".").every((n) => n < 256)
+    ? ip.split(".").reduce((sum, n) => sum * 256 + Number(n), 0) : NaN);
+  const ip = number(address);
+  const size = 2 ** 32 - number(netmask);
+  if (Number.isNaN(ip) || size < 8 || !Number.isInteger(Math.log2(size))) return null;
+  const network = ip - (ip % size);
+  let [start, end] = size >= 256 ? [network + 100, network + 200]
+    : [network + size / 2, network + size - 2];
+  if (start <= ip && ip <= end) start = ip + 1;
+  return [start, end].map((n) => [24, 16, 8, 0].map((bit) => Math.floor(n / 2 ** bit) % 256).join("."));
+}
+
+// Show the automatic range instead of empty fields, following the router's
+// address. Bridge mode has none: there it must fit the home network.
+function showAutomaticRange() {
+  const { mode, address, netmask, dhcp_start: start, dhcp_end: end } = $("network-form").elements;
+  const range = mode.value === "bridge" ? ["", ""]
+    : automaticRange(address.value.trim(), netmask.value.trim());
+  if (!range) return;
+  [start, end].forEach((field, i) => {
+    if (!field.value.trim() || field.value.trim() === field.dataset.automatic) field.value = range[i];
+    field.dataset.automatic = range[i];
+  });
 }
 
 function updateRouterFields() {
@@ -1081,8 +1109,8 @@ const ROUTER_FIELD_HELP = {
     country_select: "Choose the country where the adapter operates. An incorrect country can prevent operation.",
     address: "Gateway IPv4 address of the separate router-mode network.",
     netmask: "IPv4 netmask of the separate router-mode network.",
-    dhcp_start: "First DHCP address. In bridge mode, reserve a range outside the LAN DHCP pool.",
-    dhcp_end: "Last DHCP address. In bridge mode, use an unused address in the home network.",
+    dhcp_start: "First DHCP address. Set automatically to match the router's address until you change it. In bridge mode, reserve a range outside the LAN DHCP pool.",
+    dhcp_end: "Last DHCP address. Set automatically to match the router's address until you change it. In bridge mode, use an unused address in the home network.",
     lease_hours: "How long a DHCP lease is valid, in hours; at least 1.",
     upstream_interface: "Optional host interface for LAN and internet; empty uses the default route.",
     hide_ssid: "Do not broadcast the network name. Devices must already know it.",
@@ -1105,8 +1133,8 @@ const ROUTER_FIELD_HELP = {
     country_select: "Land auswählen, in dem der Adapter betrieben wird. Ein falsches Land kann den Betrieb verhindern.",
     address: "IPv4-Gateway-Adresse des getrennten Netzwerks im Router-Modus.",
     netmask: "IPv4-Netzmaske des getrennten Netzwerks im Router-Modus.",
-    dhcp_start: "Erste DHCP-Adresse. Im Bridge-Modus einen Bereich außerhalb des LAN-DHCP-Pools reservieren.",
-    dhcp_end: "Letzte DHCP-Adresse. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
+    dhcp_start: "Erste DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus einen Bereich außerhalb des LAN-DHCP-Pools reservieren.",
+    dhcp_end: "Letzte DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
     lease_hours: "Gültigkeitsdauer einer DHCP-Lease in Stunden; mindestens 1.",
     upstream_interface: "Optionales Host-Interface für LAN und Internet; leer nutzt die Standardroute.",
     hide_ssid: "WLAN-Namen nicht aussenden. Geräte müssen ihn bereits kennen.",
@@ -1142,6 +1170,9 @@ function initializeRouterFieldHelp() {
     wrapper.append(button);
   }
   $("network-form").elements.mode.addEventListener("change", updateRouterFields);
+  for (const name of ["mode", "address", "netmask"]) {
+    $("network-form").elements[name].addEventListener("change", showAutomaticRange);
+  }
   form.elements.band.addEventListener("change", updateRouterFields);
   form.elements.interface.addEventListener("change", () => {
     renderAdapterStatus();
@@ -1163,6 +1194,8 @@ function collectRouterSettings(form) {
     else if (field.name === "hostapd_options" || field.name === "dnsmasq_options") {
       settings[field.name] = field.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
     } else if (field.name === "lease_hours") settings[field.name] = Number(field.value);
+    // Saved as empty, so that it keeps following the address
+    else if (field.dataset.automatic === field.value.trim()) settings[field.name] = "";
     else settings[field.name] = field.value.trim();
   }
   if (!settings.country_select || settings.country_select === "none") {
