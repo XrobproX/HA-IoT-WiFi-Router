@@ -1,5 +1,18 @@
 # Changelog
 
+## [2.3.0] The look of Home Assistant
+
+- The pages look like those of Home Assistant, and take over the colors of its
+  current theme, also in dark mode.
+- The tabs have symbols. They are in the top bar, or at the bottom on a phone.
+- Switches instead of checkboxes, with their explanation right below.
+- The numbers and the general access are tiles, which take less space on a phone.
+- On a phone, editing a device fills the page, with **Save** always in view.
+- A device that is not connected says when it last was, also on a phone.
+- In German, a blocked device is now called "gesperrt", to tell it from blocked
+  internet access.
+- No change to functions or saved settings.
+
 ## [2.2.0] Central backup and clearer pages
 
 - One backup for everything, on the new **System** page: devices, DNS and, new,

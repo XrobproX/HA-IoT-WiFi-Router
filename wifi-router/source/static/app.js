@@ -100,6 +100,8 @@ const TRANSLATIONS = {
     saved: "Saved",
     knownDevices: "Known devices",
     blocked: "Blocked",
+    deviceBlocked: "Blocked",
+    lastConnected: "Last connected",
     accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
     internet: "Internet",
     network: "Network",
@@ -144,7 +146,7 @@ const TRANSLATIONS = {
     allowed: "Allowed",
     unnamedDevice: "Unnamed device",
     reservedAddress: "Reserved address",
-    reserved: "reserved",
+    reserved: "IP reserved",
     internetState: "Internet status",
     standardAllowed: "Standard (allowed)",
     standardBlocked: "Standard (blocked)",
@@ -195,11 +197,6 @@ const TRANSLATIONS = {
     duplicateRule: "A rule for '{domain}' already exists.",
     wifiPage: "Wi-Fi",
     systemPage: "System",
-    devicesIntro: "All devices in your IoT Wi-Fi. Name them, block them or allow them internet access here.",
-    devicesIntroViewer: "All devices in the IoT Wi-Fi.",
-    wifiIntro: "Name, password and radio settings of your IoT Wi-Fi.",
-    networkIntro: "What the devices may reach, which addresses they get, and where names lead.",
-    systemIntro: "Backup and settings of the app.",
     accessTitle: "Access",
     accessHint: "Applies to all devices. Internet access can be set differently for each device.",
     addressesTitle: "Mode and addresses",
@@ -352,6 +349,8 @@ const TRANSLATIONS = {
     saved: "Gespeichert",
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
+    deviceBlocked: "Gesperrt",
+    lastConnected: "Zuletzt verbunden",
     accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
     internet: "Internet",
     network: "Netzwerk",
@@ -396,7 +395,7 @@ const TRANSLATIONS = {
     allowed: "Erlaubt",
     unnamedDevice: "Unbenanntes Gerät",
     reservedAddress: "Reservierte Adresse",
-    reserved: "reserviert",
+    reserved: "IP reserviert",
     internetState: "Internetstatus",
     standardAllowed: "Standard (erlaubt)",
     standardBlocked: "Standard (blockiert)",
@@ -410,16 +409,16 @@ const TRANSLATIONS = {
     disconnectHint: "Das Gerät kann sich automatisch wieder verbinden.",
     disconnectText: "{device} wird getrennt. Es kann sich automatisch wieder verbinden.",
     disconnectAction: "Trennen",
-    blockDeviceSetting: "Dieses Gerät blockieren",
+    blockDeviceSetting: "Dieses Gerät sperren",
     blockDeviceHint: "Verhindert, dass sich das Gerät verbindet.",
     forgetDevice: "Gerät löschen?",
-    forgetText: "Name, reservierte Adresse, Blockierung und Einstellungen werden entfernt. Das Gerät erscheint bei einer neuen Verbindung wieder.",
+    forgetText: "Name, reservierte Adresse, Sperre und Einstellungen werden entfernt. Das Gerät erscheint bei einer neuen Verbindung wieder.",
     forget: "Löschen",
     agoTemplate: "vor {duration}",
     never: "nie",
     noSearchResults: "Kein Gerät entspricht der Suche.",
     noConnected: "Kein Gerät ist verbunden.",
-    noBlocked: "Kein Gerät ist blockiert.",
+    noBlocked: "Kein Gerät ist gesperrt.",
     noKnown: "Noch kein Gerät hat sich verbunden.",
     channel: "Kanal",
     bridgedTo: "über {network} auf {upstream} verbunden",
@@ -447,11 +446,6 @@ const TRANSLATIONS = {
     duplicateRule: "Eine Regel für '{domain}' existiert bereits.",
     wifiPage: "WLAN",
     systemPage: "System",
-    devicesIntro: "Alle Geräte in deinem IoT-WLAN. Hier gibst du ihnen Namen, sperrst sie oder erlaubst Internet.",
-    devicesIntroViewer: "Alle Geräte im IoT-WLAN.",
-    wifiIntro: "Name, Passwort und Funkeinstellungen deines IoT-WLANs.",
-    networkIntro: "Was die Geräte erreichen dürfen, welche Adressen sie bekommen und wohin Namen führen.",
-    systemIntro: "Sicherung und Einstellungen der App.",
     accessTitle: "Zugriff",
     accessHint: "Gilt für alle Geräte. Den Internetzugriff kannst du pro Gerät abweichend einstellen.",
     addressesTitle: "Modus und Adressen",
@@ -519,6 +513,47 @@ function homeAssistantDocument() {
   }
 }
 
+// Take over the colors, font and corners of Home Assistant's current theme, which
+// can differ from the system's light or dark mode. style.css has its defaults.
+const THEME_VARIABLES = [
+  "--primary-color", "--text-primary-color", "--primary-text-color", "--secondary-text-color",
+  "--primary-background-color", "--secondary-background-color", "--divider-color",
+  "--app-header-background-color", "--app-header-text-color",
+  "--input-fill-color", "--input-idle-line-color", "--input-hover-line-color",
+  "--input-ink-color", "--input-label-ink-color",
+  "--error-color", "--warning-color", "--success-color", "--info-color",
+  "--ha-color-fill-primary-normal-resting", "--ha-color-fill-primary-normal-hover",
+  "--ha-color-on-primary-normal", "--ha-color-fill-primary-loud-hover",
+  "--ha-color-fill-danger-loud-resting", "--ha-color-on-danger-normal",
+  "--ha-color-on-success-normal", "--ha-card-border-radius", "--ha-font-family-body",
+];
+
+function applyTheme() {
+  const home = homeAssistantDocument();
+  if (!home) return;
+  const theme = getComputedStyle(home.documentElement);
+  const own = document.documentElement.style;
+  const copy = (name, value) => (value ? own.setProperty(name, value) : own.removeProperty(name));
+  for (const name of THEME_VARIABLES) copy(name, theme.getPropertyValue(name).trim());
+  copy("--card-background-color", (theme.getPropertyValue("--ha-card-background")
+    || theme.getPropertyValue("--card-background-color")).trim());
+  const dark = home.querySelector("home-assistant")?.hass?.themes?.darkMode;
+  own.colorScheme = dark === undefined ? "" : dark ? "dark" : "light";
+}
+
+function followTheme() {
+  applyTheme();
+  const home = homeAssistantDocument();
+  if (!home) return;
+  // Home Assistant sets its theme as the style of the page
+  const observer = new MutationObserver(applyTheme);
+  const observe = () => observer.observe(home.documentElement, { attributes: true, attributeFilter: ["style"] });
+  observe();
+  window.addEventListener("pagehide", () => observer.disconnect());
+  window.addEventListener("pageshow", (event) => { if (event.persisted) { applyTheme(); observe(); } });
+}
+followTheme();
+
 // The language of the Home Assistant user: German, or English for all others
 function detectLanguage() {
   let detected = homeAssistantDocument()?.documentElement.lang;
@@ -567,6 +602,9 @@ function applyTranslations() {
     const button = wrapper.querySelector(".router-field-info-button");
     if (label && button) button.setAttribute("aria-label", `${label.textContent} – Info`);
   });
+  document.querySelectorAll("[data-help]").forEach((node) => {
+    node.textContent = ROUTER_FIELD_HELP[language][node.dataset.help];
+  });
   if (state) renderInternetChoice();
 }
 const ICONS = {
@@ -574,6 +612,8 @@ const ICONS = {
   kick: "M16 17v-3H9v-4h7V7l5 5-5 5M14 2a2 2 0 0 1 2 2v2h-2V4H5v16h9v-2h2v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9z",
   block: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M4 12a8 8 0 0 1 12.9-6.32L5.68 16.9A7.95 7.95 0 0 1 4 12m8 8a7.95 7.95 0 0 1-4.9-1.68L18.32 7.1A8 8 0 0 1 12 20z",
   unblock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+  info: "M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z",
+  warning: "M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16",
   forget: "M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12z",
 };
 
@@ -707,7 +747,7 @@ function render() {
 function row(c) {
   const classes = [c.online ? "online" : "offline", c.blocked ? "blocked" : ""].join(" ");
   const name = el("div", { class: "name" }, c.name || t("unnamedDevice"));
-  if (c.blocked) name.append(el("span", { class: "tag bad", text: t("blocked") }));
+  if (c.blocked) name.append(el("span", { class: "tag bad", text: t("deviceBlocked") }));
   const secondary = [c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : null, c.mac]
     .filter(Boolean).join(" · ");
   const device = el("div", { class: "device" }, el("span", { class: "dot" }),
@@ -735,16 +775,16 @@ function row(c) {
   const traffic = c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}` : "";
 
   const actions = !access?.admin ? el("td", { class: "actions" }) : el("td", { class: "actions" },
-    iconButton("edit", t("renameDevice"), () => openEdit(c)),
     !c.online ? iconButton("forget", t("forget"), () => confirmAction(t("forgetDevice"),
       t("forgetText"), t("forget"), () => forget(c)), "danger") : null,
+    iconButton("edit", t("renameDevice"), () => openEdit(c)),
   );
 
   return el("tr", { class: classes },
     el("td", { class: "c-device" }, device),
     ipCell,
     el("td", { "data-label": t("signal") }, c.online ? signalBars(c.signal) : null),
-    el("td", { class: "num", "data-label": c.online ? t("connected") : "", text: connected }),
+    el("td", { class: "num", "data-label": t(c.online ? "connected" : "lastConnected"), text: connected }),
     el("td", { class: "num", "data-label": c.online ? t("traffic") : "", text: traffic }),
     el("td", { class: "internet-cell", "data-label": t("internet") }, el("span", {
       class: "internet-status",
@@ -773,15 +813,10 @@ async function api(method, path, body) {
 // enforces it; this only hides what the user can't use.
 let access = null;
 
-function renderIntro() {
-  $("devices-intro").textContent = access ? t(access.admin ? "devicesIntro" : "devicesIntroViewer") : "";
-}
-
 async function loadAccess() {
   access = await api("GET", "api/access");
   $("page-nav").hidden = !access.admin;
   $("access-note").hidden = access.verified;
-  renderIntro();
   if (access.admin) refreshTransaction();
 }
 
@@ -1302,7 +1337,15 @@ function initializeRouterFieldHelp() {
     label.before(wrapper);
     wrapper.append(label);
     if (field.required) field.dataset.requiredWhenVisible = "";
-    const button = el("button", { type: "button", class: "router-field-info-button", text: "ⓘ" });
+    if (field.type === "checkbox") {
+      // As in Home Assistant, the explanation is below the name of a switch
+      const text = el("span");
+      label.append(text);
+      text.append(label.querySelector("[data-i18n]"),
+        el("span", { class: "hint", "data-help": field.name, text: ROUTER_FIELD_HELP[language][field.name] }));
+      continue;
+    }
+    const button = el("button", { type: "button", class: "router-field-info-button" }, icon("info"));
     button.addEventListener("click", () => {
       const title = label.querySelector("[data-i18n]")?.textContent || field.name;
       $("router-field-info-title").textContent = title;
@@ -1490,7 +1533,7 @@ function renderDnsGateway() {
 
 function renderDnsInfo(id, title, warning) {
   const button = $(id);
-  button.textContent = warning ? "⚠" : "ⓘ";
+  button.replaceChildren(icon(warning ? "warning" : "info"));
   button.classList.toggle("warning", warning);
   button.setAttribute("aria-label", `${t(title)} – ${warning ? t("dnsInfoWarning") : "Info"}`);
   button.title = button.getAttribute("aria-label");
@@ -1987,7 +2030,7 @@ function openEdit(c) {
   $("edit-dns-rules").hidden = !form.dns.checked;
   $("edit-dns-warning").hidden = state.ap.mode !== "bridge" || !form.dns.checked;
   $("disconnect-row").hidden = !c.online || c.blocked;
-  $("edit-mac").textContent = `${c.mac}${c.ip ? " · " + c.ip : ""}`;
+  $("edit-mac").textContent = [c.hostname !== c.name && c.hostname, c.mac, c.ip].filter(Boolean).join(" · ");
   $("use-current").hidden = !c.ip;
   checkReservedIp();
   $("edit-error").hidden = true;
@@ -2233,7 +2276,6 @@ function updateLanguage() {
   if (countryCodes) renderCountries();
   renderUplinks();
   applyTranslations();
-  renderIntro();
   if (adapterInventory.length) renderAdapters({ interfaces: adapterInventory });
   renderChannelOptions();
   if (state) render();
