@@ -197,9 +197,6 @@ const TRANSLATIONS = {
     duplicateRule: "A rule for '{domain}' already exists.",
     wifiPage: "Wi-Fi",
     systemPage: "System",
-    wifiIntro: "Name, password and radio settings of your IoT Wi-Fi.",
-    networkIntro: "What the devices may reach, which addresses they get, and where names lead.",
-    systemIntro: "Backup and settings of the app.",
     accessTitle: "Access",
     accessHint: "Applies to all devices. Internet access can be set differently for each device.",
     addressesTitle: "Mode and addresses",
@@ -449,9 +446,6 @@ const TRANSLATIONS = {
     duplicateRule: "Eine Regel für '{domain}' existiert bereits.",
     wifiPage: "WLAN",
     systemPage: "System",
-    wifiIntro: "Name, Passwort und Funkeinstellungen deines IoT-WLANs.",
-    networkIntro: "Was die Geräte erreichen dürfen, welche Adressen sie bekommen und wohin Namen führen.",
-    systemIntro: "Sicherung und Einstellungen der App.",
     accessTitle: "Zugriff",
     accessHint: "Gilt für alle Geräte. Den Internetzugriff kannst du pro Gerät abweichend einstellen.",
     addressesTitle: "Modus und Adressen",
@@ -819,14 +813,10 @@ async function api(method, path, body) {
 // enforces it; this only hides what the user can't use.
 let access = null;
 
-function renderIntro() {
-}
-
 async function loadAccess() {
   access = await api("GET", "api/access");
   $("page-nav").hidden = !access.admin;
   $("access-note").hidden = access.verified;
-  renderIntro();
   if (access.admin) refreshTransaction();
 }
 
@@ -2286,7 +2276,6 @@ function updateLanguage() {
   if (countryCodes) renderCountries();
   renderUplinks();
   applyTranslations();
-  renderIntro();
   if (adapterInventory.length) renderAdapters({ interfaces: adapterInventory });
   renderChannelOptions();
   if (state) render();

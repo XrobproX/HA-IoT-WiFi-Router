@@ -320,9 +320,9 @@ happens when the device is saved. Select
 **Save** to apply the settings; an entry left in the fields must first be added
 or cleared. Invalid domains, IPv4 addresses and duplicate domains are rejected.
 The IP address fields use a text keyboard so that periods can be entered on an
-iPhone. Disable the checkbox and save to return that device to normal DNS.
+iPhone. Turn the switch off and save to return that device to normal DNS.
 
-The checkbox controls whether rules are active; turning it off does not delete
+The switch controls whether rules are active; turning it off does not delete
 the saved rules. The rule also matches subdomains: `api.example.com` matches both
 `api.example.com` and `device.api.example.com`. It rewrites IPv4 (A) answers;
 other query types, including IPv6 (AAAA), are forwarded normally.

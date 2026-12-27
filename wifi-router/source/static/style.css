@@ -106,7 +106,6 @@ button { cursor: pointer; }
   border-radius: var(--ha-card-border-radius); overflow: hidden; }
 .page-card { padding: var(--pad); }
 .page-card + .page-card { margin-top: 24px; }
-.page-intro { color: var(--secondary-text-color); margin: 0 0 24px; text-align: center; }
 .page-card > .hint:first-of-type, .settings-form > h2 + .hint { font-size: 14px; line-height: 20px; margin-top: 4px; }
 .next-section { border-top: 1px solid var(--divider-color); margin: 24px calc(-1 * var(--pad)) 0;
   padding: 16px var(--pad) 0; }
@@ -362,7 +361,6 @@ dialog .check-row { margin-top: 8px; }
     font-size: 12px; line-height: 16px; }
   .transaction-banner { top: 8px; }
   .page-card + .page-card { margin-top: 16px; }
-  .page-intro { margin: 0 8px 16px; }
   .top, .stats { margin-bottom: 16px; }
   .top { align-items: flex-start; }
   /* The uptime next to the address */
