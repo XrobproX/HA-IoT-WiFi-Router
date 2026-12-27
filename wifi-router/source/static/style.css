@@ -128,8 +128,6 @@ button, input, select { font: inherit; color: inherit; }
 .diagnostics .bad { color: var(--bad); }
 .dns-backup-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .rule-actions { display: flex; gap: 4px; justify-content: flex-end; }
-.rule-actions button { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 4px; }
-.rule-actions button.danger { color: var(--bad); }
 .dns-toggle { display: flex; align-items: center; gap: 10px; }
 .dns-restrict { margin-top: 18px; }
 .dns-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
