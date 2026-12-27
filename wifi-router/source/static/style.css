@@ -298,11 +298,10 @@ table.clients { width: 100%; border-collapse: collapse; }
 .name { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; overflow-wrap: anywhere; }
 .name .tag { margin: 0; }
 .clients td > .mono { margin-right: 8px; }
-.clients td > .mono ~ .tag.in-table { margin: 2px 4px 2px 0; }
+.clients td > .mono ~ .tag { margin: 2px 4px 2px 0; }
 .mono, .num { font-variant-numeric: tabular-nums; }
 .num { white-space: nowrap; }
 .internet-cell .tag { margin-left: 0; }
-.in-list { display: none; }
 .bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .bars i { width: 3px; background: var(--divider-color); border-radius: 1px; }
 .bars i:nth-child(1) { height: 25%; } .bars i:nth-child(2) { height: 50%; }
@@ -329,33 +328,19 @@ dialog .check-row { margin-top: 8px; }
   max-width: calc(100vw - 32px); padding: 14px 16px; border-radius: 4px; background: #323232; color: #fff;
   box-shadow: 0 3px 8px #0005; }
 
-/* Narrow: one entry per device, always with the same lines: its name, its
-   connection, its labels and traffic. The host name and the MAC address
-   are in its settings. */
+/* Narrow: one entry per device */
 @media (max-width: 760px) {
-  /* All labels are in the last line and short, the internet first */
-  .clients thead, .clients .details, .clients td:empty { display: none; }
-  .clients, .clients tbody { display: block; width: 100%; }
-  .clients tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 12px 8px 12px 42px;
-    border-bottom: 1px solid var(--divider-color); }
+  .clients thead { display: none; }
+  .clients, .clients tbody, .clients td { display: block; width: 100%; }
+  .clients tr { width: 100%; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--divider-color); display: grid;
+    grid-template-columns: 1fr auto; gap: 2px 8px; }
   .clients tr:last-child { border-bottom: 0; }
-  .clients td, .clients td:first-child { display: block; height: auto; padding: 0; border: 0;
-    color: var(--secondary-text-color); }
-  .clients td.c-device { flex: 0 0 calc(100% + 26px); margin-left: -26px; padding-right: 48px; color: inherit; }
-  /* Those can be removed as well: a second button */
-  .clients tr.offline td.c-device { padding-right: 88px; }
-  .clients td.actions { position: absolute; top: 2px; right: 4px; }
-  .clients td.ip-cell { display: contents; }
-  .clients td.ip-cell > .mono, .clients td.num:not(.traffic), .clients td:has(> .num) { margin-right: 8px; }
-  .clients tbody tr::before { content: ""; order: 1; flex: 0 0 100%; margin-top: -4px; }
-  .clients :is(td.internet-cell, .internet-status) { display: contents; }
-  .clients .tag { order: 2; margin: 0; }
-  .clients td.ip-cell > .tag { order: 3; }
-  .clients td.traffic { order: 4; margin-left: auto; padding-right: 8px; }
-  .clients .blocked td.traffic { display: none; }
-  .clients tr.offline :is(td.ip-cell > *, .tag) { opacity: .6; }
-  .clients .in-table { display: none; }
-  .clients .in-list { display: inline-flex; }
+  .clients td, .clients td:first-child { height: auto; padding: 0; border: 0; }
+  .clients td.c-device { grid-column: 1; align-self: center; }
+  .clients td.actions { grid-column: 2; grid-row: 1; margin-top: -8px; }
+  .clients td:not(.c-device):not(.actions) { grid-column: 1 / -1; padding-left: 26px; color: var(--secondary-text-color); }
+  .clients td[data-label]:not(:empty)::before { content: attr(data-label) ": "; }
+  .clients td.internet-cell { display: flex; align-items: center; gap: 6px; }
   .toolbar-actions, input[type=search]:not(.x) { width: 100%; }
   /* Two flat rows: the three numbers, then internet and LAN */
   .stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -389,7 +374,4 @@ dialog .check-row { margin-top: 8px; }
   #edit { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; padding: 16px; }
   #edit .buttons { position: sticky; bottom: -16px; margin: 24px -16px -16px; padding: 8px 16px;
     background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
-}
-@media (max-width: 400px) {
-  .clients .tag { font-size: 11px; padding-inline: 6px; }
 }

@@ -101,9 +101,7 @@ const TRANSLATIONS = {
     knownDevices: "Known devices",
     blocked: "Blocked",
     deviceBlocked: "Blocked",
-    deviceBlockedText: "This device may not connect",
-    shortNoInternet: "No internet",
-    shortReserved: "Fixed IP",
+    lastConnected: "Last connected",
     accessUnverified: "Only the devices are shown: administrators can't be recognized. Router settings need Home Assistant Supervisor 2026.11.0 or newer.",
     internet: "Internet",
     network: "Network",
@@ -150,10 +148,6 @@ const TRANSLATIONS = {
     reservedAddress: "Reserved address",
     reserved: "IP reserved",
     internetState: "Internet status",
-    internetAllowed: "Internet allowed",
-    internetBlocked: "Internet blocked",
-    internetAlwaysAllowed: "Internet always allowed",
-    internetAlwaysBlocked: "Internet always blocked",
     standardAllowed: "Standard (allowed)",
     standardBlocked: "Standard (blocked)",
     defaultWithState: "Standard from “Network” ({state})",
@@ -361,9 +355,7 @@ const TRANSLATIONS = {
     knownDevices: "Bekannte Geräte",
     blocked: "Blockiert",
     deviceBlocked: "Gesperrt",
-    deviceBlockedText: "Dieses Gerät darf sich nicht verbinden",
-    shortNoInternet: "Kein Internet",
-    shortReserved: "IP fest",
+    lastConnected: "Zuletzt verbunden",
     accessUnverified: "Es werden nur die Geräte angezeigt, weil Administratoren nicht erkannt werden können. Für die Router-Einstellungen wird Home Assistant Supervisor 2026.11.0 oder neuer benötigt.",
     internet: "Internet",
     network: "Netzwerk",
@@ -410,10 +402,6 @@ const TRANSLATIONS = {
     reservedAddress: "Reservierte Adresse",
     reserved: "IP reserviert",
     internetState: "Internetstatus",
-    internetAllowed: "Internet erlaubt",
-    internetBlocked: "Internet blockiert",
-    internetAlwaysAllowed: "Internet immer erlaubt",
-    internetAlwaysBlocked: "Internet immer blockiert",
     standardAllowed: "Standard (erlaubt)",
     standardBlocked: "Standard (blockiert)",
     defaultWithState: "Standard aus „Netzwerk“ ({state})",
@@ -766,38 +754,31 @@ function render() {
     : filter === "blocked" ? t("noBlocked") : t("noKnown");
 }
 
-// A short label of the list on a phone. Tapping it says more.
-function badge(text, explanation, extra = "") {
-  return el("span", { class: `tag in-list ${extra}`, title: explanation, text, onclick: () => toast(explanation) });
-}
-
 function row(c) {
   const classes = [c.online ? "online" : "offline", c.blocked ? "blocked" : ""].join(" ");
   const name = el("div", { class: "name" }, c.name || t("unnamedDevice"));
-  if (c.blocked) name.append(el("span", { class: "tag bad in-table", text: t("deviceBlocked") }));
+  if (c.blocked) name.append(el("span", { class: "tag bad", text: t("deviceBlocked") }));
   const secondary = [c.custom_name && c.hostname && c.hostname !== c.custom_name ? c.hostname : null, c.mac]
     .filter(Boolean).join(" · ");
   const device = el("div", { class: "device" }, el("span", { class: "dot" }),
-    el("div", {}, name, el("div", { class: `sub mono${c.name ? " details" : ""}`, text: secondary })));
+    el("div", {}, name, el("div", { class: "sub mono", text: secondary })));
 
   const ip = el("span", { class: "mono", text: c.ip || "–" });
-  const ipCell = el("td", { class: "ip-cell", "data-label": "IP" }, ip);
-  if (c.reserved_ip) ipCell.append(badge(t("shortReserved"), t("reserved")), el("span", {
-    class: "tag in-table", title: t("reservedAddress"), text: t("reserved"),
+  const ipCell = el("td", { "data-label": "IP" }, ip);
+  if (c.reserved_ip) ipCell.append(el("span", {
+    class: "tag", title: t("reservedAddress"), text: t("reserved"),
   }));
   if (c.dns === "rewrite" && c.dns_rules?.length) {
     ipCell.append(el("span", {
-      class: "tag in-table", title: t("dnsRewriteRules"), text: t("dnsRewrite"),
+      class: "tag", title: t("dnsRewriteRules"), text: t("dnsRewrite"),
     }));
-    ipCell.append(badge("DNS", t("dnsRewriteRules")));
   }
   const internetState = c.internet === "allow"
-    ? { label: t("alwaysAllow"), full: t("internetAlwaysAllowed"), className: "ok" }
+    ? { label: t("alwaysAllow"), className: "ok" }
     : c.internet === "deny"
-      ? { label: t("alwaysBlock"), full: t("internetAlwaysBlocked"), className: "bad" }
+      ? { label: t("alwaysBlock"), className: "bad" }
       : {
           label: state.ap.client_internet ? t("standardAllowed") : t("standardBlocked"),
-          full: state.ap.client_internet ? t("internetAllowed") : t("internetBlocked"),
           className: state.ap.client_internet ? "ok" : "bad",
         };
   const connected = c.online ? duration(c.connected_time) : ago(c.last_seen);
@@ -813,15 +794,12 @@ function row(c) {
     el("td", { class: "c-device" }, device),
     ipCell,
     el("td", { "data-label": t("signal") }, c.online ? signalBars(c.signal) : null),
-    el("td", { class: "num", "data-label": c.online ? t("connected") : "", text: connected }),
-    el("td", { class: "num traffic", "data-label": c.online ? t("traffic") : "", text: traffic }),
+    el("td", { class: "num", "data-label": t(c.online ? "connected" : "lastConnected"), text: connected }),
+    el("td", { class: "num", "data-label": c.online ? t("traffic") : "", text: traffic }),
     el("td", { class: "internet-cell", "data-label": t("internet") }, el("span", {
       class: "internet-status",
       title: t("internetState"),
-    }, el("span", { class: `tag in-table ${internetState.className}`, text: internetState.label }),
-      // The internet access of a blocked device doesn't matter
-      c.blocked ? badge(t("deviceBlocked"), t("deviceBlockedText"), "bad")
-        : badge(t(internetState.className === "ok" ? "internet" : "shortNoInternet"), internetState.full, internetState.className))),
+    }, el("span", { class: `tag ${internetState.className}`, text: internetState.label }))),
     actions);
 }
 
