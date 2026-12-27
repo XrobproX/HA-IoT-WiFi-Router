@@ -29,7 +29,9 @@ const TRANSLATIONS = {
     dhcpStart: "DHCP start",
     dhcpEnd: "DHCP end",
     leaseHours: "DHCP lease (hours)",
-    upstreamInterface: "Upstream interface (optional)",
+    upstreamInterface: "Connection to the home network",
+    uplinkAutomatic: "Automatic (recommended)",
+    uplinkMissing: "not found",
     hideSsid: "Hide SSID",
     allowInternet: "Allow internet access",
     allowLan: "Allow access to the home network",
@@ -279,7 +281,9 @@ const TRANSLATIONS = {
     dhcpStart: "DHCP-Start",
     dhcpEnd: "DHCP-Ende",
     leaseHours: "DHCP-Lease (Stunden)",
-    upstreamInterface: "Upstream-Interface (optional)",
+    upstreamInterface: "Verbindung zum Heimnetz",
+    uplinkAutomatic: "Automatisch (empfohlen)",
+    uplinkMissing: "nicht gefunden",
     hideSsid: "SSID verbergen",
     allowInternet: "Internetzugriff erlauben",
     allowLan: "Zugriff auf das Heimnetz erlauben",
@@ -985,6 +989,12 @@ async function refreshRouterSettings() {
     }
     const result = await api("GET", "api/settings");
     currentSettings = result.settings;
+    try {
+      uplinks = await api("GET", "api/uplinks");
+    } catch {
+      uplinks = { interfaces: [], automatic: null }; // the saved one can still be kept
+    }
+    renderUplinks();
     showSettingsError("");
     fillRouterSettings(currentSettings);
     renderSettingsTransaction(result);
@@ -995,6 +1005,21 @@ async function refreshRouterSettings() {
     showSettingsError(err.message);
     await refreshAdapters();
   }
+}
+
+let uplinks = { interfaces: [], automatic: null };
+
+function renderUplinks(selected = $("network-form").elements.upstream_interface.value) {
+  const { interfaces, automatic } = uplinks;
+  const option = (value, note) => el("option", { value, text: note ? `${value} – ${note}` : value });
+  const field = $("network-form").elements.upstream_interface;
+  field.replaceChildren(
+    el("option", { value: "", text: t("uplinkAutomatic") + (automatic ? `: ${automatic}` : "") }),
+    ...interfaces.map(({ name, address }) => option(name, address)));
+  if (selected && !interfaces.some(({ name }) => name === selected)) {
+    field.append(option(selected, interfaces.length ? t("uplinkMissing") : ""));
+  }
+  field.value = selected;
 }
 
 function countryName(code) {
@@ -1067,6 +1092,7 @@ function fillRouterSettings(settings) {
       if (!field) continue;
       if (field.type === "checkbox") field.checked = Boolean(value);
       else if (Array.isArray(value)) field.value = value.join("\n");
+      else if (key === "upstream_interface") renderUplinks(value || "");
       else if (key === "country_select" && typeof value === "string") {
         const saved = value.match(/^([A-Z]{2})(?: \(|$)/)?.[1];
         const detected = detectCountry();
@@ -1229,7 +1255,7 @@ const ROUTER_FIELD_HELP = {
     dhcp_start: "First DHCP address. Set automatically to match the router's address until you change it. In bridge mode, reserve a range outside the LAN DHCP pool.",
     dhcp_end: "Last DHCP address. Set automatically to match the router's address until you change it. In bridge mode, use an unused address in the home network.",
     lease_hours: "How long a DHCP lease is valid, in hours; at least 1.",
-    upstream_interface: "Optional host interface for LAN and internet; empty uses the default route.",
+    upstream_interface: "The network port of your Home Assistant host through which the Wi-Fi devices reach the home network and the internet. Automatic uses the one Home Assistant itself uses. Only choose another one if the host has several connections and the wrong one is used.",
     hide_ssid: "Do not broadcast the network name. Devices must already know it.",
     client_internet: "Allow clients to reach the internet unless overridden per device.",
     client_lan: "Allow clients to initiate connections to the home network.",
@@ -1253,7 +1279,7 @@ const ROUTER_FIELD_HELP = {
     dhcp_start: "Erste DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus einen Bereich außerhalb des LAN-DHCP-Pools reservieren.",
     dhcp_end: "Letzte DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
     lease_hours: "Gültigkeitsdauer einer DHCP-Lease in Stunden; mindestens 1.",
-    upstream_interface: "Optionales Host-Interface für LAN und Internet; leer nutzt die Standardroute.",
+    upstream_interface: "Der Netzwerkanschluss deines Home-Assistant-Geräts, über den die WLAN-Geräte ins Heimnetz und ins Internet kommen. Automatisch nimmt den, den Home Assistant selbst nutzt. Wähle nur dann einen anderen, wenn das Gerät mehrere Verbindungen hat und die falsche benutzt wird.",
     hide_ssid: "WLAN-Namen nicht aussenden. Geräte müssen ihn bereits kennen.",
     client_internet: "Internetzugriff erlauben, sofern er nicht pro Gerät überschrieben wird.",
     client_lan: "Geräten erlauben, Verbindungen ins Heimnetz aufzubauen.",
@@ -2205,6 +2231,7 @@ function updateLanguage() {
   if (detectLanguage() === language) return;
   language = detectLanguage();
   if (countryCodes) renderCountries();
+  renderUplinks();
   applyTranslations();
   renderIntro();
   if (adapterInventory.length) renderAdapters({ interfaces: adapterInventory });

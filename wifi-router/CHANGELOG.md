@@ -16,6 +16,7 @@
 - A device's internet setting says whether it follows the Network page.
 - Reserved addresses and the network's addresses are checked while editing, with the
   reason below the field.
+- The upstream interface is now chosen from a list, as "Connection to the home network".
 - The DHCP fields show the automatic range instead of being empty.
 - Each card is applied on its own, and keeps unsaved entries in the others.
 - The question whether to keep new settings shows on every page, also after

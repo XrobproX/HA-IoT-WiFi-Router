@@ -172,7 +172,7 @@ versions and will not import the old options.
   options** the Zigbee channel, device trackers, extra `hostapd` lines and the
   log level.
 - **Network**: internet, LAN and client-isolation policies; router/bridge mode,
-  address and DHCP range, with the lease duration, the upstream interface and extra
+  address and DHCP range, with the lease duration, the connection to the home network and extra
   `dnsmasq` lines under **Expert options**; DNS servers, LAN DNS rewrites and
   DNS diagnostics.
 
@@ -234,7 +234,7 @@ Setting details:
   `/24` network. The page shows this range, and it follows `address` until you
   change it.
 - `dns_servers` and `lan_dns_rewrites`: managed separately, further down on the Network page.
-- `upstream_interface`: the interface towards the LAN and the internet, by default
+- `upstream_interface` (**Connection to the home network**): the interface towards the LAN and the internet, by default
   the one with the default route.
 - `hostapd_options` and `dnsmasq_options`: extra configuration lines, which
   override the app's, e.g. `ht_capab=[HT40+]` for hostapd.

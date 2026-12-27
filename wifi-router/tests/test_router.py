@@ -1646,6 +1646,18 @@ class TestFirewall(unittest.TestCase):
 
 
 class TestNetsetup(unittest.TestCase):
+    def test_uplinks_leave_out_the_own_and_container_interfaces(self):
+        found = [(name, ipaddress.IPv4Interface(address)) for name, address in (
+            ("lo", "127.0.0.1/8"), ("end0", "192.168.1.20/24"), ("end0", "192.168.1.21/24"),
+            ("wlan0", "192.168.50.1/24"), ("hassio", "172.30.32.1/23"),
+            ("docker0", "172.30.232.1/23"), ("br-0123456789ab", "172.18.0.1/16"),
+            ("vethab12", "169.254.1.1/16"), ("br0", "10.1.0.2/24"), ("wg0", "10.8.0.2/24"))]
+        with unittest.mock.patch("netsetup.addresses", return_value=found), \
+                unittest.mock.patch("netsetup.default_route_interface", return_value="end0"):
+            self.assertEqual(netsetup.uplinks("wlan0"), {"automatic": "end0", "interfaces": [
+                {"name": "end0", "address": "192.168.1.20"},
+                {"name": "br0", "address": "10.1.0.2"}, {"name": "wg0", "address": "10.8.0.2"}]})
+
     def test_overlap(self):
         host = [("end0", ipaddress.IPv4Interface("192.168.2.10/24")),
                 ("wlan0", ipaddress.IPv4Interface("192.168.50.1/24"))]
@@ -2357,6 +2369,14 @@ class TestWeb(unittest.TestCase):
         self.assertEqual(second["interfaces"], [{"name": "wlan2"}])
         self.assertEqual(inspect.call_count, 2)
 
+    def test_uplinks_are_listed_without_the_own_adapter(self):
+        result = {"interfaces": [{"name": "end0", "address": "192.168.1.20"}], "automatic": "end0"}
+        self.router.cfg = unittest.mock.Mock(interface="wlan0")
+        with unittest.mock.patch("web.netsetup.uplinks", return_value=result) as uplinks:
+            status, body = self.request("GET", "/api/uplinks")
+        self.assertEqual((status, json.loads(body)), (200, result))
+        uplinks.assert_called_once_with("wlan0")
+
     def test_router_settings_transaction_endpoints(self):
         status, body = self.request("GET", "/api/settings")
         self.assertEqual((status, json.loads(body)["settings"]), (200, {"interface": "wlan0"}))
@@ -2517,6 +2537,7 @@ class TestWeb(unittest.TestCase):
                 ("GET", "/api/settings"), ("GET", "/api/settings/"), ("GET", "/api/dns"),
                 ("GET", "/api/backup"), ("GET", "/api/backup?passphrase=1"),
                 ("GET", "/api/adapters"), ("GET", "/api/channels"), ("GET", "/api/countries"),
+                ("GET", "/api/uplinks"),
                 ("POST", "/api/settings/apply"), ("POST", "/api/settings/confirm"),
                 ("POST", "/api/dns/settings"), ("POST", "/api/dns/diagnose"),
                 ("POST", "/api/backup/inspect"), ("POST", "/api/backup/restore"),

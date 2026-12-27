@@ -145,6 +145,9 @@ class Handler(BaseHTTPRequestHandler):
                       and self.router.hostapd.running() else "")
             return self._send(
                 200, netsetup.wifi_adapter_statuses(configured, tested, usable))
+        if path == "/api/uplinks":
+            return self._send(200, netsetup.uplinks(
+                self.router.cfg.interface if self.router else self.server.configured_interface))
         if path == "/api/settings":
             if not self.router:
                 return self._send(503, {"error": self.server.startup_error
