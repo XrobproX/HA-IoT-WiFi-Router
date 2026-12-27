@@ -144,7 +144,7 @@ const TRANSLATIONS = {
     allowed: "Allowed",
     unnamedDevice: "Unnamed device",
     reservedAddress: "Reserved address",
-    reserved: "reserved",
+    reserved: "IP reserved",
     internetState: "Internet status",
     internetAllowed: "Internet allowed",
     internetBlocked: "Internet blocked",
@@ -400,7 +400,7 @@ const TRANSLATIONS = {
     allowed: "Erlaubt",
     unnamedDevice: "Unbenanntes Gerät",
     reservedAddress: "Reservierte Adresse",
-    reserved: "reserviert",
+    reserved: "IP reserviert",
     internetState: "Internetstatus",
     internetAllowed: "Internet erlaubt",
     internetBlocked: "Internet blockiert",
@@ -758,6 +758,11 @@ function render() {
     : filter === "blocked" ? t("noBlocked") : t("noKnown");
 }
 
+function trafficOf(c) {
+  // Stays on one line
+  return c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}`.replace(/ +/g, "\u00a0") : "";
+}
+
 function row(c) {
   const classes = [c.online ? "online" : "offline", c.blocked ? "blocked" : ""].join(" ");
   const name = el("div", { class: "name" }, c.name || t("unnamedDevice"));
@@ -787,7 +792,7 @@ function row(c) {
           className: state.ap.client_internet ? "ok" : "bad",
         };
   const connected = c.online ? duration(c.connected_time) : ago(c.last_seen);
-  const traffic = c.online ? `↓ ${bytes(c.tx_bytes)}  ↑ ${bytes(c.rx_bytes)}` : "";
+  const traffic = trafficOf(c);
 
   const actions = !access?.admin ? el("td", { class: "actions" }) : el("td", { class: "actions" },
     !c.online ? iconButton("forget", t("forget"), () => confirmAction(t("forgetDevice"),
@@ -800,7 +805,7 @@ function row(c) {
     ipCell,
     el("td", { "data-label": t("signal") }, c.online ? signalBars(c.signal) : null),
     el("td", { class: "num", "data-label": c.online ? t("connected") : "", text: connected }),
-    el("td", { class: "num", "data-label": c.online ? t("traffic") : "", text: traffic }),
+    el("td", { class: "num traffic", "data-label": c.online ? t("traffic") : "", text: traffic }),
     el("td", { class: "internet-cell", "data-label": t("internet") }, el("span", {
       class: "internet-status",
       title: t("internetState"),
@@ -2053,7 +2058,8 @@ function openEdit(c) {
   $("edit-dns-rules").hidden = !form.dns.checked;
   $("edit-dns-warning").hidden = state.ap.mode !== "bridge" || !form.dns.checked;
   $("disconnect-row").hidden = !c.online || c.blocked;
-  $("edit-mac").textContent = [c.hostname !== c.name && c.hostname, c.mac, c.ip].filter(Boolean).join(" · ");
+  $("edit-mac").textContent = [c.hostname !== c.name && c.hostname, c.mac, c.ip, trafficOf(c)]
+    .filter(Boolean).join(" · ");
   $("use-current").hidden = !c.ip;
   checkReservedIp();
   $("edit-error").hidden = true;
