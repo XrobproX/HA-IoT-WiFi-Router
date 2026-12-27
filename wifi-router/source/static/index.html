@@ -352,6 +352,7 @@
             <button type="button" class="link" id="use-current" data-i18n="useCurrent">Use current</button>
           </span>
         </label>
+        <p class="hint" id="edit-ip-hint" role="status"></p>
       </fieldset>
       <fieldset class="settings-section">
         <legend data-i18n="network">Network</legend>
@@ -394,9 +395,14 @@
             <span class="hint" data-i18n="blockDeviceHint">Prevents the device from connecting.</span>
           </span>
         </label>
-        <button type="button" class="secondary" id="disconnect-device" data-i18n="disconnectDevice">Disconnect</button>
+        <div class="action-row" id="disconnect-row">
+          <span>
+            <strong data-i18n="disconnectDevice">Disconnect now</strong>
+            <span class="hint" data-i18n="disconnectHint">The device may reconnect automatically.</span>
+          </span>
+          <button type="button" class="secondary" id="disconnect-device" data-i18n="disconnectAction">Disconnect</button>
+        </div>
       </fieldset>
-      <p class="hint" id="edit-hint"></p>
       <p class="form-error" id="edit-error" hidden></p>
       <div class="buttons">
         <button type="button" id="edit-cancel" data-i18n="cancel">Cancel</button>

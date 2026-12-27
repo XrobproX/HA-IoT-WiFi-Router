@@ -117,7 +117,7 @@ const TRANSLATIONS = {
     name: "Name",
     namePlaceholder: "e.g. Kitchen lamp",
     reservedIp: "Reserved IP address",
-    freeAddress: "Any free address",
+    freeAddress: "Automatic",
     useCurrent: "Use current",
     dns: "DNS",
     dnsRewrite: "DNS Rewrite",
@@ -152,7 +152,8 @@ const TRANSLATIONS = {
     alwaysAllow: "Always allow",
     alwaysBlock: "Always block",
     renameDevice: "Rename or reserve an address",
-    disconnectDevice: "Disconnect (it may reconnect)",
+    disconnectDevice: "Disconnect now",
+    disconnectHint: "The device may reconnect automatically.",
     disconnectText: "{device} will be disconnected. It may reconnect automatically.",
     disconnectAction: "Disconnect",
     blockDeviceSetting: "Block this device",
@@ -171,7 +172,12 @@ const TRANSLATIONS = {
     up: "up",
     deleteRule: "Delete {domain}",
     disconnected: "{device} disconnected",
-    editHint: "Within {network}. A connected device reconnects to get its new address.",
+    editHint: "Possible: {range}. Empty = automatic. A connected device reconnects for it.",
+    ipInvalid: "Enter a full IPv4 address, e.g. {example}.",
+    ipOutside: "Not possible here. Choose an address from {range}.",
+    ipRouter: "The Wi-Fi router uses this address itself. Choose another one.",
+    ipReserved: "Already reserved for {device}. Choose another one.",
+    ipInUse: "{device} is using this address at the moment. This device may only get it once it's free.",
     enterRule: "Enter both a domain and target IP.",
     invalidDomain: "Enter a valid domain, e.g. api.example.com.",
     invalidDnsIp: "Enter a valid IPv4 address, e.g. 192.168.50.10.",
@@ -353,7 +359,7 @@ const TRANSLATIONS = {
     name: "Name",
     namePlaceholder: "z. B. Küchenlampe",
     reservedIp: "Reservierte IP-Adresse",
-    freeAddress: "Beliebige freie Adresse",
+    freeAddress: "Automatisch",
     useCurrent: "Aktuelle verwenden",
     dns: "DNS",
     dnsRewrite: "DNS-Rewrite",
@@ -388,7 +394,8 @@ const TRANSLATIONS = {
     alwaysAllow: "Immer erlauben",
     alwaysBlock: "Immer blockieren",
     renameDevice: "Umbenennen oder Adresse reservieren",
-    disconnectDevice: "Trennen (mögliche automatische Wiederverbindung)",
+    disconnectDevice: "Verbindung trennen",
+    disconnectHint: "Das Gerät kann sich automatisch wieder verbinden.",
     disconnectText: "{device} wird getrennt. Es kann sich automatisch wieder verbinden.",
     disconnectAction: "Trennen",
     blockDeviceSetting: "Dieses Gerät blockieren",
@@ -407,7 +414,12 @@ const TRANSLATIONS = {
     up: "aktiv",
     deleteRule: "{domain} löschen",
     disconnected: "{device} getrennt",
-    editHint: "Innerhalb von {network}. Ein verbundenes Gerät verbindet sich neu, um die neue Adresse zu erhalten.",
+    editHint: "Möglich: {range}. Leer = automatisch. Ein verbundenes Gerät verbindet sich dafür neu.",
+    ipInvalid: "Gib eine vollständige IPv4-Adresse ein, z. B. {example}.",
+    ipOutside: "Hier nicht möglich. Wähle eine Adresse aus {range}.",
+    ipRouter: "Diese Adresse nutzt der WLAN-Router selbst. Wähle eine andere.",
+    ipReserved: "Schon für {device} reserviert. Wähle eine andere.",
+    ipInUse: "{device} nutzt diese Adresse gerade. Dieses Gerät bekommt sie eventuell erst, wenn sie frei ist.",
     enterRule: "Domain und Ziel-IP eingeben.",
     invalidDomain: "Gib eine gültige Domain ein, z. B. api.example.com.",
     invalidDnsIp: "Gib eine gültige IPv4-Adresse ein, z. B. 192.168.50.10.",
@@ -1831,11 +1843,10 @@ function openEdit(c) {
   renderEditingDnsRules();
   $("edit-dns-rules").hidden = !form.dns.checked;
   $("edit-dns-warning").hidden = state.ap.mode !== "bridge" || !form.dns.checked;
-  $("disconnect-device").hidden = !c.online || c.blocked;
+  $("disconnect-row").hidden = !c.online || c.blocked;
   $("edit-mac").textContent = `${c.mac}${c.ip ? " · " + c.ip : ""}`;
   $("use-current").hidden = !c.ip;
-  const within = state.ap.mode === "bridge" ? `${state.ap.dhcp_range[0]} – ${state.ap.dhcp_range[1]}` : state.ap.address;
-  $("edit-hint").textContent = t("editHint", { network: within });
+  checkReservedIp();
   $("edit-error").hidden = true;
   $("edit-dns-error").hidden = true;
   $("edit").returnValue = "";
@@ -1918,6 +1929,49 @@ function renderEditingDnsRules() {
 
 $("use-current").addEventListener("click", () => {
   if (editing && editing.ip) $("edit-form").reserved_ip.value = editing.ip;
+  checkReservedIp();
+});
+
+const ipNumber = (ip) => ip.split(".").reduce((sum, n) => sum * 256 + Number(n), 0);
+const ipText = (n) => [24, 16, 8, 0].map((bit) => Math.floor(n / 2 ** bit) % 256).join(".");
+
+// The addresses a device can get: _check_ip() in clients.py
+function possibleAddresses() {
+  if (state.ap.mode === "bridge") return state.ap.dhcp_range;
+  const [network, prefix] = state.ap.network.split("/");
+  let first = ipNumber(network) + 1;
+  let last = ipNumber(network) + 2 ** (32 - prefix) - 2;
+  if (first === ipNumber(state.ap.gateway)) first += 1;
+  if (last === ipNumber(state.ap.gateway)) last -= 1;
+  return [ipText(first), ipText(last)];
+}
+
+// Tells below the field what is wrong with the address. False if it can't be saved.
+function checkReservedIp() {
+  const ip = $("edit-form").reserved_ip.value.trim();
+  const possible = possibleAddresses();
+  const range = addressRange(possible);
+  const others = state.clients.filter((c) => c.mac !== editing.mac);
+  const reserved = others.find((c) => c.reserved_ip === ip);
+  const user = others.find((c) => c.online && c.ip === ip);
+  let error = "";
+  if (!ip) { /* any free address */ }
+  else if (!validIpv4(ip)) error = t("ipInvalid", { example: state.ap.dhcp_range[0] });
+  else if (ip === state.ap.gateway) error = t("ipRouter");
+  else if (ipNumber(ip) < ipNumber(possible[0]) || ipNumber(ip) > ipNumber(possible[1])) {
+    error = t("ipOutside", { range });
+  } else if (reserved) error = t("ipReserved", { device: reserved.name || reserved.mac });
+  const hint = $("edit-ip-hint");
+  hint.textContent = error || (ip && user ? t("ipInUse", { device: user.name || user.mac })
+    : t("editHint", { range }));
+  hint.className = error ? "form-error" : "hint";
+  $("edit-form").reserved_ip.setAttribute("aria-invalid", String(Boolean(error)));
+  return !error;
+}
+// Not while still typing, except to take back an error
+$("edit-form").reserved_ip.addEventListener("change", checkReservedIp);
+$("edit-form").reserved_ip.addEventListener("input", (event) => {
+  if (event.target.getAttribute("aria-invalid") === "true") checkReservedIp();
 });
 
 $("edit-form").dns.addEventListener("change", (event) => {
@@ -1968,6 +2022,10 @@ $("edit-form").addEventListener("submit", async (event) => {
   if (event.submitter && event.submitter.value !== "save") return;
   event.preventDefault();
   const form = event.target;
+  if (!checkReservedIp()) {
+    form.reserved_ip.focus();
+    return;
+  }
   if (form.dns.checked && (form.dns_domain.value.trim() || form.dns_ip.value.trim())) {
     $("edit-error").textContent = t("addPendingRule");
     $("edit-error").hidden = false;
