@@ -205,10 +205,22 @@ const TRANSLATIONS = {
     transactionChannel: "The channel in the backup can't be used here right now: it is chosen automatically.",
     backup: "Backup",
     backupHint: "Saves devices, DNS and router settings in one file.",
+    ofLimit: "of {limit}",
+    ofAboutLimit: "of ~{limit}",
+    clientLimit: "Devices the Wi-Fi adapter can serve at once",
+    clientLimitReached: "The Wi-Fi adapter is probably full. Further devices may not be able to connect.",
     wizard: "Setup assistant",
     wizardHint: "Sets up the Wi-Fi step by step.",
     wizardStart: "Start",
-    wizardProgress: "Step {step} of 5: {title}",
+    wizardProgress: "Step {step} of {count}: {title}",
+    wizardRouter: "Router (recommended)",
+    wizardRouterHint: "The devices get a network of their own, separate from your home network.",
+    wizardBridge: "Bridge",
+    wizardBridgeHint: "The devices join your home network and get addresses from it.",
+    wizardRangeHint: "Free addresses of your home network for the Wi-Fi devices. Its router must not give them out itself.",
+    wizardRange: "DHCP range",
+    wizardExample: "e.g. {address}",
+    wizardBridgeAccess: "In bridge mode, the devices usually need both: internet and home network.",
     wizardSummary: "Summary",
     wizardTest: "Test",
     wizardLater: "Later",
@@ -469,10 +481,22 @@ const TRANSLATIONS = {
     transactionChannel: "Der Kanal aus der Sicherung ist hier gerade nicht nutzbar: Er wird automatisch gewählt.",
     backup: "Sicherung",
     backupHint: "Sichert Geräte, DNS und Router-Einstellungen in einer Datei.",
+    ofLimit: "von {limit}",
+    ofAboutLimit: "von ca. {limit}",
+    clientLimit: "So viele Geräte kann der WLAN-Adapter gleichzeitig bedienen",
+    clientLimitReached: "Der WLAN-Adapter ist vermutlich voll. Weitere Geräte können sich eventuell nicht verbinden.",
     wizard: "Einrichtungsassistent",
     wizardHint: "Richtet das WLAN Schritt für Schritt ein.",
     wizardStart: "Starten",
-    wizardProgress: "Schritt {step} von 5: {title}",
+    wizardProgress: "Schritt {step} von {count}: {title}",
+    wizardRouter: "Router (empfohlen)",
+    wizardRouterHint: "Die Geräte bekommen ein eigenes Netz, getrennt von deinem Heimnetz.",
+    wizardBridge: "Bridge",
+    wizardBridgeHint: "Die Geräte kommen in dein Heimnetz und erhalten Adressen daraus.",
+    wizardRangeHint: "Freie Adressen aus deinem Heimnetz für die WLAN-Geräte. Dessen Router darf sie nicht selbst vergeben.",
+    wizardRange: "DHCP-Bereich",
+    wizardExample: "z. B. {address}",
+    wizardBridgeAccess: "Im Bridge-Modus brauchen die Geräte meist beides: Internet und Heimnetz.",
     wizardSummary: "Übersicht",
     wizardTest: "Test",
     wizardLater: "Später",
@@ -790,7 +814,15 @@ function render() {
   $("error").hidden = !ap.error;
   $("error").textContent = ap.error || "";
 
-  $("count-online").textContent = state.counts.online;
+  const limit = ap.running && ap.client_limit;
+  const online = state.counts.online;
+  // More than an estimated limit shows that it is wrong
+  const limited = limit && online <= limit.count;
+  $("count-online").replaceChildren(String(online), ...(limited
+    ? [" ", el("small", { text: t(limit.exact ? "ofLimit" : "ofAboutLimit", { limit: limit.count }) })] : []));
+  $("count-online").title = limited ? t("clientLimit") : "";
+  $("count-online").classList.toggle("full", Boolean(limited && online >= limit.count - 1));
+  $("client-limit-note").hidden = !(limited && online === limit.count);
   $("count-known").textContent = state.counts.known;
   $("count-blocked").textContent = state.counts.blocked;
   for (const [id, on] of [["policy-internet", ap.client_internet], ["policy-lan", ap.client_lan]]) {
@@ -892,7 +924,7 @@ async function loadAccess() {
 // The devices of the last successful refresh, shown until the first one of this
 // visit is done. Only what every user may see: browsers can be shared.
 const DEVICES_CACHE = "wifi-router-devices";
-const CACHED_AP_FIELDS = ["ssid", "running", "client_internet", "client_lan"];
+const CACHED_AP_FIELDS = ["ssid", "running", "client_internet", "client_lan", "client_limit"];
 
 function saveDevices() {
   const pick = ([key]) => CACHED_AP_FIELDS.includes(key);
@@ -1441,7 +1473,8 @@ function initializeRouterFieldHelp() {
 function collectRouterSettings(form) {
   const settings = { ...currentSettings };
   for (const field of form.elements) {
-    if (!field.name || field.type === "submit" || field.type === "button") continue;
+    if (!field.name || field.type === "submit" || field.type === "button"
+      || (field.type === "radio" && !field.checked)) continue;
     if (field.type === "checkbox") settings[field.name] = field.checked;
     else if (field.name === "hostapd_options" || field.name === "dnsmasq_options") {
       settings[field.name] = field.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -2337,7 +2370,7 @@ $("rollback-settings").addEventListener("click", () => confirmRouterSettings(fal
 $("search").addEventListener("input", () => state && render());
 // The setup assistant: opens by itself until router settings are saved for the
 // first time, which is when there is an adapter
-const WIZARD_STEPS = ["adapter", "wifi", "access", "summary", "test"];
+const WIZARD_STEPS = ["adapter", "wifi", "mode", "access", "summary", "test"];
 let wizardStep = "adapter";
 let wizardOffered = false;
 
@@ -2361,11 +2394,26 @@ async function openWizard() {
     || currentSettings.country_select.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
   $("wizard-country").hidden = Boolean(detectCountry());
   $("wizard-restore").hidden = !first;
+  fields.mode.value = currentSettings.mode;
+  // The range of a separate network is on the Network page
+  const bridge = currentSettings.mode === "bridge";
+  const home = uplinks.interfaces.find(({ name }) => name === (currentSettings.upstream_interface || uplinks.automatic));
+  const prefix = home ? home.address.slice(0, home.address.lastIndexOf(".") + 1) : "192.168.1.";
+  for (const [name, example] of [["dhcp_start", 230], ["dhcp_end", 250]]) {
+    fields[name].value = bridge ? currentSettings[name] : "";
+    fields[name].placeholder = t("wizardExample", { address: prefix + example });
+  }
+  renderWizardMode();
   // The password of a new installation is made up: it must be seen
   showPassword($("wizard-show-password"), first);
   renderWizardAdapters(currentSettings.interface);
   showWizardStep("adapter");
   $("wizard").showModal();
+}
+
+function renderWizardMode() {
+  const bridge = $("wizard-form").elements.mode.value === "bridge";
+  $("wizard-range").hidden = $("wizard-bridge-access").hidden = !bridge;
 }
 
 function renderWizardAdapters(selected) {
@@ -2396,9 +2444,9 @@ function showWizardError(message = "") {
 
 function showWizardStep(step, error) {
   wizardStep = step;
-  const titles = { adapter: "adapterTitle", wifi: "wifiTitle", access: "accessTitle", summary: "wizardSummary", test: "wizardTest" };
+  const titles = { adapter: "adapterTitle", wifi: "wifiTitle", mode: "modeTitle", access: "accessTitle", summary: "wizardSummary", test: "wizardTest" };
   const number = WIZARD_STEPS.indexOf(step) + 1;
-  $("wizard-progress").textContent = t("wizardProgress", { step: number, title: t(titles[step]) });
+  $("wizard-progress").textContent = t("wizardProgress", { step: number, count: WIZARD_STEPS.length, title: t(titles[step]) });
   $("wizard-bar").value = number;
   for (const part of document.querySelectorAll("#wizard [data-step]")) part.hidden = part.dataset.step !== step;
   $("wizard-back").textContent = t(step === "adapter" ? (currentSettings.interface ? "cancel" : "wizardLater") : step === "test" ? "rollback" : "wizardBack");
@@ -2426,6 +2474,10 @@ function wizardStepError() {
     if (!/^([ -~]{8,63}|[0-9A-Fa-f]{64})$/.test(passphrase.value.trim())) return help.passphrase;
     if (!country.value) return t("selectCountry");
   }
+  if (wizardStep === "mode" && $("wizard-form").elements.mode.value === "bridge") {
+    const errors = networkErrors(wizardSettings());
+    return errors.dhcp_start || errors.dhcp_end || "";
+  }
   return "";
 }
 
@@ -2435,7 +2487,11 @@ function wizardSettings() {
   if (["interface", "band", "country_select"].some((name) => settings[name] !== currentSettings[name])) {
     settings[settings.band === "5" ? "channel_5" : "channel_24"] = "auto";
   }
-  if (!currentSettings.interface && settings.mode === "router") {
+  const newMode = settings.mode !== currentSettings.mode;
+  if (settings.mode === "router") {
+    for (const name of ["dhcp_start", "dhcp_end"]) settings[name] = newMode ? "" : currentSettings[name];
+  }
+  if (settings.mode === "router" && (newMode || !currentSettings.interface)) {
     // Not the network that Home Assistant is in
     const network = (ip) => ip.slice(0, ip.lastIndexOf("."));
     const used = uplinks.interfaces.map(({ address }) => network(address));
@@ -2460,10 +2516,15 @@ function renderWizardSummary() {
     ["ssidLabel", settings.ssid],
     ["band", `${settings.band} GHz`],
     ["country", countryName(settings.country_select.slice(0, 2))],
-    settings.mode === "router" ? ["apAddress", settings.address] : ["mode", t("bridgeMode")],
+    ["mode", t(settings.mode === "bridge" ? "bridgeMode" : "routerMode")],
+    settings.mode === "bridge" ? ["wizardRange", addressRange([settings.dhcp_start, settings.dhcp_end])]
+      : ["apAddress", settings.address],
     ["internet", allowed(settings.client_internet)],
     ["lan", allowed(settings.client_lan)],
   ].flatMap(([label, value]) => [el("dt", { text: t(label) }), el("dd", { text: value })]));
+  const lost = lostReservations(settings);
+  $("wizard-reserved").hidden = !lost.length;
+  $("wizard-reserved").textContent = t("reservedMismatch", { devices: lost.map((c) => c.name || c.mac).join(", ") });
 }
 
 async function applyWizard(confirmHostRisk = false) {
@@ -2509,6 +2570,7 @@ $("wizard-refresh").addEventListener("click", async () => {
 });
 $("wizard-form").elements.interface.addEventListener("change", renderWizardAdapterStatus);
 $("wizard-form").addEventListener("input", () => showWizardError());
+$("wizard-form").addEventListener("change", renderWizardMode);
 $("wizard-restore").addEventListener("click", () => {
   $("wizard").close();
   showPage("system");

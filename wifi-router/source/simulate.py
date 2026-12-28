@@ -74,6 +74,7 @@ class FakeRouter(Router):
         self.hostapd = FakeProcess()
         self.started_at = time.time()
         self.adapter_tested = True
+        self.client_limit = {"count": 7, "exact": False}
         if self.cfg.mode == "bridge":
             self.cfg.lan_gateway = "192.168.1.1"
 

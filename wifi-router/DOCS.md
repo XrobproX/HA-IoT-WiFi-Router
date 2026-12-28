@@ -40,8 +40,8 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
 2. Open the app's web UI. The setup assistant opens by itself: choose the adapter, the
-   Wi-Fi name and password, and what the devices may reach, then select **Apply and
-   test**. Keep the settings only after the access point starts successfully.
+   Wi-Fi name and password, the [network mode](#modes) and what the devices may reach,
+   then select **Apply and test**. Keep the settings only after the access point starts successfully.
 
    The assistant opens until settings are saved for the first time, and at any time
    with **Start** on the **System** page. It changes nothing before **Apply and test**,
@@ -292,8 +292,10 @@ can be restored too.
   route to the devices' network on your router (see [Router](#router-default)).
 - **No signal strength**: the adapter and its driver may not report signal
   strength in access point mode. This can also affect onboard Raspberry Pi Wi-Fi.
-- **Devices drop or fail to connect**: the onboard Wi-Fi of Raspberry Pis handles
-  few devices well. A USB adapter that supports access point mode is more reliable.
+- **Devices drop or fail to connect**: the onboard Wi-Fi of a Raspberry Pi 3B+, 4 or 5
+  serves only about 7 devices at once, a limit of its firmware. The **Devices** page
+  shows how many are connected, and the limit if it is known for the adapter. A USB
+  adapter that supports access point mode can serve more, depending on its chip.
   The log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
   hostapd does.
 

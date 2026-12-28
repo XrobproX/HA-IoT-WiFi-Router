@@ -63,6 +63,43 @@ def _rfkill_blocked(phy_index):
     return False if seen else None
 
 
+# How many devices can be connected at once, where the driver doesn't report it.
+# From documentation and reports, not exact: it depends on the firmware.
+CLIENT_LIMITS = {
+    # The built-in Wi-Fi of the Raspberry Pi 3B+, 4 and 5 (CYW43455), by its SDIO id
+    ("brcmfmac", "0xa9bf"): 7,
+    ("ath9k_htc", None): 7,
+    ("mt7921u", None): 15,
+}
+
+
+def client_limit(name):
+    """{"count", "exact"} of the devices the adapter can serve at once, or None
+    if unknown."""
+    try:
+        info = run(["iw", "dev", name, "info"], check=True).stdout
+        phy = re.search(r"^\s*wiphy\s+(\d+)\s*$", info, re.MULTILINE)
+        if phy:
+            info = run(["iw", "phy", f"phy{phy[1]}", "info"], check=True).stdout
+            reported = re.search(r"Maximum associated stations in AP mode:\s*(\d+)", info)
+            if reported and int(reported[1]):
+                return {"count": int(reported[1]), "exact": True}
+    except (OSError, RuntimeError) as err:
+        log.debug("Client limit of %s: %s", name, err)
+    device = f"/sys/class/net/{name}/device"
+    try:
+        driver = os.path.basename(os.readlink(f"{device}/driver"))
+    except OSError:
+        return None
+    try:
+        with open(f"{device}/device") as file:
+            chip = file.read().strip().lower()
+    except OSError:
+        chip = None
+    count = CLIENT_LIMITS.get((driver, chip)) or CLIENT_LIMITS.get((driver, None))
+    return {"count": count, "exact": False} if count else None
+
+
 def _route_uses_interface(route, name):
     if route.get("dev") == name:
         return True

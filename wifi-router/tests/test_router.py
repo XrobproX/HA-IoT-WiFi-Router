@@ -1646,6 +1646,30 @@ class TestFirewall(unittest.TestCase):
 
 
 class TestNetsetup(unittest.TestCase):
+    def test_client_limit(self):
+        def limit(phy_info="", driver=None, chip=None):
+            outputs = {"dev": "Interface wlan0\n\twiphy 0\n", "phy": phy_info}
+            link = {"return_value": f"../../../bus/usb/drivers/{driver}"} if driver \
+                else {"side_effect": OSError}
+            file = {"read_data": chip} if chip else {}
+            opened = unittest.mock.mock_open(**file)
+            if not chip:
+                opened.side_effect = OSError
+            with unittest.mock.patch.object(
+                    netsetup, "run", lambda args, check=False: unittest.mock.Mock(
+                        stdout=outputs[args[1]])), \
+                    unittest.mock.patch("os.readlink", **link), \
+                    unittest.mock.patch("builtins.open", opened):
+                return netsetup.client_limit("wlan0")
+
+        self.assertEqual(limit("\tMaximum associated stations in AP mode: 32\n", "mt7921u"),
+                         {"count": 32, "exact": True})
+        self.assertEqual(limit("", "brcmfmac", "0xa9bf\n"), {"count": 7, "exact": False})
+        self.assertEqual(limit("", "ath9k_htc"), {"count": 7, "exact": False})
+        self.assertIsNone(limit("", "brcmfmac", "0xa9a6\n"))
+        self.assertIsNone(limit("", "mt76x2u"))
+        self.assertIsNone(limit())
+
     def test_uplinks_leave_out_the_own_and_container_interfaces(self):
         found = [(name, ipaddress.IPv4Interface(address)) for name, address in (
             ("lo", "127.0.0.1/8"), ("end0", "192.168.1.20/24"), ("end0", "192.168.1.21/24"),
