@@ -343,9 +343,16 @@
       <p class="hint" id="restore-result" role="status" hidden></p>
       <p class="form-error" id="backup-error" role="alert" hidden></p>
       <div class="card-footer">
-        <button type="button" class="secondary" id="open-backup" data-i18n="downloadBackup">Download backup</button>
+        <button type="button" class="secondary" id="open-backup" data-i18n="download">Download</button>
         <button type="button" class="secondary" id="open-restore" data-i18n="restore">Restore</button>
         <input type="file" id="restore-file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+    <section class="card page-card">
+      <h2 data-i18n="wizard">Setup assistant</h2>
+      <p class="hint" data-i18n="wizardHint"></p>
+      <div class="card-footer">
+        <button type="button" class="secondary" id="open-wizard" data-i18n="wizardStart">Start</button>
       </div>
     </section>
   </main>
@@ -354,6 +361,60 @@
     <h2 id="router-field-info-title"></h2>
     <p id="router-field-info-text"></p>
     <div class="buttons"><button type="button" class="secondary" id="router-field-info-close" data-i18n="close">Close</button></div>
+  </dialog>
+
+  <dialog id="wizard" aria-labelledby="wizard-title">
+    <form id="wizard-form" novalidate>
+      <h2 id="wizard-title" tabindex="-1" autofocus data-i18n="wizard">Setup assistant</h2>
+      <p class="sub" id="wizard-progress" role="status"></p>
+      <progress id="wizard-bar" max="5" aria-hidden="true"></progress>
+      <div data-step="adapter">
+        <p data-i18n="adapterHint"></p>
+        <div class="adapter-select">
+          <label><span data-i18n="wifiAdapter">Adapter to use</span><select name="interface"></select></label>
+          <button type="button" class="icon-btn" id="wizard-refresh" data-i18n-aria="refreshAdapters" aria-label="Search again">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          </button>
+        </div>
+        <p class="adapter-status" id="wizard-adapter-status" role="status" hidden></p>
+        <button type="button" class="link" id="wizard-restore" data-i18n="wizardRestore">Restore a backup instead</button>
+      </div>
+      <div data-step="wifi">
+        <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
+          <input name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div class="with-button">
+          <label><span data-i18n="passphrase">Wi-Fi password</span>
+            <input name="passphrase" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <button type="button" class="icon-btn" id="wizard-show-password"></button>
+        </div>
+        <label><span data-i18n="band">Band</span>
+          <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select></label>
+        <p class="hint" data-i18n="wizardBandHint"></p>
+        <label id="wizard-country"><span data-i18n="country">Country code</span><select name="country_select"></select></label>
+      </div>
+      <div data-step="access">
+        <p data-i18n="accessHint"></p>
+        <label class="check-row"><input name="client_internet" type="checkbox">
+          <span><span data-i18n="allowInternet"></span><span class="hint" data-help="client_internet"></span></span></label>
+        <label class="check-row"><input name="client_lan" type="checkbox">
+          <span><span data-i18n="allowLan"></span><span class="hint" data-help="client_lan"></span></span></label>
+        <label class="check-row"><input name="client_isolation" type="checkbox">
+          <span><span data-i18n="clientIsolation"></span><span class="hint" data-help="client_isolation"></span></span></label>
+      </div>
+      <div data-step="summary">
+        <dl id="wizard-summary"></dl>
+        <p class="hint" id="wizard-apply-hint"></p>
+      </div>
+      <div data-step="test">
+        <p id="wizard-test"></p>
+        <p class="hint" id="wizard-countdown"></p>
+      </div>
+      <p class="form-error" id="wizard-error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" id="wizard-back"></button>
+        <button type="submit" class="primary" id="wizard-next"></button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="edit">

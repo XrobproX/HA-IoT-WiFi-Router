@@ -2423,8 +2423,13 @@ class TestWeb(unittest.TestCase):
         self.assertIn('deviceRewriteBridgeWarning', app)
         self.assertIn('id="refresh-adapters"', page)
         self.assertIn('id="adapter-status"', page)
+        # The setup assistant has some of the settings, the pages have each once
+        start, end = page.index('<dialog id="wizard"'), page.index('<dialog id="edit"')
+        wizard, pages = page[start:end], page[:start] + page[end:]
+        self.assertLessEqual(set(re.findall(r'name="(.*?)"', wizard)),
+                             set(router_settings.SETTINGS_KEYS))
         for key in router_settings.SETTINGS_KEYS:
-            self.assertEqual(page.count(f'name="{key}"'), 1 + (key == "passphrase"), key)
+            self.assertEqual(pages.count(f'name="{key}"'), 1 + (key == "passphrase"), key)
 
     def test_the_page_only_uses_existing_addresses(self):
         source = os.path.join(os.path.dirname(__file__), "..", "source")

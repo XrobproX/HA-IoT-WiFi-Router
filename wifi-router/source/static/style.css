@@ -318,7 +318,22 @@ table.clients { width: 100%; border-collapse: collapse; }
 dialog { border: 0; border-radius: 24px; padding: 24px; width: min(480px, calc(100vw - 32px));
   max-height: calc(100dvh - 48px - var(--safe-top) - var(--safe-bottom)); background: var(--card-background-color); color: var(--primary-text-color);
   box-shadow: 0 8px 24px #0004; }
-#edit { width: min(580px, calc(100vw - 32px)); }
+:is(#edit, #wizard) { width: min(580px, calc(100vw - 32px)); }
+#wizard-title { outline: 0; }
+#wizard-bar { appearance: none; display: block; width: 100%; height: 4px; margin: 8px 0 24px; border: 0; border-radius: 2px;
+  overflow: hidden; background: var(--divider-color); }
+#wizard-bar::-webkit-progress-bar { background: var(--divider-color); }
+#wizard-bar::-webkit-progress-value { background: var(--primary-color); transition: width .2s; }
+#wizard-bar::-moz-progress-bar { background: var(--primary-color); }
+#wizard [data-step] > p:not(.hint, .adapter-status) { margin: 0; }
+#wizard .with-button { margin-top: 16px; }
+#wizard .with-button label { flex: 1; margin: 0; }
+#wizard .adapter-select label { margin: 0; }
+#wizard-restore { margin: 16px 0 0 -16px; }
+#wizard-back { margin-right: auto; }
+#wizard-summary { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }
+#wizard-summary dt { color: var(--secondary-text-color); }
+#wizard-summary dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 dialog::backdrop { background: #0000008a; }
 dialog label { margin-top: 16px; }
 dialog .check-row { margin-top: 8px; }
@@ -373,9 +388,9 @@ dialog .check-row { margin-top: 8px; }
   .router-settings-grid, .dns-rule-form, .dns-rule-form.single { grid-template-columns: minmax(0, 1fr); }
   .dns-rule-form button { justify-self: start; }
   .toast { bottom: calc(72px + var(--safe-bottom)); }
-  #edit { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0;
+  :is(#edit, #wizard) { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0;
     padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left)); }
-  #edit .buttons { position: sticky; bottom: calc(-16px - var(--safe-bottom)); margin: 24px -16px calc(-16px - var(--safe-bottom));
+  :is(#edit, #wizard) .buttons { position: sticky; bottom: calc(-16px - var(--safe-bottom)); margin: 24px -16px calc(-16px - var(--safe-bottom));
     padding: 8px 16px calc(8px + var(--safe-bottom));
     background: var(--card-background-color); border-top: 1px solid var(--divider-color); }
 }

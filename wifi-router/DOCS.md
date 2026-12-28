@@ -39,9 +39,14 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
-2. Open the app's web UI, select a detected adapter on the **Wi-Fi** page, set the
-   Wi-Fi name and password, and choose **Apply and test**. Keep the settings only
-   after the access point starts successfully.
+2. Open the app's web UI. The setup assistant opens by itself: choose the adapter, the
+   Wi-Fi name and password, and what the devices may reach, then select **Apply and
+   test**. Keep the settings only after the access point starts successfully.
+
+   The assistant opens until settings are saved for the first time, and at any time
+   with **Start** on the **System** page. It changes nothing before **Apply and test**,
+   so you can also just go through it. If Home Assistant is in the network of the
+   default address `192.168.50.1`, it suggests another one.
 3. The web UI is started independently from the access point. If no adapter is
    available, connect one, search again with the button next to the adapter, and
    select it, without restarting the app.
@@ -252,7 +257,7 @@ Setting details, by their names in the settings file:
 
 ## Backup
 
-On the **System** page, **Download backup** saves one JSON file with:
+On the **System** page, **Download** saves one JSON file with:
 
 - the devices: names, reserved addresses, internet settings, blocks and DNS rules;
 - the LAN DNS rewrites;

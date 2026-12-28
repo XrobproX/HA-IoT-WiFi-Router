@@ -125,7 +125,7 @@ def fake_adapters(configured="", tested="", usable=""):
     } for name in ("wlan0", "wlan1")]}
 
 
-def create_router(data_dir):
+def create_router(data_dir, new=False):
     netsetup.wifi_interfaces = lambda: ["wlan0", "wlan1"]
     netsetup.wifi_adapter_statuses = fake_adapters
     netsetup.uplinks = lambda _wifi_interface="": {"automatic": "end0", "interfaces": [
@@ -133,13 +133,14 @@ def create_router(data_dir):
     channel_scan.inspect_channels = lambda _interface, _country: {
         "2.4": list(range(1, 14)), "5": [36, 40, 44, 48]}
     router_manager.Router = FakeRouter
-    store = router_settings.RouterSettingsStore(os.path.join(data_dir, "router-settings.json"), {
+    store = router_settings.RouterSettingsStore(os.path.join(data_dir, "router-settings.json"), {} if new else {
         "interface": "wlan0", "ssid": "IoT Simulator", "country_select": "DE",
         "channel_24": "6", "client_lan": True})
     router = router_manager.RouterManager(config.parse(store.get()), store,
                                           data_dir=data_dir, run_dir=data_dir)
-    router.restore_clients(DEVICES)
-    router.start()
+    if not new:
+        router.restore_clients(DEVICES)
+        router.start()
     return router
 
 
@@ -149,10 +150,12 @@ def main():
     parser.add_argument("--port", default=8199, type=int)
     parser.add_argument("--viewer", action="store_true",
                         help="show what users who aren't administrators see")
+    parser.add_argument("--new", action="store_true",
+                        help="start like a new installation, without settings")
     args = parser.parse_args()
 
     with tempfile.TemporaryDirectory() as data_dir:
-        router = create_router(data_dir)
+        router = create_router(data_dir, args.new)
         server = web.serve(router, args.host, args.port, allowed_clients=(args.host, "::1"),
                            check_access=lambda _headers: {"admin": not args.viewer,
                                                           "verified": True})
