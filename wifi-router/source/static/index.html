@@ -147,7 +147,6 @@
           </label>
         </div>
         <p class="hint" id="country-changes" hidden></p>
-        <p class="hint" id="channel-warning" role="status" hidden></p>
         <div class="router-checks">
           <label class="check-row"><input name="hide_ssid" type="checkbox">
             <span data-i18n="hideSsid">Hide SSID</span></label>
@@ -176,33 +175,14 @@
 
   <main class="page" id="network-page" hidden>
     <section class="card page-card">
-      <h2 data-i18n="accessTitle">Access</h2>
-      <p class="hint" data-i18n="accessHint"></p>
-      <form class="settings-form" id="access-form">
-        <div class="router-checks">
-          <label class="check-row"><input name="client_internet" type="checkbox">
-            <span data-i18n="allowInternet">Allow internet access</span></label>
-          <label class="check-row"><input name="client_lan" type="checkbox">
-            <span data-i18n="allowLan">Allow access to the home network</span></label>
-          <label class="check-row"><input name="client_isolation" type="checkbox">
-            <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
-        </div>
-        <p class="form-error settings-error" role="alert" hidden></p>
-        <div class="card-footer">
-          <p class="hint" data-i18n="routerSettingsHint"></p>
-          <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
-        </div>
-      </form>
-    </section>
-    <section class="card page-card">
-      <h2 data-i18n="addressesTitle">Mode and addresses</h2>
-      <p class="hint" data-i18n="addressesHint"></p>
       <form class="settings-form" id="network-form" novalidate>
+        <h2 data-i18n="modeTitle">Network mode</h2>
+        <label><span data-i18n="mode">Mode</span>
+          <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
+            <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
+        </label>
+        <h2 class="next-section" data-i18n="addressesTitle">Addresses</h2>
         <div class="router-settings-grid">
-          <label><span data-i18n="mode">Network mode</span>
-            <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
-              <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
-          </label>
           <label data-mode="router"><span data-i18n="apAddress">Access point address</span>
             <input name="address" inputmode="text" required>
           </label>
@@ -336,6 +316,25 @@
         </button>
       </div>
     </details>
+    <section class="card page-card">
+      <h2 data-i18n="accessTitle">Access</h2>
+      <p class="hint" data-i18n="accessHint"></p>
+      <form class="settings-form" id="access-form">
+        <div class="router-checks">
+          <label class="check-row"><input name="client_internet" type="checkbox">
+            <span data-i18n="allowInternet">Allow internet access</span></label>
+          <label class="check-row"><input name="client_lan" type="checkbox">
+            <span data-i18n="allowLan">Allow access to the home network</span></label>
+          <label class="check-row"><input name="client_isolation" type="checkbox">
+            <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
+        </div>
+        <p class="form-error settings-error" role="alert" hidden></p>
+        <div class="card-footer">
+          <p class="hint" data-i18n="routerSettingsHint"></p>
+          <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
+        </div>
+      </form>
+    </section>
   </main>
 
   <main class="page" id="system-page" hidden>

@@ -14,15 +14,14 @@ const TRANSLATIONS = {
     ssidLabel: "Wi-Fi name (SSID)",
     passphrase: "Wi-Fi password",
     band: "Wi-Fi band",
-    mode: "Network mode",
+    mode: "Mode",
     routerMode: "Router",
     bridgeMode: "Bridge",
     channel24: "2.4 GHz channel",
     channel5: "5 GHz channel",
     country: "Wi-Fi country",
     selectCountry: "Select country",
-    channelsUnverified: "Channels cannot be verified for this adapter and country. Apply Auto first, then check again.",
-    channelUnavailable: "Saved channel unavailable or unverified",
+    channelUnavailable: "not available",
     chooseAvailableChannel: "Choose Auto or a verified channel.",
     apAddress: "Access point address",
     netmask: "Netmask",
@@ -199,8 +198,8 @@ const TRANSLATIONS = {
     systemPage: "System",
     accessTitle: "Access",
     accessHint: "Applies to all devices. Internet access can be set differently for each device.",
-    addressesTitle: "Mode and addresses",
-    addressesHint: "How the devices join the network, and which IP addresses they get (DHCP).",
+    modeTitle: "Network mode",
+    addressesTitle: "Addresses",
     diagnosticsTitle: "DNS diagnostics",
     transactionRestores: "Then also restored: {areas}.",
     transactionInterface: "The adapter in the backup isn't available here, another one is used.",
@@ -263,15 +262,14 @@ const TRANSLATIONS = {
     ssidLabel: "WLAN-Name (SSID)",
     passphrase: "WLAN-Passwort",
     band: "WLAN-Band",
-    mode: "Netzwerkmodus",
+    mode: "Modus",
     routerMode: "Router",
     bridgeMode: "Bridge",
     channel24: "Kanal für 2,4 GHz",
     channel5: "Kanal für 5 GHz",
     country: "WLAN-Land",
     selectCountry: "Land auswählen",
-    channelsUnverified: "Kanäle für Adapter und Land nicht prüfbar. Zuerst Auto anwenden und anschließend erneut prüfen.",
-    channelUnavailable: "Gespeicherter Kanal nicht verfügbar oder nicht geprüft",
+    channelUnavailable: "nicht verfügbar",
     chooseAvailableChannel: "Wähle Auto oder einen geprüften Kanal.",
     apAddress: "Access-Point-Adresse",
     netmask: "Netzmaske",
@@ -448,8 +446,8 @@ const TRANSLATIONS = {
     systemPage: "System",
     accessTitle: "Zugriff",
     accessHint: "Gilt für alle Geräte. Den Internetzugriff kannst du pro Gerät abweichend einstellen.",
-    addressesTitle: "Modus und Adressen",
-    addressesHint: "Wie die Geräte ins Netz kommen und welche IP-Adressen sie erhalten (DHCP).",
+    modeTitle: "Netzwerkmodus",
+    addressesTitle: "Adressen",
     diagnosticsTitle: "DNS-Diagnose",
     transactionRestores: "Danach wird noch wiederhergestellt: {areas}.",
     transactionInterface: "Der Adapter aus der Sicherung ist hier nicht vorhanden, es wird ein anderer verwendet.",
@@ -1120,9 +1118,6 @@ async function refreshChannels() {
   const form = $("wifi-form");
   channelAvailability = null;
   renderChannelOptions();
-  const warning = $("channel-warning");
-  warning.textContent = t("channelsUnverified");
-  warning.hidden = false;
   const country = form.elements.country_select.value;
   const adapter = form.elements.interface.value;
   if (!country || !adapter) return;
@@ -1131,11 +1126,9 @@ async function refreshChannels() {
     const result = await api("GET", `api/channels?${params}`);
     if (request !== channelRequest) return;
     channelAvailability = result.channels;
-    warning.hidden = !result.error;
-    if (result.error) warning.textContent = `${t("channelsUnverified")} ${result.error}`;
-  } catch (err) {
+  } catch {
+    // Only Auto can be chosen then, as when the adapter doesn't report its channels
     if (request !== channelRequest) return;
-    warning.textContent = `${t("channelsUnverified")} ${err.message}`;
   }
   renderChannelOptions();
 }
@@ -1303,8 +1296,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "Wi-Fi password: 8–63 printable ASCII characters or 64 hexadecimal digits.",
     band: "Select the Wi-Fi frequency band. The adapter must support it.",
     mode: "Router creates a separate network; bridge uses a reserved range in the home network.",
-    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and the rules of your country limit availability.",
-    channel_5: "Select a 5 GHz channel or Auto. Hardware and the rules of your country limit availability.",
+    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and the rules of your country limit availability. Only Auto is offered while the adapter doesn't report which channels it may use.",
+    channel_5: "Select a 5 GHz channel or Auto. Hardware and the rules of your country limit availability. Only Auto is offered while the adapter doesn't report which channels it may use.",
     country_select: "Choose the country where the adapter operates. An incorrect country can prevent operation.",
     address: "Gateway IPv4 address of the separate router-mode network.",
     netmask: "IPv4 netmask of the separate router-mode network.",
@@ -1312,7 +1305,6 @@ const ROUTER_FIELD_HELP = {
     dhcp_end: "Last DHCP address. Set automatically to match the router's address until you change it. In bridge mode, use an unused address in the home network.",
     lease_hours: "How long a DHCP lease is valid, in hours; at least 1.",
     upstream_interface: "The network port of your Home Assistant host through which the Wi-Fi devices reach the home network and the internet. Automatic uses the one Home Assistant itself uses. Only choose another one if the host has several connections and the wrong one is used.",
-    hide_ssid: "Do not broadcast the network name. Devices must already know it.",
     client_internet: "Allow clients to reach the internet unless overridden per device.",
     client_lan: "Allow clients to initiate connections to the home network.",
     client_isolation: "Prevent Wi-Fi clients from communicating directly with one another.",
@@ -1327,8 +1319,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "WLAN-Passwort: 8–63 druckbare ASCII-Zeichen oder 64 Hexadezimalzeichen.",
     band: "WLAN-Frequenzband auswählen. Der Adapter muss es unterstützen.",
     mode: "Router erstellt ein eigenes Netz; Bridge nutzt einen reservierten Bereich im Heimnetz.",
-    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
-    channel_5: "5-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
+    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl. Meldet der Adapter nicht, welche Kanäle er nutzen darf, steht nur Auto zur Wahl.",
+    channel_5: "5-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl. Meldet der Adapter nicht, welche Kanäle er nutzen darf, steht nur Auto zur Wahl.",
     country_select: "Land auswählen, in dem der Adapter betrieben wird. Ein falsches Land kann den Betrieb verhindern.",
     address: "IPv4-Gateway-Adresse des getrennten Netzwerks im Router-Modus.",
     netmask: "IPv4-Netzmaske des getrennten Netzwerks im Router-Modus.",
@@ -1336,7 +1328,6 @@ const ROUTER_FIELD_HELP = {
     dhcp_end: "Letzte DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
     lease_hours: "Gültigkeitsdauer einer DHCP-Lease in Stunden; mindestens 1.",
     upstream_interface: "Der Netzwerkanschluss deines Home-Assistant-Geräts, über den die WLAN-Geräte ins Heimnetz und ins Internet kommen. Automatisch nimmt den, den Home Assistant selbst nutzt. Wähle nur dann einen anderen, wenn das Gerät mehrere Verbindungen hat und die falsche benutzt wird.",
-    hide_ssid: "WLAN-Namen nicht aussenden. Geräte müssen ihn bereits kennen.",
     client_internet: "Internetzugriff erlauben, sofern er nicht pro Gerät überschrieben wird.",
     client_lan: "Geräten erlauben, Verbindungen ins Heimnetz aufzubauen.",
     client_isolation: "Direkte Verbindungen zwischen WLAN-Geräten verhindern.",

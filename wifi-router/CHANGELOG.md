@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.2] Clearer Wi-Fi and Network pages
+
+- The network mode and the addresses are separate sections, and **Access** is at the
+  end of the Network page.
+- No message anymore when the adapter doesn't report its channels: only **Auto** is
+  offered then, as explained next to the channel.
+- Fewer explanations that repeat what the page shows.
+
 ## [2.3.1] Fixes for phones
 
 - No empty strip below the tabs on a phone, which reach the edge of the screen.

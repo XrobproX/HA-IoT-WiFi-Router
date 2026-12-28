@@ -110,6 +110,7 @@ button { cursor: pointer; }
 .page-card { padding: var(--pad); }
 .page-card + .page-card { margin-top: 24px; }
 .page-card > .hint:first-of-type, .settings-form > h2 + .hint { font-size: 14px; line-height: 20px; margin-top: 4px; }
+.settings-form > h2 + .router-field { margin-top: 16px; }
 .next-section { border-top: 1px solid var(--divider-color); margin: 24px calc(-1 * var(--pad)) 0;
   padding: 16px var(--pad) 0; }
 .card-footer { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px;
