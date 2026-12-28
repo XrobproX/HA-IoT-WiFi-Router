@@ -108,9 +108,12 @@
           <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
             <input name="ssid" maxlength="32" required>
           </label>
-          <label><span data-i18n="passphrase">Wi-Fi password</span>
-            <input name="passphrase" type="password" minlength="8" maxlength="64" required>
-          </label>
+          <div class="password-field">
+            <label><span data-i18n="passphrase">Wi-Fi password</span>
+              <input name="passphrase" type="password" minlength="8" maxlength="64" required
+                autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <button type="button" class="icon-btn show-password" id="show-password"></button>
+          </div>
           <label><span data-i18n="band">Band</span>
             <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select>
           </label>
@@ -147,7 +150,6 @@
           </label>
         </div>
         <p class="hint" id="country-changes" hidden></p>
-        <p class="hint" id="channel-warning" role="status" hidden></p>
         <div class="router-checks">
           <label class="check-row"><input name="hide_ssid" type="checkbox">
             <span data-i18n="hideSsid">Hide SSID</span></label>
@@ -176,33 +178,14 @@
 
   <main class="page" id="network-page" hidden>
     <section class="card page-card">
-      <h2 data-i18n="accessTitle">Access</h2>
-      <p class="hint" data-i18n="accessHint"></p>
-      <form class="settings-form" id="access-form">
-        <div class="router-checks">
-          <label class="check-row"><input name="client_internet" type="checkbox">
-            <span data-i18n="allowInternet">Allow internet access</span></label>
-          <label class="check-row"><input name="client_lan" type="checkbox">
-            <span data-i18n="allowLan">Allow access to the home network</span></label>
-          <label class="check-row"><input name="client_isolation" type="checkbox">
-            <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
-        </div>
-        <p class="form-error settings-error" role="alert" hidden></p>
-        <div class="card-footer">
-          <p class="hint" data-i18n="routerSettingsHint"></p>
-          <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
-        </div>
-      </form>
-    </section>
-    <section class="card page-card">
-      <h2 data-i18n="addressesTitle">Mode and addresses</h2>
-      <p class="hint" data-i18n="addressesHint"></p>
       <form class="settings-form" id="network-form" novalidate>
+        <h2 data-i18n="modeTitle">Network mode</h2>
+        <label><span data-i18n="mode">Mode</span>
+          <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
+            <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
+        </label>
+        <h2 class="next-section" data-i18n="addressesTitle">Addresses</h2>
         <div class="router-settings-grid">
-          <label><span data-i18n="mode">Network mode</span>
-            <select name="mode"><option value="router" data-i18n="routerMode">Router</option>
-              <option value="bridge" data-i18n="bridgeMode">Bridge</option></select>
-          </label>
           <label data-mode="router"><span data-i18n="apAddress">Access point address</span>
             <input name="address" inputmode="text" required>
           </label>
@@ -266,7 +249,6 @@
         <strong data-i18n="iotDnsStatus">Wi-Fi DNS status</strong>
         <span id="iot-dns-status"></span>
       </div>
-      <p class="hint dns-restrict" id="restrict-dns-hint" data-i18n="restrictDnsHint"></p>
       <p class="form-error" id="restrict-dns-error" role="alert" hidden></p>
       <div class="card-footer">
         <button type="button" class="primary-button" id="save-iot-dns" data-i18n="save">Save</button>
@@ -336,6 +318,25 @@
         </button>
       </div>
     </details>
+    <section class="card page-card">
+      <h2 data-i18n="accessTitle">Access</h2>
+      <p class="hint" data-i18n="accessHint"></p>
+      <form class="settings-form" id="access-form">
+        <div class="router-checks">
+          <label class="check-row"><input name="client_internet" type="checkbox">
+            <span data-i18n="allowInternet">Allow internet access</span></label>
+          <label class="check-row"><input name="client_lan" type="checkbox">
+            <span data-i18n="allowLan">Allow access to the home network</span></label>
+          <label class="check-row"><input name="client_isolation" type="checkbox">
+            <span data-i18n="clientIsolation">Isolate Wi-Fi clients</span></label>
+        </div>
+        <p class="form-error settings-error" role="alert" hidden></p>
+        <div class="card-footer">
+          <p class="hint" data-i18n="routerSettingsHint"></p>
+          <button type="submit" class="primary-button" data-i18n="applyAndTest">Apply and test</button>
+        </div>
+      </form>
+    </section>
   </main>
 
   <main class="page" id="system-page" hidden>
@@ -345,9 +346,16 @@
       <p class="hint" id="restore-result" role="status" hidden></p>
       <p class="form-error" id="backup-error" role="alert" hidden></p>
       <div class="card-footer">
-        <button type="button" class="secondary" id="open-backup" data-i18n="downloadBackup">Download backup</button>
+        <button type="button" class="secondary" id="open-backup" data-i18n="download">Download</button>
         <button type="button" class="secondary" id="open-restore" data-i18n="restore">Restore</button>
         <input type="file" id="restore-file" accept=".json,application/json" hidden>
+      </div>
+    </section>
+    <section class="card page-card">
+      <h2 data-i18n="wizard">Setup assistant</h2>
+      <p class="hint" data-i18n="wizardHint"></p>
+      <div class="card-footer">
+        <button type="button" class="secondary" id="open-wizard" data-i18n="wizardStart">Start</button>
       </div>
     </section>
   </main>
@@ -356,6 +364,60 @@
     <h2 id="router-field-info-title"></h2>
     <p id="router-field-info-text"></p>
     <div class="buttons"><button type="button" class="secondary" id="router-field-info-close" data-i18n="close">Close</button></div>
+  </dialog>
+
+  <dialog id="wizard" aria-labelledby="wizard-title">
+    <form id="wizard-form" novalidate>
+      <h2 id="wizard-title" tabindex="-1" autofocus data-i18n="wizard">Setup assistant</h2>
+      <p class="sub" id="wizard-progress" role="status"></p>
+      <progress id="wizard-bar" max="5" aria-hidden="true"></progress>
+      <div data-step="adapter">
+        <p data-i18n="adapterHint"></p>
+        <div class="adapter-select">
+          <label><span data-i18n="wifiAdapter">Adapter to use</span><select name="interface"></select></label>
+          <button type="button" class="icon-btn" id="wizard-refresh" data-i18n-aria="refreshAdapters" aria-label="Search again">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+          </button>
+        </div>
+        <p class="adapter-status" id="wizard-adapter-status" role="status" hidden></p>
+        <button type="button" class="link" id="wizard-restore" data-i18n="wizardRestore">Restore a backup instead</button>
+      </div>
+      <div data-step="wifi">
+        <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
+          <input name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <div class="password-field">
+          <label><span data-i18n="passphrase">Wi-Fi password</span>
+            <input name="passphrase" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <button type="button" class="icon-btn show-password" id="wizard-show-password"></button>
+        </div>
+        <label><span data-i18n="band">Band</span>
+          <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select></label>
+        <p class="hint" data-i18n="wizardBandHint"></p>
+        <label id="wizard-country"><span data-i18n="country">Country code</span><select name="country_select"></select></label>
+      </div>
+      <div data-step="access">
+        <p data-i18n="accessHint"></p>
+        <label class="check-row"><input name="client_internet" type="checkbox">
+          <span><span data-i18n="allowInternet"></span><span class="hint" data-help="client_internet"></span></span></label>
+        <label class="check-row"><input name="client_lan" type="checkbox">
+          <span><span data-i18n="allowLan"></span><span class="hint" data-help="client_lan"></span></span></label>
+        <label class="check-row"><input name="client_isolation" type="checkbox">
+          <span><span data-i18n="clientIsolation"></span><span class="hint" data-help="client_isolation"></span></span></label>
+      </div>
+      <div data-step="summary">
+        <dl id="wizard-summary"></dl>
+        <p class="hint" id="wizard-apply-hint"></p>
+      </div>
+      <div data-step="test">
+        <p id="wizard-test"></p>
+        <p class="hint" id="wizard-countdown"></p>
+      </div>
+      <p class="form-error" id="wizard-error" role="alert" hidden></p>
+      <div class="buttons">
+        <button type="button" id="wizard-back"></button>
+        <button type="submit" class="primary" id="wizard-next"></button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="edit">

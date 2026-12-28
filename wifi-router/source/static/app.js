@@ -14,15 +14,14 @@ const TRANSLATIONS = {
     ssidLabel: "Wi-Fi name (SSID)",
     passphrase: "Wi-Fi password",
     band: "Wi-Fi band",
-    mode: "Network mode",
+    mode: "Mode",
     routerMode: "Router",
     bridgeMode: "Bridge",
     channel24: "2.4 GHz channel",
     channel5: "5 GHz channel",
     country: "Wi-Fi country",
     selectCountry: "Select country",
-    channelsUnverified: "Channels cannot be verified for this adapter and country. Apply Auto first, then check again.",
-    channelUnavailable: "Saved channel unavailable or unverified",
+    channelUnavailable: "not available",
     chooseAvailableChannel: "Choose Auto or a verified channel.",
     apAddress: "Access point address",
     netmask: "Netmask",
@@ -77,7 +76,6 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4 address",
     servicePort: "Port",
     serviceInvalid: "Enter an IPv4 address and a port from 1 to 65535, or leave both empty.",
-    restrictDnsHint: "Devices without internet automatically get local DNS only, so they can't send data out through DNS either.",
     notChecked: "Not checked yet.",
     runDiagnostics: "Run diagnostics",
     noHaDnsChange: "Diagnostics do not change Home Assistant's DNS configuration.",
@@ -199,14 +197,31 @@ const TRANSLATIONS = {
     systemPage: "System",
     accessTitle: "Access",
     accessHint: "Applies to all devices. Internet access can be set differently for each device.",
-    addressesTitle: "Mode and addresses",
-    addressesHint: "How the devices join the network, and which IP addresses they get (DHCP).",
+    modeTitle: "Network mode",
+    addressesTitle: "Addresses",
     diagnosticsTitle: "DNS diagnostics",
     transactionRestores: "Then also restored: {areas}.",
     transactionInterface: "The adapter in the backup isn't available here, another one is used.",
     transactionChannel: "The channel in the backup can't be used here right now: it is chosen automatically.",
     backup: "Backup",
     backupHint: "Saves devices, DNS and router settings in one file.",
+    wizard: "Setup assistant",
+    wizardHint: "Sets up the Wi-Fi step by step.",
+    wizardStart: "Start",
+    wizardProgress: "Step {step} of 5: {title}",
+    wizardSummary: "Summary",
+    wizardTest: "Test",
+    wizardLater: "Later",
+    wizardBack: "Back",
+    wizardNext: "Next",
+    wizardRestore: "Restore a backup instead",
+    wizardBandHint: "Many IoT devices only support 2.4 GHz.",
+    wizardApplyHint: "The Wi-Fi starts with these settings. You then confirm that everything works.",
+    wizardUnchanged: "Nothing changed. The Wi-Fi keeps running as it is.",
+    wizardApplying: "The Wi-Fi is starting…",
+    wizardTestText: "The Wi-Fi “{ssid}” is running. Connect a device to it, and keep the settings if everything works.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     downloadBackup: "Download backup",
     backupContents: "The file contains the devices and their rules, the DNS settings and the router settings.",
     includePassphrase: "Include the Wi-Fi password",
@@ -263,15 +278,14 @@ const TRANSLATIONS = {
     ssidLabel: "WLAN-Name (SSID)",
     passphrase: "WLAN-Passwort",
     band: "WLAN-Band",
-    mode: "Netzwerkmodus",
+    mode: "Modus",
     routerMode: "Router",
     bridgeMode: "Bridge",
     channel24: "Kanal für 2,4 GHz",
     channel5: "Kanal für 5 GHz",
     country: "WLAN-Land",
     selectCountry: "Land auswählen",
-    channelsUnverified: "Kanäle für Adapter und Land nicht prüfbar. Zuerst Auto anwenden und anschließend erneut prüfen.",
-    channelUnavailable: "Gespeicherter Kanal nicht verfügbar oder nicht geprüft",
+    channelUnavailable: "nicht verfügbar",
     chooseAvailableChannel: "Wähle Auto oder einen geprüften Kanal.",
     apAddress: "Access-Point-Adresse",
     netmask: "Netzmaske",
@@ -326,7 +340,6 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4-Adresse",
     servicePort: "Port",
     serviceInvalid: "Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein oder lass beide Felder leer.",
-    restrictDnsHint: "Geräte ohne Internet erhalten automatisch nur lokales DNS und können so auch darüber keine Daten nach außen senden.",
     notChecked: "Noch nicht geprüft.",
     runDiagnostics: "Diagnose starten",
     noHaDnsChange: "Die Diagnose ändert die DNS-Konfiguration von Home Assistant nicht.",
@@ -448,14 +461,31 @@ const TRANSLATIONS = {
     systemPage: "System",
     accessTitle: "Zugriff",
     accessHint: "Gilt für alle Geräte. Den Internetzugriff kannst du pro Gerät abweichend einstellen.",
-    addressesTitle: "Modus und Adressen",
-    addressesHint: "Wie die Geräte ins Netz kommen und welche IP-Adressen sie erhalten (DHCP).",
+    modeTitle: "Netzwerkmodus",
+    addressesTitle: "Adressen",
     diagnosticsTitle: "DNS-Diagnose",
     transactionRestores: "Danach wird noch wiederhergestellt: {areas}.",
     transactionInterface: "Der Adapter aus der Sicherung ist hier nicht vorhanden, es wird ein anderer verwendet.",
     transactionChannel: "Der Kanal aus der Sicherung ist hier gerade nicht nutzbar: Er wird automatisch gewählt.",
     backup: "Sicherung",
     backupHint: "Sichert Geräte, DNS und Router-Einstellungen in einer Datei.",
+    wizard: "Einrichtungsassistent",
+    wizardHint: "Richtet das WLAN Schritt für Schritt ein.",
+    wizardStart: "Starten",
+    wizardProgress: "Schritt {step} von 5: {title}",
+    wizardSummary: "Übersicht",
+    wizardTest: "Test",
+    wizardLater: "Später",
+    wizardBack: "Zurück",
+    wizardNext: "Weiter",
+    wizardRestore: "Stattdessen Sicherung wiederherstellen",
+    wizardBandHint: "Viele IoT-Geräte können nur 2,4 GHz.",
+    wizardApplyHint: "Das WLAN startet mit diesen Einstellungen. Danach bestätigst du, dass alles klappt.",
+    wizardUnchanged: "Nichts geändert. Das WLAN läuft weiter wie bisher.",
+    wizardApplying: "Das WLAN startet …",
+    wizardTestText: "Das WLAN „{ssid}“ läuft. Verbinde ein Gerät damit und behalte die Einstellungen, wenn alles klappt.",
+    showPassword: "Passwort anzeigen",
+    hidePassword: "Passwort verbergen",
     downloadBackup: "Sicherung herunterladen",
     backupContents: "Die Datei enthält die Geräte mit ihren Regeln, die DNS-Einstellungen und die Router-Einstellungen.",
     includePassphrase: "WLAN-Passwort mitsichern",
@@ -606,7 +636,23 @@ function t(key, values = {}) {
   return text;
 }
 
+// The button next to a password field
+function showPassword(button, show) {
+  button.parentElement.querySelector("input").type = show ? "text" : "password";
+  button.replaceChildren(icon(show ? "hide" : "show"));
+  button.title = t(show ? "hidePassword" : "showPassword");
+  button.setAttribute("aria-label", button.title);
+}
+
+for (const button of document.querySelectorAll(".show-password")) {
+  button.addEventListener("click", () =>
+    showPassword(button, button.parentElement.querySelector("input").type === "password"));
+}
+
 function applyTranslations() {
+  for (const button of document.querySelectorAll(".show-password")) {
+    showPassword(button, button.parentElement.querySelector("input").type === "text");
+  }
   document.documentElement.lang = language;
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = t(node.dataset.i18n);
@@ -635,6 +681,8 @@ const ICONS = {
   unblock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
   info: "M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z",
   warning: "M12,2L1,21H23M12,6L19.53,19H4.47M11,10V14H13V10M11,16V18H13V16",
+  show: "M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9M12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17M12,4.5C7,4.5 2.73,7.61 1,12C2.73,16.39 7,19.5 12,19.5C17,19.5 21.27,16.39 23,12C21.27,7.61 17,4.5 12,4.5Z",
+  hide: "M11.83,9L15,12.16C15,12.11 15,12.05 15,12A3,3 0 0,0 12,9C11.94,9 11.89,9 11.83,9M7.53,9.8L9.08,11.35C9.03,11.56 9,11.77 9,12A3,3 0 0,0 12,15C12.22,15 12.44,14.97 12.65,14.92L14.2,16.47C13.53,16.8 12.79,17 12,17A5,5 0 0,1 7,12C7,11.21 7.2,10.47 7.53,9.8M2,4.27L4.28,6.55L4.73,7C3.08,8.3 1.78,10 1,12C2.73,16.39 7,19.5 12,19.5C13.55,19.5 15.03,19.2 16.38,18.66L16.81,19.08L19.73,22L21,20.73L3.27,3M12,7A5,5 0 0,1 17,12C17,12.64 16.87,13.26 16.64,13.82L19.57,16.75C21.07,15.5 22.27,13.86 23,12C21.27,7.61 17,4.5 12,4.5C10.6,4.5 9.26,4.75 8,5.2L10.17,7.35C10.74,7.13 11.35,7 12,7Z",
   forget: "M19 4h-3.5l-1-1h-5l-1 1H5v2h14M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12z",
 };
 
@@ -730,14 +778,14 @@ function render() {
   document.title = `${ap.ssid} · Wi-Fi Router`;
   const meta = $("meta");
   meta.hidden = !access?.admin;
-  if (access?.admin) meta.replaceChildren(
+  if (access?.admin) meta.replaceChildren(...[
     el("span", { text: [ap.interface, ap.country, `${ap.band} GHz`,
-      `${t("channel")} ${ap.channel}`].filter(Boolean).join(" · ") }),
+      ap.channel ? `${t("channel")} ${ap.channel}` : ""].filter(Boolean).join(" · ") }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
     el("span", { text: `DHCP ${addressRange(ap.dhcp_range)}` }),
     ap.started_at ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
-  );
+  ].filter(Boolean));
   showStatus(ap.running ? "running" : "stopped", ap.running ? "ok" : "bad");
   $("error").hidden = !ap.error;
   $("error").textContent = ap.error || "";
@@ -978,14 +1026,14 @@ function adapterState(adapter) {
   return adapter.ap_mode_supported ? ["adapterSuitable", "ok"] : ["adapterUnknown", ""];
 }
 
-function renderAdapterStatus() {
-  const adapter = adapterInventory.find(({ name }) => name === $("setting-interface").value);
+function renderAdapterStatus(select = $("setting-interface"), target = $("adapter-status")) {
+  const adapter = adapterInventory.find(({ name }) => name === select.value);
   const status = adapter ? adapterState(adapter)
     : adapterInventory.length ? null : ["adapterNone", "bad"];
-  $("adapter-status").hidden = !status;
+  target.hidden = !status;
   if (!status) return;
   const [name, color] = status;
-  $("adapter-status").replaceChildren(
+  target.replaceChildren(
     el("span", { class: `tag ${color}`, text: t(name) }),
     el("span", { text: t(`${name}Text`) }));
 }
@@ -1029,10 +1077,9 @@ function showSettingsError(message, forms = settingsForms()) {
 async function refreshTransaction() {
   try {
     const result = await api("GET", "api/settings");
-    if (result.transaction) {
-      currentSettings = result.settings;
-      renderSettingsTransaction(result);
-    }
+    currentSettings = result.settings;
+    if (result.transaction) renderSettingsTransaction(result);
+    offerWizard();
   } catch { /* the settings show the error */ }
 }
 
@@ -1120,9 +1167,6 @@ async function refreshChannels() {
   const form = $("wifi-form");
   channelAvailability = null;
   renderChannelOptions();
-  const warning = $("channel-warning");
-  warning.textContent = t("channelsUnverified");
-  warning.hidden = false;
   const country = form.elements.country_select.value;
   const adapter = form.elements.interface.value;
   if (!country || !adapter) return;
@@ -1131,11 +1175,9 @@ async function refreshChannels() {
     const result = await api("GET", `api/channels?${params}`);
     if (request !== channelRequest) return;
     channelAvailability = result.channels;
-    warning.hidden = !result.error;
-    if (result.error) warning.textContent = `${t("channelsUnverified")} ${result.error}`;
-  } catch (err) {
+  } catch {
+    // Only Auto can be chosen then, as when the adapter doesn't report its channels
     if (request !== channelRequest) return;
-    warning.textContent = `${t("channelsUnverified")} ${err.message}`;
   }
   renderChannelOptions();
 }
@@ -1303,8 +1345,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "Wi-Fi password: 8–63 printable ASCII characters or 64 hexadecimal digits.",
     band: "Select the Wi-Fi frequency band. The adapter must support it.",
     mode: "Router creates a separate network; bridge uses a reserved range in the home network.",
-    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and the rules of your country limit availability.",
-    channel_5: "Select a 5 GHz channel or Auto. Hardware and the rules of your country limit availability.",
+    channel_24: "Select a 2.4 GHz channel or Auto. Hardware and the rules of your country limit availability. Only Auto is offered while the adapter doesn't report which channels it may use.",
+    channel_5: "Select a 5 GHz channel or Auto. Hardware and the rules of your country limit availability. Only Auto is offered while the adapter doesn't report which channels it may use.",
     country_select: "Choose the country where the adapter operates. An incorrect country can prevent operation.",
     address: "Gateway IPv4 address of the separate router-mode network.",
     netmask: "IPv4 netmask of the separate router-mode network.",
@@ -1312,7 +1354,6 @@ const ROUTER_FIELD_HELP = {
     dhcp_end: "Last DHCP address. Set automatically to match the router's address until you change it. In bridge mode, use an unused address in the home network.",
     lease_hours: "How long a DHCP lease is valid, in hours; at least 1.",
     upstream_interface: "The network port of your Home Assistant host through which the Wi-Fi devices reach the home network and the internet. Automatic uses the one Home Assistant itself uses. Only choose another one if the host has several connections and the wrong one is used.",
-    hide_ssid: "Do not broadcast the network name. Devices must already know it.",
     client_internet: "Allow clients to reach the internet unless overridden per device.",
     client_lan: "Allow clients to initiate connections to the home network.",
     client_isolation: "Prevent Wi-Fi clients from communicating directly with one another.",
@@ -1327,8 +1368,8 @@ const ROUTER_FIELD_HELP = {
     passphrase: "WLAN-Passwort: 8–63 druckbare ASCII-Zeichen oder 64 Hexadezimalzeichen.",
     band: "WLAN-Frequenzband auswählen. Der Adapter muss es unterstützen.",
     mode: "Router erstellt ein eigenes Netz; Bridge nutzt einen reservierten Bereich im Heimnetz.",
-    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
-    channel_5: "5-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl.",
+    channel_24: "2,4-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl. Meldet der Adapter nicht, welche Kanäle er nutzen darf, steht nur Auto zur Wahl.",
+    channel_5: "5-GHz-Kanal oder Auto. Hardware und die Regeln deines Landes begrenzen die Auswahl. Meldet der Adapter nicht, welche Kanäle er nutzen darf, steht nur Auto zur Wahl.",
     country_select: "Land auswählen, in dem der Adapter betrieben wird. Ein falsches Land kann den Betrieb verhindern.",
     address: "IPv4-Gateway-Adresse des getrennten Netzwerks im Router-Modus.",
     netmask: "IPv4-Netzmaske des getrennten Netzwerks im Router-Modus.",
@@ -1336,7 +1377,6 @@ const ROUTER_FIELD_HELP = {
     dhcp_end: "Letzte DHCP-Adresse. Passt sich automatisch der Router-Adresse an, bis du sie änderst. Im Bridge-Modus eine freie Adresse im Heimnetz verwenden.",
     lease_hours: "Gültigkeitsdauer einer DHCP-Lease in Stunden; mindestens 1.",
     upstream_interface: "Der Netzwerkanschluss deines Home-Assistant-Geräts, über den die WLAN-Geräte ins Heimnetz und ins Internet kommen. Automatisch nimmt den, den Home Assistant selbst nutzt. Wähle nur dann einen anderen, wenn das Gerät mehrere Verbindungen hat und die falsche benutzt wird.",
-    hide_ssid: "WLAN-Namen nicht aussenden. Geräte müssen ihn bereits kennen.",
     client_internet: "Internetzugriff erlauben, sofern er nicht pro Gerät überschrieben wird.",
     client_lan: "Geräten erlauben, Verbindungen ins Heimnetz aufzubauen.",
     client_isolation: "Direkte Verbindungen zwischen WLAN-Geräten verhindern.",
@@ -1429,16 +1469,17 @@ function renderSettingsTransaction(result) {
   settingsTransaction = result.transaction;
   const pending = Boolean(settingsTransaction);
   $("settings-transaction").hidden = !pending;
-  $("open-restore").disabled = pending;
+  $("open-restore").disabled = $("open-wizard").disabled = pending;
   for (const form of settingsForms()) {
     for (const field of form.elements) {
       if (!field.classList.contains("router-field-info-button")) field.disabled = pending;
     }
   }
   if (pending) {
-    $("transaction-countdown").textContent = t("transactionSeconds", {
+    $("transaction-countdown").textContent = $("wizard-countdown").textContent = t("transactionSeconds", {
       seconds: settingsTransaction.seconds_remaining,
     });
+    $("wizard-test").textContent = t("wizardTestText", { ssid: currentSettings.ssid });
     const { restores = [], adjusted = [] } = settingsTransaction;
     const notes = [];
     if (adjusted.includes("interface")) notes.push(t("transactionInterface"));
@@ -1455,6 +1496,7 @@ function renderSettingsTransaction(result) {
 function showTransactionError(message) {
   $("transaction-error").textContent = message;
   $("transaction-error").hidden = false;
+  if (wizardStep === "test") showWizardError(message);
 }
 
 async function submitRouterSettings(form, confirmHostRisk = false) {
@@ -1503,6 +1545,7 @@ async function finishTransaction(result, kept) {
   refreshChannels();
   toast(t(kept ? "settingsKept" : "settingsRolledBack"));
   if (restoring) await finishRestore(result, kept);
+  if (wizardStep === "test") finishWizard(kept);
   await refresh();
 }
 
@@ -1618,7 +1661,6 @@ function renderDns() {
     : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
     : !lan || lan.status === "not_configured" ? "" : "bad";
-  $("restrict-dns-hint").hidden = state?.ap?.mode === "bridge";
   $("restrict-dns-error").textContent = dnsRuntime?.restricted?.error || "";
   $("restrict-dns-error").hidden = !dnsRuntime?.restricted?.error;
   if (dnsRuntime && !diagnosticDirty) {
@@ -2267,6 +2309,7 @@ for (const tab of document.querySelectorAll(".tabs button")) {
   });
 }
 function showPage(page) {
+  showPassword($("show-password"), false);
   window.scrollTo(0, 0);
   for (const button of document.querySelectorAll(".page-nav button")) {
     const active = button.dataset.page === page;
@@ -2292,6 +2335,203 @@ for (const form of settingsForms()) {
 $("confirm-settings").addEventListener("click", () => confirmRouterSettings(true));
 $("rollback-settings").addEventListener("click", () => confirmRouterSettings(false));
 $("search").addEventListener("input", () => state && render());
+// The setup assistant: opens by itself until router settings are saved for the
+// first time, which is when there is an adapter
+const WIZARD_STEPS = ["adapter", "wifi", "access", "summary", "test"];
+let wizardStep = "adapter";
+let wizardOffered = false;
+
+function offerWizard() {
+  if (wizardOffered || !currentSettings || currentSettings.interface || settingsTransaction) return;
+  wizardOffered = true;
+  openWizard();
+}
+
+async function openWizard() {
+  await refreshRouterSettings();
+  if (!currentSettings || settingsTransaction || document.querySelector("dialog[open]")) return;
+  const form = $("wizard-form");
+  const fields = form.elements;
+  const first = !currentSettings.interface;
+  for (const name of ["ssid", "passphrase", "band"]) fields[name].value = currentSettings[name];
+  for (const name of ["client_internet", "client_lan", "client_isolation"]) fields[name].checked = currentSettings[name];
+  fields.country_select.replaceChildren(
+    ...[...$("wifi-form").elements.country_select.options].map((option) => option.cloneNode(true)));
+  fields.country_select.value = detectCountry()
+    || currentSettings.country_select.match(/^([A-Z]{2})(?: \(|$)/)?.[1] || "";
+  $("wizard-country").hidden = Boolean(detectCountry());
+  $("wizard-restore").hidden = !first;
+  // The password of a new installation is made up: it must be seen
+  showPassword($("wizard-show-password"), first);
+  renderWizardAdapters(currentSettings.interface);
+  showWizardStep("adapter");
+  $("wizard").showModal();
+}
+
+function renderWizardAdapters(selected) {
+  const suitable = (adapter) => ["adapterSuitable", undefined].includes(adapterState(adapter)?.[0]);
+  if (!adapterInventory.some(({ name, available }) => name === selected && available)) {
+    selected = adapterInventory.find(suitable)?.name || "";
+  }
+  const field = $("wizard-form").elements.interface;
+  field.replaceChildren(
+    ...(selected ? [] : [el("option", { value: "", text: t(adapterInventory.length ? "adapterChoose" : "adapterNone") })]),
+    ...adapterInventory.map((adapter) => {
+      const status = adapterState(adapter);
+      return el("option", { value: adapter.name, disabled: !adapter.available,
+        text: status ? `${adapter.name} – ${t(status[0])}` : adapter.name });
+    }));
+  field.value = selected;
+  renderWizardAdapterStatus();
+}
+
+function renderWizardAdapterStatus() {
+  renderAdapterStatus($("wizard-form").elements.interface, $("wizard-adapter-status"));
+}
+
+function showWizardError(message = "") {
+  $("wizard-error").textContent = message;
+  $("wizard-error").hidden = !message;
+}
+
+function showWizardStep(step, error) {
+  wizardStep = step;
+  const titles = { adapter: "adapterTitle", wifi: "wifiTitle", access: "accessTitle", summary: "wizardSummary", test: "wizardTest" };
+  const number = WIZARD_STEPS.indexOf(step) + 1;
+  $("wizard-progress").textContent = t("wizardProgress", { step: number, title: t(titles[step]) });
+  $("wizard-bar").value = number;
+  for (const part of document.querySelectorAll("#wizard [data-step]")) part.hidden = part.dataset.step !== step;
+  $("wizard-back").textContent = t(step === "adapter" ? (currentSettings.interface ? "cancel" : "wizardLater") : step === "test" ? "rollback" : "wizardBack");
+  const unchanged = step === "summary" && wizardUnchanged();
+  $("wizard-apply-hint").textContent = t(unchanged ? "wizardUnchanged" : "wizardApplyHint");
+  $("wizard-next").textContent = t(unchanged ? "close" : step === "summary" ? "applyAndTest" : step === "test" ? "keepSettings" : "wizardNext");
+  $("wizard-back").disabled = $("wizard-next").disabled = false;
+  if (step === "summary") renderWizardSummary();
+  showWizardError(error);
+  $("wizard").scrollTop = 0;
+}
+
+// What is wrong with the current step, if anything
+function wizardStepError() {
+  const { interface: adapter, ssid, passphrase, country_select: country } = $("wizard-form").elements;
+  if (wizardStep === "adapter") {
+    const selected = adapterInventory.find(({ name }) => name === adapter.value);
+    if (!selected) return t(adapterInventory.length ? "adapterChoose" : "adapterNoneText");
+    if (selected.ap_mode_supported === false) return t("adapterUnsuitableText");
+  }
+  if (wizardStep === "wifi") {
+    const help = ROUTER_FIELD_HELP[language];
+    const length = new TextEncoder().encode(ssid.value.trim()).length;
+    if (!length || length > 32) return help.ssid;
+    if (!/^([ -~]{8,63}|[0-9A-Fa-f]{64})$/.test(passphrase.value.trim())) return help.passphrase;
+    if (!country.value) return t("selectCountry");
+  }
+  return "";
+}
+
+function wizardSettings() {
+  const settings = collectRouterSettings($("wizard-form"));
+  // A fixed channel may not fit another adapter, band or country
+  if (["interface", "band", "country_select"].some((name) => settings[name] !== currentSettings[name])) {
+    settings[settings.band === "5" ? "channel_5" : "channel_24"] = "auto";
+  }
+  if (!currentSettings.interface && settings.mode === "router") {
+    // Not the network that Home Assistant is in
+    const network = (ip) => ip.slice(0, ip.lastIndexOf("."));
+    const used = uplinks.interfaces.map(({ address }) => network(address));
+    if (used.includes(network(settings.address))) {
+      const free = [60, 70, 80, 90].map((n) => `192.168.${n}.1`).find((ip) => !used.includes(network(ip)));
+      if (free) settings.address = free;
+    }
+  }
+  return settings;
+}
+
+// Going through the steps again must not restart the Wi-Fi
+function wizardUnchanged() {
+  return Boolean(state?.ap?.running) && JSON.stringify(wizardSettings()) === JSON.stringify(currentSettings);
+}
+
+function renderWizardSummary() {
+  const settings = wizardSettings();
+  const allowed = (value) => t(value ? "allowed" : "blocked");
+  $("wizard-summary").replaceChildren(...[
+    ["wifiAdapter", settings.interface],
+    ["ssidLabel", settings.ssid],
+    ["band", `${settings.band} GHz`],
+    ["country", countryName(settings.country_select.slice(0, 2))],
+    settings.mode === "router" ? ["apAddress", settings.address] : ["mode", t("bridgeMode")],
+    ["internet", allowed(settings.client_internet)],
+    ["lan", allowed(settings.client_lan)],
+  ].flatMap(([label, value]) => [el("dt", { text: t(label) }), el("dd", { text: value })]));
+}
+
+async function applyWizard(confirmHostRisk = false) {
+  $("wizard-back").disabled = $("wizard-next").disabled = true;
+  $("wizard-next").textContent = t("wizardApplying");
+  showWizardError();
+  try {
+    const result = await api("POST", "api/settings/apply",
+      { settings: wizardSettings(), confirmed_start: true, confirm_host_risk: confirmHostRisk });
+    currentSettings = result.settings;
+    // Unsaved entries on the pages are replaced by what the assistant set
+    editedForms.clear();
+    fillRouterSettings(currentSettings);
+    renderSettingsTransaction(result);
+    refresh();
+    if (!settingsTransaction) finishWizard(true);
+    else showWizardStep("test");
+  } catch (err) {
+    const risk = err.responseData?.confirmation_required === "host_connection_risk" && !confirmHostRisk;
+    showWizardStep("summary", risk ? "" : err.message);
+    if (risk && $("wizard").open) {
+      confirmAction(t("confirmSettingsTitle"), t("hostRiskConfirmation"), t("applyAndTest"), () => applyWizard(true));
+    }
+  }
+}
+
+function finishWizard(kept) {
+  if (!$("wizard").open) return;
+  if (!kept) {
+    showWizardStep("summary", t("settingsRolledBack"));
+    return;
+  }
+  $("wizard").close();
+  showPage("devices");
+  toast(t("settingsKept"));
+}
+
+$("open-wizard").addEventListener("click", openWizard);
+$("wizard-refresh").addEventListener("click", async () => {
+  await refreshAdapters();
+  renderWizardAdapters($("wizard-form").elements.interface.value);
+  showWizardError();
+});
+$("wizard-form").elements.interface.addEventListener("change", renderWizardAdapterStatus);
+$("wizard-form").addEventListener("input", () => showWizardError());
+$("wizard-restore").addEventListener("click", () => {
+  $("wizard").close();
+  showPage("system");
+  $("restore-file").click();
+});
+$("wizard-back").addEventListener("click", () => {
+  if (wizardStep === "adapter") $("wizard").close();
+  else if (wizardStep === "test") confirmRouterSettings(false);
+  else showWizardStep(WIZARD_STEPS[WIZARD_STEPS.indexOf(wizardStep) - 1]);
+});
+$("wizard-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if ($("wizard-next").disabled) return;
+  if (wizardStep === "test") confirmRouterSettings(true);
+  else if (wizardStep === "summary" && wizardUnchanged()) $("wizard").close();
+  else if (wizardStep === "summary") applyWizard();
+  else {
+    const error = wizardStepError();
+    if (error) showWizardError(error);
+    else showWizardStep(WIZARD_STEPS[WIZARD_STEPS.indexOf(wizardStep) + 1]);
+  }
+});
+
 function updateLanguage() {
   if (detectLanguage() === language) return;
   language = detectLanguage();

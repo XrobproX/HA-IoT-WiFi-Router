@@ -22,8 +22,9 @@ older version, even administrators only see the device list.
    ```
 
    Install **Wi-Fi Router** from the app store.
-2. Start the app and open its web UI. On the **Wi-Fi** page, select a detected
-   Wi-Fi adapter, set the SSID and password, and choose **Apply and test**.
+2. Start the app and open its web UI. The setup assistant opens by itself: choose the
+   Wi-Fi adapter, the name and password, and what the devices may reach, then select
+   **Apply and test**. You can open it again on the **System** page.
    New installations receive a random persistent Wi-Fi password if none is set.
    The Wi-Fi country comes from Home Assistant's general settings; select it on the
    page if none is set there.

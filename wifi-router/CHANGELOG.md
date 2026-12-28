@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.4.0] Setup assistant
+
+- A setup assistant leads through the adapter, the Wi-Fi and the access of the
+  devices. It opens by itself until settings are saved for the first time, and at any
+  time on the System page. Without changes, the Wi-Fi keeps running.
+- The Wi-Fi password can be shown on the Wi-Fi page.
+- The network mode and the addresses are separate sections, and **Access** is at the
+  end of the Network page.
+- No message anymore when the adapter doesn't report its channels: only **Auto** is
+  offered then, as explained next to the channel.
+- Fewer explanations that repeat what the page shows.
+
 ## [2.3.1] Fixes for phones
 
 - No empty strip below the tabs on a phone, which reach the edge of the screen.
