@@ -5,6 +5,7 @@
 - A setup assistant leads through the adapter, the Wi-Fi and the access of the
   devices. It opens by itself until settings are saved for the first time, and at any
   time on the System page. Without changes, the Wi-Fi keeps running.
+- The Wi-Fi password can be shown on the Wi-Fi page.
 - The network mode and the addresses are separate sections, and **Access** is at the
   end of the Network page.
 - No message anymore when the adapter doesn't report its channels: only **Auto** is

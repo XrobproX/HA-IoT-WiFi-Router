@@ -108,9 +108,12 @@
           <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
             <input name="ssid" maxlength="32" required>
           </label>
-          <label><span data-i18n="passphrase">Wi-Fi password</span>
-            <input name="passphrase" type="password" minlength="8" maxlength="64" required>
-          </label>
+          <div class="password-field">
+            <label><span data-i18n="passphrase">Wi-Fi password</span>
+              <input name="passphrase" type="password" minlength="8" maxlength="64" required
+                autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <button type="button" class="icon-btn show-password" id="show-password"></button>
+          </div>
           <label><span data-i18n="band">Band</span>
             <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select>
           </label>
@@ -382,10 +385,10 @@
       <div data-step="wifi">
         <label><span data-i18n="ssidLabel">Wi-Fi name (SSID)</span>
           <input name="ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-        <div class="with-button">
+        <div class="password-field">
           <label><span data-i18n="passphrase">Wi-Fi password</span>
             <input name="passphrase" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-          <button type="button" class="icon-btn" id="wizard-show-password"></button>
+          <button type="button" class="icon-btn show-password" id="wizard-show-password"></button>
         </div>
         <label><span data-i18n="band">Band</span>
           <select name="band"><option value="2.4">2.4 GHz</option><option value="5">5 GHz</option></select></label>

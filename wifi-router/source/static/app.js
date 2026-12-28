@@ -636,7 +636,23 @@ function t(key, values = {}) {
   return text;
 }
 
+// The button next to a password field
+function showPassword(button, show) {
+  button.parentElement.querySelector("input").type = show ? "text" : "password";
+  button.replaceChildren(icon(show ? "hide" : "show"));
+  button.title = t(show ? "hidePassword" : "showPassword");
+  button.setAttribute("aria-label", button.title);
+}
+
+for (const button of document.querySelectorAll(".show-password")) {
+  button.addEventListener("click", () =>
+    showPassword(button, button.parentElement.querySelector("input").type === "password"));
+}
+
 function applyTranslations() {
+  for (const button of document.querySelectorAll(".show-password")) {
+    showPassword(button, button.parentElement.querySelector("input").type === "text");
+  }
   document.documentElement.lang = language;
   document.querySelectorAll("[data-i18n]").forEach((node) => {
     node.textContent = t(node.dataset.i18n);
@@ -2293,6 +2309,7 @@ for (const tab of document.querySelectorAll(".tabs button")) {
   });
 }
 function showPage(page) {
+  showPassword($("show-password"), false);
   window.scrollTo(0, 0);
   for (const button of document.querySelectorAll(".page-nav button")) {
     const active = button.dataset.page === page;
@@ -2345,7 +2362,7 @@ async function openWizard() {
   $("wizard-country").hidden = Boolean(detectCountry());
   $("wizard-restore").hidden = !first;
   // The password of a new installation is made up: it must be seen
-  showWizardPassword(first);
+  showPassword($("wizard-show-password"), first);
   renderWizardAdapters(currentSettings.interface);
   showWizardStep("adapter");
   $("wizard").showModal();
@@ -2370,14 +2387,6 @@ function renderWizardAdapters(selected) {
 
 function renderWizardAdapterStatus() {
   renderAdapterStatus($("wizard-form").elements.interface, $("wizard-adapter-status"));
-}
-
-function showWizardPassword(show) {
-  $("wizard-form").elements.passphrase.type = show ? "text" : "password";
-  const button = $("wizard-show-password");
-  button.replaceChildren(icon(show ? "hide" : "show"));
-  button.title = t(show ? "hidePassword" : "showPassword");
-  button.setAttribute("aria-label", button.title);
 }
 
 function showWizardError(message = "") {
@@ -2500,8 +2509,6 @@ $("wizard-refresh").addEventListener("click", async () => {
 });
 $("wizard-form").elements.interface.addEventListener("change", renderWizardAdapterStatus);
 $("wizard-form").addEventListener("input", () => showWizardError());
-$("wizard-show-password").addEventListener("click", () =>
-  showWizardPassword($("wizard-form").elements.passphrase.type === "password"));
 $("wizard-restore").addEventListener("click", () => {
   $("wizard").close();
   showPage("system");
