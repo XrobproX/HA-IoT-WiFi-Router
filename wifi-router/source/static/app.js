@@ -762,14 +762,14 @@ function render() {
   document.title = `${ap.ssid} · Wi-Fi Router`;
   const meta = $("meta");
   meta.hidden = !access?.admin;
-  if (access?.admin) meta.replaceChildren(
+  if (access?.admin) meta.replaceChildren(...[
     el("span", { text: [ap.interface, ap.country, `${ap.band} GHz`,
-      `${t("channel")} ${ap.channel}`].filter(Boolean).join(" · ") }),
+      ap.channel ? `${t("channel")} ${ap.channel}` : ""].filter(Boolean).join(" · ") }),
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
     el("span", { text: `DHCP ${addressRange(ap.dhcp_range)}` }),
     ap.started_at ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
-  );
+  ].filter(Boolean));
   showStatus(ap.running ? "running" : "stopped", ap.running ? "ok" : "bad");
   $("error").hidden = !ap.error;
   $("error").textContent = ap.error || "";
