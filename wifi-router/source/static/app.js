@@ -205,6 +205,10 @@ const TRANSLATIONS = {
     transactionChannel: "The channel in the backup can't be used here right now: it is chosen automatically.",
     backup: "Backup",
     backupHint: "Saves devices, DNS and router settings in one file.",
+    ofLimit: "of {limit}",
+    ofAboutLimit: "of ~{limit}",
+    clientLimit: "Devices the Wi-Fi adapter can serve at once",
+    clientLimitReached: "The Wi-Fi adapter is probably full. Further devices may not be able to connect.",
     wizard: "Setup assistant",
     wizardHint: "Sets up the Wi-Fi step by step.",
     wizardStart: "Start",
@@ -477,6 +481,10 @@ const TRANSLATIONS = {
     transactionChannel: "Der Kanal aus der Sicherung ist hier gerade nicht nutzbar: Er wird automatisch gewählt.",
     backup: "Sicherung",
     backupHint: "Sichert Geräte, DNS und Router-Einstellungen in einer Datei.",
+    ofLimit: "von {limit}",
+    ofAboutLimit: "von ca. {limit}",
+    clientLimit: "So viele Geräte kann der WLAN-Adapter gleichzeitig bedienen",
+    clientLimitReached: "Der WLAN-Adapter ist vermutlich voll. Weitere Geräte können sich eventuell nicht verbinden.",
     wizard: "Einrichtungsassistent",
     wizardHint: "Richtet das WLAN Schritt für Schritt ein.",
     wizardStart: "Starten",
@@ -806,7 +814,15 @@ function render() {
   $("error").hidden = !ap.error;
   $("error").textContent = ap.error || "";
 
-  $("count-online").textContent = state.counts.online;
+  const limit = ap.running && ap.client_limit;
+  const online = state.counts.online;
+  // More than an estimated limit shows that it is wrong
+  const limited = limit && online <= limit.count;
+  $("count-online").replaceChildren(String(online), ...(limited
+    ? [" ", el("small", { text: t(limit.exact ? "ofLimit" : "ofAboutLimit", { limit: limit.count }) })] : []));
+  $("count-online").title = limited ? t("clientLimit") : "";
+  $("count-online").classList.toggle("full", Boolean(limited && online >= limit.count - 1));
+  $("client-limit-note").hidden = !(limited && online === limit.count);
   $("count-known").textContent = state.counts.known;
   $("count-blocked").textContent = state.counts.blocked;
   for (const [id, on] of [["policy-internet", ap.client_internet], ["policy-lan", ap.client_lan]]) {
@@ -908,7 +924,7 @@ async function loadAccess() {
 // The devices of the last successful refresh, shown until the first one of this
 // visit is done. Only what every user may see: browsers can be shared.
 const DEVICES_CACHE = "wifi-router-devices";
-const CACHED_AP_FIELDS = ["ssid", "running", "client_internet", "client_lan"];
+const CACHED_AP_FIELDS = ["ssid", "running", "client_internet", "client_lan", "client_limit"];
 
 function saveDevices() {
   const pick = ([key]) => CACHED_AP_FIELDS.includes(key);

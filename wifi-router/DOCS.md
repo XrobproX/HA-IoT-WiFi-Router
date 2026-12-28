@@ -292,8 +292,10 @@ can be restored too.
   route to the devices' network on your router (see [Router](#router-default)).
 - **No signal strength**: the adapter and its driver may not report signal
   strength in access point mode. This can also affect onboard Raspberry Pi Wi-Fi.
-- **Devices drop or fail to connect**: the onboard Wi-Fi of Raspberry Pis handles
-  few devices well. A USB adapter that supports access point mode is more reliable.
+- **Devices drop or fail to connect**: the onboard Wi-Fi of a Raspberry Pi 3B+, 4 or 5
+  serves only about 7 devices at once, a limit of its firmware. The **Devices** page
+  shows how many are connected, and the limit if it is known for the adapter. A USB
+  adapter that supports access point mode can serve more, depending on its chip.
   The log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
   hostapd does.
 

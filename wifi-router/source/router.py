@@ -102,6 +102,7 @@ class Router:
         self.ctrl = hostapd.HostapdControl(f"{self.paths['ctrl_dir']}/{cfg.interface}")
         self.started_at = None
         self.adapter_tested = False
+        self.client_limit = None
         self.error = None
         # Bridge mode: {interface: proxy_arp value before}
         self._proxy_arp = {}
@@ -150,6 +151,7 @@ class Router:
             log.info(f"Access point on {cfg.interface}: '{cfg.ssid}', channel {cfg.channel} "
                      f"({cfg.band} GHz), network {cfg.address}, upstream {self.upstream or 'none'}")
         netsetup.enable_forwarding()
+        self.client_limit = netsetup.client_limit(cfg.interface)
 
         self._write_deny_file()
         self._write_hosts_file()
@@ -625,6 +627,7 @@ class Router:
                 "dhcp_range": [str(cfg.dhcp_start), str(cfg.dhcp_end)],
                 "client_internet": cfg.client_internet, "client_lan": cfg.client_lan,
                 "client_isolation": cfg.client_isolation, "upstream": self.upstream,
+                "client_limit": self.client_limit,
                 "running": bool(self.hostapd and self.hostapd.running()),
                 "started_at": self.started_at, "error": self.error,
             },
