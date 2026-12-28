@@ -329,6 +329,10 @@ dialog { border: 0; border-radius: 24px; padding: 24px; width: min(480px, calc(1
 #wizard .password-field { margin-top: 16px; }
 #wizard .password-field label { margin: 0; }
 #wizard .adapter-select label { margin: 0; }
+.mode-choice { display: flex; align-items: flex-start; gap: 16px; padding: 12px 0; cursor: pointer; }
+#wizard .mode-choice { margin: 0; }
+.mode-choice input { flex: none; margin-top: 2px; }
+.mode-choice .hint { display: block; margin-top: 2px; }
 #wizard-restore { margin: 16px 0 0 -16px; }
 #wizard-back { margin-right: auto; }
 #wizard-summary { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }

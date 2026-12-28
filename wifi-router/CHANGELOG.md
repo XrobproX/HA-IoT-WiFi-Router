@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.4.1] Network mode in the setup assistant
+
+- The setup assistant asks for the network mode: router or bridge, with the addresses
+  for the Wi-Fi devices in bridge mode.
+
 ## [2.4.0] Setup assistant
 
 - A setup assistant leads through the adapter, the Wi-Fi and the access of the

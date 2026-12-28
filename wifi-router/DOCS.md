@@ -40,8 +40,8 @@ For the first setup, see the [Quick start](https://github.com/XrobproX/HA-IoT-Wi
 1. Add this repository to Home Assistant (see the [main page](https://github.com/XrobproX/HA-IoT-WiFi-Router#quick-start)),
    and install the **Wi-Fi Router** app.
 2. Open the app's web UI. The setup assistant opens by itself: choose the adapter, the
-   Wi-Fi name and password, and what the devices may reach, then select **Apply and
-   test**. Keep the settings only after the access point starts successfully.
+   Wi-Fi name and password, the [network mode](#modes) and what the devices may reach,
+   then select **Apply and test**. Keep the settings only after the access point starts successfully.
 
    The assistant opens until settings are saved for the first time, and at any time
    with **Start** on the **System** page. It changes nothing before **Apply and test**,

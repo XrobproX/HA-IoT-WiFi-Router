@@ -370,7 +370,7 @@
     <form id="wizard-form" novalidate>
       <h2 id="wizard-title" tabindex="-1" autofocus data-i18n="wizard">Setup assistant</h2>
       <p class="sub" id="wizard-progress" role="status"></p>
-      <progress id="wizard-bar" max="5" aria-hidden="true"></progress>
+      <progress id="wizard-bar" max="6" aria-hidden="true"></progress>
       <div data-step="adapter">
         <p data-i18n="adapterHint"></p>
         <div class="adapter-select">
@@ -395,8 +395,22 @@
         <p class="hint" data-i18n="wizardBandHint"></p>
         <label id="wizard-country"><span data-i18n="country">Country code</span><select name="country_select"></select></label>
       </div>
+      <div data-step="mode">
+        <label class="mode-choice"><input type="radio" name="mode" value="router">
+          <span><span data-i18n="wizardRouter"></span><span class="hint" data-i18n="wizardRouterHint"></span></span></label>
+        <label class="mode-choice"><input type="radio" name="mode" value="bridge">
+          <span><span data-i18n="wizardBridge"></span><span class="hint" data-i18n="wizardBridgeHint"></span></span></label>
+        <div id="wizard-range" hidden>
+          <label><span data-i18n="dhcpStart">DHCP start</span>
+            <input name="dhcp_start" inputmode="text" autocomplete="off"></label>
+          <label><span data-i18n="dhcpEnd">DHCP end</span>
+            <input name="dhcp_end" inputmode="text" autocomplete="off"></label>
+          <p class="hint" data-i18n="wizardRangeHint"></p>
+        </div>
+      </div>
       <div data-step="access">
         <p data-i18n="accessHint"></p>
+        <p class="hint" id="wizard-bridge-access" data-i18n="wizardBridgeAccess" hidden></p>
         <label class="check-row"><input name="client_internet" type="checkbox">
           <span><span data-i18n="allowInternet"></span><span class="hint" data-help="client_internet"></span></span></label>
         <label class="check-row"><input name="client_lan" type="checkbox">
@@ -406,6 +420,7 @@
       </div>
       <div data-step="summary">
         <dl id="wizard-summary"></dl>
+        <p class="hint" id="wizard-reserved" hidden></p>
         <p class="hint" id="wizard-apply-hint"></p>
       </div>
       <div data-step="test">
