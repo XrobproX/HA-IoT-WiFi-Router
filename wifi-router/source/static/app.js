@@ -76,7 +76,6 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4 address",
     servicePort: "Port",
     serviceInvalid: "Enter an IPv4 address and a port from 1 to 65535, or leave both empty.",
-    restrictDnsHint: "Devices without internet automatically get local DNS only, so they can't send data out through DNS either.",
     notChecked: "Not checked yet.",
     runDiagnostics: "Run diagnostics",
     noHaDnsChange: "Diagnostics do not change Home Assistant's DNS configuration.",
@@ -324,7 +323,6 @@ const TRANSLATIONS = {
     serviceAddress: "IPv4-Adresse",
     servicePort: "Port",
     serviceInvalid: "Gib eine IPv4-Adresse und einen Port von 1 bis 65535 ein oder lass beide Felder leer.",
-    restrictDnsHint: "Geräte ohne Internet erhalten automatisch nur lokales DNS und können so auch darüber keine Daten nach außen senden.",
     notChecked: "Noch nicht geprüft.",
     runDiagnostics: "Diagnose starten",
     noHaDnsChange: "Die Diagnose ändert die DNS-Konfiguration von Home Assistant nicht.",
@@ -1609,7 +1607,6 @@ function renderDns() {
     : t("notChecked");
   $("lan-dns-status").className = lan?.status === "running" ? "ok"
     : !lan || lan.status === "not_configured" ? "" : "bad";
-  $("restrict-dns-hint").hidden = state?.ap?.mode === "bridge";
   $("restrict-dns-error").textContent = dnsRuntime?.restricted?.error || "";
   $("restrict-dns-error").hidden = !dnsRuntime?.restricted?.error;
   if (dnsRuntime && !diagnosticDirty) {
