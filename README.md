@@ -92,4 +92,5 @@ tab in Home Assistant.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Based on [hassio-addons](https://github.com/joaofl/hassio-addons) by
+João Loureiro.
