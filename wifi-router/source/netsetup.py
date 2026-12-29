@@ -73,6 +73,36 @@ CLIENT_LIMITS = {
 }
 
 
+# The chips of common USB adapters, by driver
+USB_CHIPS = {
+    "rtw88_8822bu": "RTL8812BU", "rtw88_8812au": "RTL8812AU", "rtw88_8814au": "RTL8814AU",
+    "mt76x0u": "MT7610U", "mt76x2u": "MT7612U", "mt7921u": "MT7921AU", "mt7925u": "MT7925",
+    "ath9k_htc": "AR9271",
+}
+# Until this kernel, the access point of Realtek USB adapters can go silent: nothing
+# is received and no device can connect. Home Assistant OS has it since 19.0.
+RTW88_USB_FIXED = (6, 18, 64)
+
+
+def _device_link(name, link):
+    try:
+        return os.path.basename(os.readlink(f"/sys/class/net/{name}/device/{link}"))
+    except OSError:
+        return None
+
+
+def adapter_details(name):
+    """What the adapter is ("usb", "builtin" or None), its chip if known, and
+    whether its driver is known to fail as an access point on this kernel."""
+    driver = _device_link(name, "driver") or ""
+    kind = {"usb": "usb", "sdio": "builtin", "pci": "builtin"}.get(
+        _device_link(name, "subsystem"))
+    kernel = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", os.uname().release)
+    unreliable = bool(re.fullmatch(r"rtw88_\w+u", driver) and kernel
+                      and tuple(int(n or 0) for n in kernel.groups()) < RTW88_USB_FIXED)
+    return {"kind": kind, "chip": USB_CHIPS.get(driver), "unreliable": unreliable}
+
+
 def client_limit(name):
     """{"count", "exact"} of the devices the adapter can serve at once, or None
     if unknown."""
@@ -87,9 +117,8 @@ def client_limit(name):
     except (OSError, RuntimeError) as err:
         log.debug("Client limit of %s: %s", name, err)
     device = f"/sys/class/net/{name}/device"
-    try:
-        driver = os.path.basename(os.readlink(f"{device}/driver"))
-    except OSError:
+    driver = _device_link(name, "driver")
+    if not driver:
         return None
     try:
         with open(f"{device}/device") as file:
@@ -202,6 +231,7 @@ def wifi_adapter_statuses(configured_interface="", tested_interface="", usable_i
             "availability_reason": availability_reason,
             "host_connection_risk": bool(risk_reasons),
             "host_connection_reasons": risk_reasons,
+            **adapter_details(name),
         })
 
     if configured_interface and configured_interface not in detected:
@@ -217,6 +247,7 @@ def wifi_adapter_statuses(configured_interface="", tested_interface="", usable_i
             "availability_reason": "interface_not_detected",
             "host_connection_risk": False,
             "host_connection_reasons": [],
+            "kind": None, "chip": None, "unreliable": False,
         })
     return {"interfaces": interfaces, "error": inspection_error}
 

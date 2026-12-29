@@ -454,12 +454,14 @@ class TestAdapterInspection(unittest.TestCase):
             "availability_status": "unavailable",
             "availability_reason": "interface_not_detected",
             "host_connection_risk": False, "host_connection_reasons": [],
+            "kind": None, "chip": None, "unreliable": False,
         }, {
             "name": "wlan1", "recognized": True, "ap_mode_supported": True,
             "support_error": None, "tested": False, "usable": False, "available": True,
             "availability_status": "available",
             "availability_reason": None,
             "host_connection_risk": False, "host_connection_reasons": [],
+            "kind": None, "chip": None, "unreliable": False,
         }])
         self.assertTrue(all(command[:2] != ["ip", "link"] for command in commands))
 
@@ -692,6 +694,12 @@ class TestRouterManager(unittest.TestCase):
         def supervise(self):
             pass
 
+        def expected(self):
+            return set()
+
+        def missing(self, macs):
+            return sorted(macs)
+
     def test_valid_country_required_before_applying(self):
         with tempfile.TemporaryDirectory() as directory:
             store = router_settings.RouterSettingsStore(
@@ -784,6 +792,11 @@ class TestRouterManager(unittest.TestCase):
                 after_restart = router_settings.RouterSettingsStore(
                     store.path, TestRouterSettingsStore().legacy_options())
                 self.assertEqual(after_restart.get()["ssid"], "IoT")
+                with self.assertRaisesRegex(ValueError, "awaiting"):
+                    manager.restart()
+                manager.pending["connected"] = {"aa", "bb"}
+                self.assertEqual(manager.settings_state()["transaction"]["devices"],
+                                 {"before": 2, "back": 0, "missing": ["aa", "bb"]})
                 manager.pending["deadline"] = time.monotonic() - 1
                 manager.supervise()
             self.assertIsNone(manager.pending)
@@ -821,6 +834,18 @@ class TestRouterManager(unittest.TestCase):
                 config.parse(store.get()), store, data_dir=directory, run_dir=directory)
             manager.start()
             yield manager
+
+    def test_restart(self):
+        with self.running_manager() as manager:
+            manager.router.silent = True
+            before = manager.router
+            self.assertEqual(manager.restart(), {"ok": True})
+            self.assertIsNot(manager.router, before)
+            self.assertFalse(manager.router.silent)
+            with unittest.mock.patch.object(Router, "start", side_effect=RuntimeError("gone")):
+                with self.assertRaisesRegex(RuntimeError, "Could not restart the Wi-Fi: gone"):
+                    manager.restart()
+            self.assertEqual(manager.router.error, "gone")
 
     @staticmethod
     def contents(manager):
@@ -1646,6 +1671,23 @@ class TestFirewall(unittest.TestCase):
 
 
 class TestNetsetup(unittest.TestCase):
+    def test_adapter_details(self):
+        def details(driver, bus, kernel):
+            links = {"driver": driver, "subsystem": bus}
+            with unittest.mock.patch("os.readlink", lambda path: links[path.split("/")[-1]]), \
+                    unittest.mock.patch("os.uname", return_value=unittest.mock.Mock(
+                        release=kernel)):
+                return netsetup.adapter_details("wlan1")
+
+        stick = {"kind": "usb", "chip": "RTL8812BU"}
+        for kernel, unreliable in (("6.18.59-haos-raspi", True), ("6.12.90", True),
+                                   ("6.18.64-haos", False), ("6.19.0", False), ("7.0", False)):
+            self.assertEqual(details("rtw88_8822bu", "usb", kernel),
+                             {**stick, "unreliable": unreliable})
+        self.assertEqual(details("brcmfmac", "sdio", "6.18.59"),
+                         {"kind": "builtin", "chip": None, "unreliable": False})
+        self.assertFalse(details("rtw88_8822be", "pci", "6.18.59")["unreliable"])
+
     def test_client_limit(self):
         def limit(phy_info="", driver=None, chip=None):
             outputs = {"dev": "Interface wlan0\n\twiphy 0\n", "phy": phy_info}
@@ -2193,6 +2235,38 @@ class TestRouterFirewall(unittest.TestCase):
 
 
 class TestRouterClientConfig(unittest.TestCase):
+    def test_notices_when_nothing_is_received(self):
+        macs = ["aa:00:00:00:00:01", "aa:00:00:00:00:02"]
+        with tempfile.TemporaryDirectory() as tmp, \
+                unittest.mock.patch("router.probe") as probe:
+            router = Router(cfg(), data_dir=tmp, run_dir=tmp)
+            router.ctrl = unittest.mock.Mock()
+            with open(router.paths["leases"], "w") as file:
+                file.write(f"0 {macs[0]} 192.168.50.101 lamp *\n")
+
+            def poll(*seconds):
+                router.ctrl.stations.return_value = {
+                    mac: {"inactive_msec": idle if idle is None else idle * 1000}
+                    for mac, idle in zip(macs, seconds)}
+                router.poll()
+                return router.silent, router.state()["counts"]["online"]
+
+            self.assertEqual(poll(0, 5), (False, 2))
+            probe.assert_not_called()
+            self.assertEqual(poll(25, 30), (False, 2))
+            probe.assert_called_once_with(["192.168.50.101"])
+            self.assertEqual(poll(3, 300), (False, 2))
+            self.assertEqual(poll(65, 90), (True, 0))
+            self.assertEqual(router.missing(router.expected()), ["lamp", macs[1]])
+            # hostapd removes them after a while
+            self.assertEqual(poll(), (True, 0))
+            self.assertEqual(poll(0), (False, 1))
+            # A single device that was turned off, all signed off, or not reported
+            self.assertEqual(poll(200), (False, 1))
+            self.assertEqual(poll(0, 0), (False, 2))
+            self.assertEqual(poll(), (False, 0))
+            self.assertEqual(poll(None, None), (False, 2))
+
     def test_forget_removes_dns_firewall_rules(self):
         with tempfile.TemporaryDirectory() as tmp:
             router = Router(cfg(), data_dir=tmp, run_dir=tmp)

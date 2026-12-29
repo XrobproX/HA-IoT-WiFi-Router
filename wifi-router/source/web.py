@@ -27,7 +27,7 @@ BODY_LIMIT = 64 * 1024
 # With all the devices and their rules
 BACKUP_BODY_LIMIT = 4 * 1024 * 1024
 # What users who aren't administrators get of /api/state
-VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan")
+VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan", "silent")
 VIEWER_HIDDEN_CLIENT_FIELDS = ("dns", "dns_rules")
 
 
@@ -215,6 +215,13 @@ class Handler(BaseHTTPRequestHandler):
                 else:
                     result = self.router.rollback_settings(body["transaction_id"])
                 return self._send(200, result)
+            except ValueError as err:
+                return self._send(400, {"error": str(err)})
+            except (OSError, RuntimeError) as err:
+                return self._send(503, {"error": str(err)})
+        if path == "/api/restart":
+            try:
+                return self._send(200, self.router.restart())
             except ValueError as err:
                 return self._send(400, {"error": str(err)})
             except (OSError, RuntimeError) as err:
