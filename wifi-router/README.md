@@ -62,12 +62,6 @@ Common questions:
 - **Sensors in Home Assistant?** Install the Mosquitto broker app.
 - **The web UI** opens through Home Assistant, not at the gateway address.
 
-## Upgrading
-
-- **From a version before 2.1.0:** update the Supervisor to 2026.11.0 or newer first.
-- **From a version before 2.0.0:** the app options are no longer imported. Record your
-  settings before updating, and set up the router and DNS again.
-
 ## Documentation
 
 The [extended documentation](https://github.com/XrobproX/HA-IoT-WiFi-Router/blob/master/wifi-router/DOCS.md) explains the network modes, DNS rewrites, backups
