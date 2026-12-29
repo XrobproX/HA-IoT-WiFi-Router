@@ -6,16 +6,14 @@
 
 ## Features
 
-| Feature | What it does |
-|---|---|
-| 📶 **Wi-Fi of its own** | For your smart home devices, with the built-in Wi-Fi of the host or a USB adapter |
-| 🔒 **Internet only if you allow it** | Internet and LAN access are blocked by default. Allow internet per device or for all |
-| 📋 **All devices at a glance** | Name, address, signal and traffic. Block a device with one switch |
-| 📌 **Fixed addresses** | Reserve an IP address for a device |
-| 🌐 **DNS rewrites** | Send a domain to a local address, for one device or all |
-| 🪄 **Setup assistant** | Leads through the first setup. New settings are undone if you don't confirm them |
-| 🔌 **Watches the adapter** | Says when it fails or is unplugged, and starts again when it is back |
-| 💾 **Backup** | All settings in one file. Choose what to restore |
+- 📶 **Wi-Fi of its own:** For your smart home devices, with the built-in Wi-Fi of the host or a USB adapter.
+- 🔒 **Internet only if you allow it:** Internet and LAN access are blocked by default. Allow internet per device or for all.
+- 📋 **All devices at a glance:** Name, address, signal and traffic. Block a device with one switch.
+- 📌 **Fixed addresses:** Reserve an IP address for a device.
+- 🌐 **DNS rewrites:** Send a domain to a local address, for one device or all.
+- 🪄 **Setup assistant:** Leads through the first setup. New settings are undone if you don't confirm them.
+- 🔌 **Watches the adapter:** Says when it fails or is unplugged, and starts again when it is back.
+- 💾 **Backup:** All settings in one file. Choose what to restore.
 
 ## Before you start
 
@@ -44,14 +42,16 @@ You can open the assistant again at any time on the **System** page.
 
 ## Good to know
 
-| Setting | Default |
-|---|---|
-| **Network** | `192.168.50.0/24`, separate from your LAN (router mode) |
-| **Gateway and DNS** | `192.168.50.1` |
-| **Device addresses** | `192.168.50.100` to `192.168.50.200` |
-| **Wi-Fi** | 2.4 GHz, automatic channel, random password |
-| **Country** | From Home Assistant's general settings |
-| **Internet and LAN access** | Blocked. Home Assistant and its apps can be reached |
+The defaults:
+
+- **Network:** `192.168.50.0/24`, separate from your LAN (router mode).
+- **Gateway and DNS:** `192.168.50.1`.
+- **Device addresses:** `192.168.50.100` to `192.168.50.200`.
+- **Wi-Fi:** 2.4 GHz, automatic channel, random password.
+- **Country:** From Home Assistant's general settings.
+- **Internet and LAN access:** Blocked. Home Assistant and its apps can be reached.
+
+Common questions:
 
 - **The network overlaps yours?** Set another access point address on the **Network** page.
 - **Devices shouldn't reach each other?** Turn on **Isolate Wi-Fi clients** under
