@@ -1,71 +1,74 @@
 # Wi-Fi Router
 
-Create a separate Wi-Fi network for your IoT devices using a Home Assistant
-host and manage connected devices from its web UI.
+**A separate Wi-Fi for your smart home devices, right from Home Assistant.**
+
+![The Devices page](https://raw.githubusercontent.com/XrobproX/HA-IoT-WiFi-Router/master/wifi-router/resources/screenshot.png)
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| 📶 **Wi-Fi of its own** | For your smart home devices, with the built-in Wi-Fi of the host or a USB adapter |
+| 🔒 **Internet only if you allow it** | Internet and LAN access are blocked by default. Allow internet per device or for all |
+| 📋 **All devices at a glance** | Name, address, signal and traffic. Block a device with one switch |
+| 📌 **Fixed addresses** | Reserve an IP address for a device |
+| 🌐 **DNS rewrites** | Send a domain to a local address, for one device or all |
+| 🪄 **Setup assistant** | Leads through the first setup. New settings are undone if you don't confirm them |
+| 🔌 **Watches the adapter** | Says when it fails or is unplugged, and starts again when it is back |
+| 💾 **Backup** | All settings in one file. Choose what to restore |
 
 ## Before you start
 
-- Home Assistant OS and a Wi-Fi adapter supported as an access point are needed.
-  The adapter cannot simultaneously connect Home Assistant to another Wi-Fi
-  network; use a separate adapter or another connection for Home Assistant.
-- Changing settings needs Home Assistant Supervisor 2026.11.0 or newer. With an
-  older version, even administrators only see the device list.
-- Stop any other access point app using that adapter.
-- In the default router mode, the IoT network uses `192.168.50.0/24`. It must
-  not overlap your existing LAN or another network on the host.
+- **Home Assistant OS**, with **Supervisor 2026.11.0 or newer**. With an older version,
+  even administrators only see the device list.
+- **A Wi-Fi adapter that supports access point mode.** It can't connect Home Assistant
+  to another Wi-Fi network at the same time: use a cable or another adapter for that.
+- **No other access point app** that uses the same adapter.
 
 ## Quick start
 
-1. Add this repository in Home Assistant under **Settings → Apps → Install
-   app → ⋮ → Repositories**:
+1. **Add the repository.** Add this URL under **Settings → Apps → Install app → ⋮ →
+   Repositories**:
 
    ```text
    https://github.com/XrobproX/HA-IoT-WiFi-Router
    ```
 
-   Install **Wi-Fi Router** from the app store.
-2. Start the app and open its web UI. The setup assistant opens by itself: choose the
-   Wi-Fi adapter, the name and password, and what the devices may reach, then select
-   **Apply and test**. You can open it again on the **System** page.
-   New installations receive a random persistent Wi-Fi password if none is set.
-   The Wi-Fi country comes from Home Assistant's general settings; select it on the
-   page if none is set there.
-3. Keep router mode for a separate network. Choose a band supported by your
-   adapter; the default is 2.4 GHz. The channel is selected automatically; optionally
-   select your Zigbee channel to reduce overlap on 2.4 GHz.
-4. If `192.168.50.0/24` overlaps an existing network, change the access point
-   address and netmask on the **Network** page. Confirm the new settings after
-   the access point starts. The app automatically restores the previous
-   settings if they are not confirmed within two minutes.
-5. Connect an IoT device to the new Wi-Fi and check that it appears in the
-   device list. If no adapter is available, connect one and search again on
-   the **Wi-Fi** page, without restarting the app.
+2. **Install Wi-Fi Router** from the app store, start it and open its web UI.
+3. **Follow the setup assistant.** Choose the adapter, the Wi-Fi name and password, the
+   network mode and what the devices may reach, then select **Apply and test**.
+4. **Keep the settings** within two minutes. Otherwise, the previous ones come back.
+5. **Connect a device** to the new Wi-Fi. It appears in the device list.
 
-The **System** page saves the devices, DNS and router settings in one backup file,
-and lets you choose what to restore from it.
+You can open the assistant again at any time on the **System** page.
 
-**Upgrading from a version before 2.1.0:** update the Supervisor to 2026.11.0 or
-newer first (see above).
+## Good to know
 
-**Upgrading from a version before 2.0.0:** App options are no longer imported. Back up or
-record your settings before updating; installations without web-managed router
-or DNS settings will need to configure them again.
+| Setting | Default |
+|---|---|
+| **Network** | `192.168.50.0/24`, separate from your LAN (router mode) |
+| **Gateway and DNS** | `192.168.50.1` |
+| **Device addresses** | `192.168.50.100` to `192.168.50.200` |
+| **Wi-Fi** | 2.4 GHz, automatic channel, random password |
+| **Country** | From Home Assistant's general settings |
+| **Internet and LAN access** | Blocked. Home Assistant and its apps can be reached |
 
-By default, the gateway and DNS address is `192.168.50.1`; addresses are
-assigned from `192.168.50.100` to `192.168.50.200`. Internet and LAN access
-from IoT devices are blocked by default. Allow them for all devices under
-**Access** on the **Network** page; internet access can also be set per device.
-Devices can still reach Home Assistant and its apps.
-IoT devices can reach each other by default; turn on **Isolate Wi-Fi clients**
-under **Access** to prevent it. Reaching IoT devices from the LAN in router mode requires a
-[static route](https://github.com/XrobproX/HA-IoT-WiFi-Router/blob/master/wifi-router/DOCS.md#router-default).
+- **The network overlaps yours?** Set another access point address on the **Network** page.
+- **Devices shouldn't reach each other?** Turn on **Isolate Wi-Fi clients** under
+  **Access** on the **Network** page.
+- **Reach the devices from your LAN?** In router mode, that needs a
+  [static route](https://github.com/XrobproX/HA-IoT-WiFi-Router/blob/master/wifi-router/DOCS.md#router-default).
+- **Zigbee nearby?** Select its channel on the **Wi-Fi** page to reduce overlap on 2.4 GHz.
+- **Sensors in Home Assistant?** Install the Mosquitto broker app.
+- **The web UI** opens through Home Assistant, not at the gateway address.
 
-The web UI opens through Home Assistant, not by visiting the gateway address.
-For optional Home Assistant entities, install the Mosquitto broker app.
+## Upgrading
 
-## Extended documentation
+- **From a version before 2.1.0:** update the Supervisor to 2026.11.0 or newer first.
+- **From a version before 2.0.0:** the app options are no longer imported. Record your
+  settings before updating, and set up the router and DNS again.
 
-See the [extended documentation](https://github.com/XrobproX/HA-IoT-WiFi-Router/blob/master/wifi-router/DOCS.md)
-for router and bridge modes, channel selection, DNS rewrites, backups, access
-control and troubleshooting. In Home Assistant, it is also available on the
-app's **Documentation** tab.
+## Documentation
+
+The [extended documentation](https://github.com/XrobproX/HA-IoT-WiFi-Router/blob/master/wifi-router/DOCS.md) explains the network modes, DNS rewrites, backups
+and troubleshooting. You also find it on the app's **Documentation** tab in Home Assistant.
