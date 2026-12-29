@@ -252,6 +252,26 @@ def wifi_adapter_statuses(configured_interface="", tested_interface="", usable_i
     return {"interfaces": interfaces, "error": inspection_error}
 
 
+def interface_index(name):
+    """The number of the interface, None without it. Another one than before
+    means that the adapter was reconnected: its setup is gone."""
+    try:
+        with open(f"/sys/class/net/{name}/ifindex") as file:
+            return int(file.read())
+    except (OSError, ValueError):
+        return None
+
+
+def adapter_id(name):
+    """The adapter's own MAC address: the same in any USB port, unlike the
+    interface's name. NetworkManager may have set another one for scanning."""
+    try:
+        link = json.loads(run(["ip", "-j", "link", "show", "dev", name]).stdout)[0]
+    except (OSError, ValueError, IndexError):
+        return None
+    return link.get("permaddr") or link.get("address")
+
+
 def check_interface(name):
     available = wifi_interfaces()
     if name not in available:

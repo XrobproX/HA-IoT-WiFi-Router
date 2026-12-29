@@ -835,6 +835,60 @@ class TestRouterManager(unittest.TestCase):
             manager.start()
             yield manager
 
+    def test_follows_a_reconnected_adapter(self):
+        adapters = {"wlan0": (3, "aa"), "wlan1": (4, "bb")}
+        with self.running_manager() as manager, \
+                unittest.mock.patch.object(Router, "poll", lambda _self: None), \
+                unittest.mock.patch("netsetup.interface_index",
+                                    lambda name: adapters.get(name, (None,))[0]), \
+                unittest.mock.patch("netsetup.adapter_id", lambda name: adapters[name][1]), \
+                unittest.mock.patch("netsetup.wifi_interfaces", lambda: sorted(adapters)):
+            first = manager.router
+            first.adapter_index = 3
+            manager.poll()
+            self.assertIs(manager.router, first)
+
+            # Unplugged, and back in the same port
+            del adapters["wlan0"]
+            manager.poll()
+            self.assertTrue(manager.state()["ap"]["adapter_missing"])
+            self.assertFalse(manager.state()["ap"]["running"])
+            adapters["wlan0"] = (5, "aa")
+            with unittest.mock.patch.object(Router, "start", side_effect=RuntimeError("busy")):
+                manager.poll()
+            self.assertIsNone(manager.router.hostapd)
+            manager.poll()
+            self.assertIsNone(manager.router.hostapd)
+            manager._reconnect_at = 0
+            manager.poll()
+            self.assertIsNotNone(manager.router.hostapd)
+            self.assertFalse(manager.state()["ap"]["adapter_missing"])
+
+            # Reconnected between two looks
+            second = manager.router
+            second.adapter_index = 5
+            adapters["wlan0"] = (6, "aa")
+            manager.poll()
+            self.assertIsNot(manager.router, second)
+            manager.router.adapter_index = 6
+            manager.poll()
+
+            # In another port, where it has another name; after a restart of the app
+            del adapters["wlan0"]
+            manager._adapter = manager._load_adapter()
+            adapters["wlx"] = (7, "aa")
+            manager.poll()
+            self.assertEqual(manager.router.cfg.interface, "wlx")
+            self.assertEqual(manager.settings_store.get()["interface"], "wlx")
+            self.assertIsNotNone(manager.router.hostapd)
+
+            # During the test of new settings, the previous ones come back
+            manager.pending = {"previous": manager.settings_store.get(), "was_running": True}
+            del adapters["wlx"]
+            manager.poll()
+            self.assertIsNone(manager.pending)
+            self.assertIn("was disconnected", manager.router.error)
+
     def test_restart(self):
         with self.running_manager() as manager:
             manager.router.silent = True
@@ -1671,6 +1725,14 @@ class TestFirewall(unittest.TestCase):
 
 
 class TestNetsetup(unittest.TestCase):
+    def test_adapter_id_is_the_permanent_address(self):
+        for output, expected in (('[{"address":"aa"}]', "aa"), ("", None), ("[]", None),
+                                 ('[{"address":"aa","permaddr":"bb"}]', "bb")):
+            with unittest.mock.patch("netsetup.run", return_value=unittest.mock.Mock(
+                    stdout=output)):
+                self.assertEqual(netsetup.adapter_id("wlan1"), expected)
+        self.assertIsNone(netsetup.interface_index("does-not-exist"))
+
     def test_adapter_details(self):
         def details(driver, bus, kernel):
             links = {"driver": driver, "subsystem": bus}

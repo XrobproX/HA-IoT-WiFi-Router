@@ -278,11 +278,13 @@ const TRANSLATIONS = {
     adapterSuitable: "Suitable",
     adapterSuitableText: "It can broadcast a Wi-Fi of its own.",
     adapterLimited: "Limited",
-    adapterLimitedText: "Its Wi-Fi can fail with your version of Home Assistant OS. This is probably fixed from version 19.0.",
+    adapterLimitedText: "It works, but can fail with your version of Home Assistant OS. A USB 2 port may help, and version 19.0 probably fixes it.",
     adapterUsb: "USB stick",
     adapterBuiltin: "Built-in Wi-Fi",
     adapterSilent: "The Wi-Fi has probably failed: nothing is received from any device anymore.",
     adapterSilentHint: "Or all devices were turned off at once. If a restart doesn't help, unplug and reconnect the USB stick, or choose another adapter on the Wi-Fi page. The cause may be in Home Assistant under Settings → System → Logs → Host.",
+    adapterGone: "The Wi-Fi adapter isn't connected.",
+    adapterGoneHint: "Connect it again: the Wi-Fi then starts by itself. Or choose another adapter on the Wi-Fi page.",
     restartWifi: "Restart Wi-Fi",
     restartingWifi: "Restarting …",
     wifiRestarted: "Wi-Fi restarted. The devices reconnect by themselves.",
@@ -565,11 +567,13 @@ const TRANSLATIONS = {
     adapterSuitable: "Geeignet",
     adapterSuitableText: "Er kann ein eigenes WLAN aussenden.",
     adapterLimited: "Eingeschränkt",
-    adapterLimitedText: "Mit deiner Version von Home Assistant OS kann dieses WLAN ausfallen. Ab Version 19.0 ist das voraussichtlich behoben.",
+    adapterLimitedText: "Funktioniert, kann mit deiner Version von Home Assistant OS aber ausfallen. Ein USB-2-Anschluss hilft eventuell, und Version 19.0 behebt es voraussichtlich.",
     adapterUsb: "USB-Stick",
     adapterBuiltin: "Internes WLAN",
     adapterSilent: "Das WLAN ist vermutlich ausgefallen: Von keinem Gerät kommt mehr etwas an.",
     adapterSilentHint: "Oder alle Geräte wurden gleichzeitig ausgeschaltet. Hilft ein Neustart nicht, steck den USB-Stick neu ein oder wähle auf der Seite WLAN einen anderen Adapter. Die Ursache steht eventuell in Home Assistant unter Einstellungen → System → Protokolle → Host.",
+    adapterGone: "Der WLAN-Adapter ist nicht angeschlossen.",
+    adapterGoneHint: "Steck ihn wieder ein, dann startet das WLAN von selbst. Oder wähle auf der Seite WLAN einen anderen Adapter.",
     restartWifi: "WLAN neu starten",
     restartingWifi: "Startet neu …",
     wifiRestarted: "WLAN neu gestartet. Die Geräte verbinden sich von selbst wieder.",
@@ -830,10 +834,12 @@ function render() {
     el("span", { text: ap.mode === "bridge"
       ? t("bridgedTo", { network: ap.network, upstream: ap.upstream }) : ap.address }),
     el("span", { text: `DHCP ${addressRange(ap.dhcp_range)}` }),
-    ap.started_at ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
+    ap.started_at && ap.running ? el("span", { text: `${t("up")} ${duration(state.now - ap.started_at)}` }) : null,
   ].filter(Boolean));
   showStatus(ap.running ? "running" : "stopped", ap.running ? "ok" : "bad");
-  $("error").hidden = !ap.error;
+  $("adapter-gone").hidden = !ap.adapter_missing;
+  $("adapter-gone-hint").hidden = !access?.admin;
+  $("error").hidden = !ap.error || Boolean(ap.adapter_missing);
   $("error").textContent = ap.error || "";
 
   const limit = ap.running && ap.client_limit;
@@ -1078,8 +1084,8 @@ function adapterState(adapter) {
   // While it is the access point, it has the app's own address
   if (adapter.host_connection_reasons.some((reason) => reason === "default_route"
       || (reason === "host_address" && !adapter.usable))) return ["adapterInUse", "bad"];
-  if (adapter.unreliable) return ["adapterLimited", "warn"];
   if (adapter.usable) return null;
+  if (adapter.unreliable) return ["adapterLimited", "warn"];
   return adapter.ap_mode_supported ? ["adapterSuitable", "ok"] : ["adapterUnknown", ""];
 }
 
