@@ -277,6 +277,17 @@ const TRANSLATIONS = {
     adapterInUseText: "Home Assistant may be connected to your network through it. If you use it here, that connection can drop.",
     adapterSuitable: "Suitable",
     adapterSuitableText: "It can broadcast a Wi-Fi of its own.",
+    adapterLimited: "Limited",
+    adapterLimitedText: "Its Wi-Fi can fail with your version of Home Assistant OS. This is probably fixed from version 19.0.",
+    adapterUsb: "USB stick",
+    adapterBuiltin: "Built-in Wi-Fi",
+    adapterSilent: "The Wi-Fi has probably failed: nothing is received from any device anymore.",
+    adapterSilentHint: "Or all devices were turned off at once. If a restart doesn't help, unplug and reconnect the USB stick, or choose another adapter on the Wi-Fi page. The cause may be in Home Assistant under Settings → System → Logs → Host.",
+    restartWifi: "Restart Wi-Fi",
+    restartingWifi: "Restarting …",
+    wifiRestarted: "Wi-Fi restarted. The devices reconnect by themselves.",
+    devicesBack: "{back} of {before} devices are connected again.",
+    devicesMissing: "Missing: {names}.",
     adapterUnknown: "Unclear",
     adapterUnknownText: "Whether it is suitable can't be checked. Just try it: if it fails, the previous settings come back.",
   },
@@ -553,6 +564,17 @@ const TRANSLATIONS = {
     adapterInUseText: "Home Assistant ist darüber vermutlich mit deinem Netzwerk verbunden. Nutzt du ihn hier, kann diese Verbindung abbrechen.",
     adapterSuitable: "Geeignet",
     adapterSuitableText: "Er kann ein eigenes WLAN aussenden.",
+    adapterLimited: "Eingeschränkt",
+    adapterLimitedText: "Mit deiner Version von Home Assistant OS kann dieses WLAN ausfallen. Ab Version 19.0 ist das voraussichtlich behoben.",
+    adapterUsb: "USB-Stick",
+    adapterBuiltin: "Internes WLAN",
+    adapterSilent: "Das WLAN ist vermutlich ausgefallen: Von keinem Gerät kommt mehr etwas an.",
+    adapterSilentHint: "Oder alle Geräte wurden gleichzeitig ausgeschaltet. Hilft ein Neustart nicht, steck den USB-Stick neu ein oder wähle auf der Seite WLAN einen anderen Adapter. Die Ursache steht eventuell in Home Assistant unter Einstellungen → System → Protokolle → Host.",
+    restartWifi: "WLAN neu starten",
+    restartingWifi: "Startet neu …",
+    wifiRestarted: "WLAN neu gestartet. Die Geräte verbinden sich von selbst wieder.",
+    devicesBack: "{back} von {before} Geräten sind wieder verbunden.",
+    devicesMissing: "Es fehlen: {names}.",
     adapterUnknown: "Unklar",
     adapterUnknownText: "Ob er geeignet ist, lässt sich nicht prüfen. Probiere ihn einfach aus: Klappt es nicht, gelten wieder die alten Einstellungen.",
   },
@@ -579,7 +601,7 @@ const THEME_VARIABLES = [
   "--ha-color-fill-primary-normal-resting", "--ha-color-fill-primary-normal-hover",
   "--ha-color-on-primary-normal", "--ha-color-fill-primary-loud-hover",
   "--ha-color-fill-danger-loud-resting", "--ha-color-on-danger-normal",
-  "--ha-color-on-success-normal", "--ha-card-border-radius", "--ha-font-family-body",
+  "--ha-color-on-success-normal", "--ha-color-on-warning-normal", "--ha-card-border-radius", "--ha-font-family-body",
 ];
 
 function applyTheme() {
@@ -822,7 +844,9 @@ function render() {
     ? [" ", el("small", { text: t(limit.exact ? "ofLimit" : "ofAboutLimit", { limit: limit.count }) })] : []));
   $("count-online").title = limited ? t("clientLimit") : "";
   $("count-online").classList.toggle("full", Boolean(limited && online >= limit.count - 1));
-  $("client-limit-note").hidden = !(limited && online === limit.count);
+  $("silent-note").hidden = !(ap.running && ap.silent);
+  $("silent-admin").hidden = !access?.admin || Boolean(settingsTransaction);
+  $("client-limit-note").hidden = !(limited && online === limit.count) || !$("silent-note").hidden;
   $("count-known").textContent = state.counts.known;
   $("count-blocked").textContent = state.counts.blocked;
   for (const [id, on] of [["policy-internet", ap.client_internet], ["policy-lan", ap.client_lan]]) {
@@ -1054,8 +1078,16 @@ function adapterState(adapter) {
   // While it is the access point, it has the app's own address
   if (adapter.host_connection_reasons.some((reason) => reason === "default_route"
       || (reason === "host_address" && !adapter.usable))) return ["adapterInUse", "bad"];
+  if (adapter.unreliable) return ["adapterLimited", "warn"];
   if (adapter.usable) return null;
   return adapter.ap_mode_supported ? ["adapterSuitable", "ok"] : ["adapterUnknown", ""];
+}
+
+// E.g. "USB stick RTL8812BU (wlan1)"
+function adapterName(name) {
+  const { kind, chip } = adapterInventory.find((adapter) => adapter.name === name) || {};
+  const label = [kind && t(kind === "usb" ? "adapterUsb" : "adapterBuiltin"), chip].filter(Boolean).join(" ");
+  return label ? `${label} (${name})` : name;
 }
 
 function renderAdapterStatus(select = $("setting-interface"), target = $("adapter-status")) {
@@ -1085,7 +1117,7 @@ function renderAdapters(result) {
       const status = adapterState(adapter);
       return el("option", {
         value: adapter.name,
-        text: status ? `${adapter.name} – ${t(status[0])}` : adapter.name,
+        text: [adapterName(adapter.name), status && t(status[0])].filter(Boolean).join(" – "),
         disabled: !adapter.available,
       });
     }));
@@ -1512,6 +1544,13 @@ function renderSettingsTransaction(result) {
     $("transaction-countdown").textContent = $("wizard-countdown").textContent = t("transactionSeconds", {
       seconds: settingsTransaction.seconds_remaining,
     });
+    const { before = 0, back = 0, missing = [] } = settingsTransaction.devices || {};
+    for (const id of ["transaction-devices", "wizard-devices"]) {
+      $(id).hidden = !before;
+      $(id).classList.toggle("missing", back < before);
+      $(id).textContent = [t("devicesBack", { back, before }),
+        missing.length ? t("devicesMissing", { names: missing.join(", ") }) : ""].filter(Boolean).join(" ");
+    }
     $("wizard-test").textContent = t("wizardTestText", { ssid: currentSettings.ssid });
     const { restores = [], adjusted = [] } = settingsTransaction;
     const notes = [];
@@ -2367,6 +2406,20 @@ for (const form of settingsForms()) {
 }
 $("confirm-settings").addEventListener("click", () => confirmRouterSettings(true));
 $("rollback-settings").addEventListener("click", () => confirmRouterSettings(false));
+$("restart-wifi").addEventListener("click", async () => {
+  const button = $("restart-wifi");
+  button.disabled = true;
+  button.textContent = t("restartingWifi");
+  try {
+    await api("POST", "api/restart", {});
+    toast(t("wifiRestarted"));
+  } catch (err) {
+    toast(err.message);
+  }
+  button.disabled = false;
+  button.textContent = t("restartWifi");
+  refresh();
+});
 $("search").addEventListener("input", () => state && render());
 // The setup assistant: opens by itself until router settings are saved for the
 // first time, which is when there is an adapter
@@ -2419,7 +2472,8 @@ function renderWizardMode() {
 function renderWizardAdapters(selected) {
   const suitable = (adapter) => ["adapterSuitable", undefined].includes(adapterState(adapter)?.[0]);
   if (!adapterInventory.some(({ name, available }) => name === selected && available)) {
-    selected = adapterInventory.find(suitable)?.name || "";
+    selected = (adapterInventory.find(suitable)
+      || adapterInventory.find((adapter) => adapterState(adapter)?.[0] === "adapterLimited"))?.name || "";
   }
   const field = $("wizard-form").elements.interface;
   field.replaceChildren(
@@ -2427,7 +2481,7 @@ function renderWizardAdapters(selected) {
     ...adapterInventory.map((adapter) => {
       const status = adapterState(adapter);
       return el("option", { value: adapter.name, disabled: !adapter.available,
-        text: status ? `${adapter.name} – ${t(status[0])}` : adapter.name });
+        text: [adapterName(adapter.name), status && t(status[0])].filter(Boolean).join(" – ") });
     }));
   field.value = selected;
   renderWizardAdapterStatus();
@@ -2512,7 +2566,7 @@ function renderWizardSummary() {
   const settings = wizardSettings();
   const allowed = (value) => t(value ? "allowed" : "blocked");
   $("wizard-summary").replaceChildren(...[
-    ["wifiAdapter", settings.interface],
+    ["wifiAdapter", adapterName(settings.interface)],
     ["ssidLabel", settings.ssid],
     ["band", `${settings.band} GHz`],
     ["country", countryName(settings.country_select.slice(0, 2))],

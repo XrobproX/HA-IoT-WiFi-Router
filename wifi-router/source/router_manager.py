@@ -102,6 +102,7 @@ class RouterManager:
                     "restore": "restore" in self.pending,
                     "restores": list(self.pending.get("restore", ())),
                     "adjusted": self.pending.get("adjusted", []),
+                    "devices": self._devices_back(),
                 }
             return {
                 "settings": (copy.deepcopy(self.pending["settings"]) if self.pending
@@ -110,6 +111,29 @@ class RouterManager:
                 "ap_running": bool(self.router.hostapd and self.router.hostapd.running()),
                 "error": self.router.error,
             }
+
+    def _devices_back(self):
+        """How many of the devices connected before the change are back."""
+        before = self.pending["connected"]
+        missing = self.router.missing(before)
+        return {"before": len(before), "back": len(before) - len(missing), "missing": missing}
+
+    def restart(self):
+        """Set up the access point again, e.g. after its adapter failed."""
+        with self.lock:
+            if self.pending:
+                raise ValueError("settings: a change is awaiting confirmation")
+            self.router.stop()
+            self.router = self._new_router(config.parse(self.settings_store.get()))
+            try:
+                self.start()
+            except (config.ConfigError, RuntimeError, OSError, ValueError) as err:
+                self.router.stop()
+                self.router.error = str(err)
+                raise RuntimeError(f"Could not restart the Wi-Fi: {err}") from err
+            finally:
+                self.on_change and self.on_change()
+            return {"ok": True}
 
     def apply_settings(self, request):
         if (not isinstance(request, dict)
@@ -164,6 +188,7 @@ class RouterManager:
 
             previous = self.settings_store.get()
             was_running = bool(self.router.started_at)
+            connected = self.router.expected() if was_running else set()
             candidate_router = self._new_router(candidate_cfg)
             self.router.stop()
             self.router = candidate_router
@@ -180,6 +205,7 @@ class RouterManager:
                 "settings": candidate,
                 "previous": previous,
                 "was_running": was_running,
+                "connected": connected,
                 "deadline": time.monotonic() + CONFIRMATION_SECONDS,
             }
             self.on_change and self.on_change()

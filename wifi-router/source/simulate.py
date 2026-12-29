@@ -87,7 +87,8 @@ class FakeRouter(Router):
     def poll(self):
         with self.lock:
             self._stations, self._leases = self.ctrl.stations(), LEASES
-            self.store.seen(self._stations, self._leases)
+            self._check_silence()
+            self.store.seen(self._connected(), self._leases)
 
     def state(self):
         self.poll()
@@ -123,7 +124,8 @@ def fake_adapters(configured="", tested="", usable=""):
         "tested": name == tested, "usable": name == usable, "available": True,
         "availability_status": "available", "availability_reason": None,
         "host_connection_risk": False, "host_connection_reasons": [],
-    } for name in ("wlan0", "wlan1")]}
+        "kind": kind, "chip": chip, "unreliable": chip == "RTL8812BU",
+    } for name, kind, chip in (("wlan0", "builtin", None), ("wlan1", "usb", "RTL8812BU"))]}
 
 
 def create_router(data_dir, new=False):

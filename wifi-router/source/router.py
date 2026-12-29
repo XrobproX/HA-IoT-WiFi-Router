@@ -4,6 +4,7 @@ the clients' settings."""
 import logging
 import os
 import signal
+import socket
 import subprocess
 import threading
 import time
@@ -63,7 +64,23 @@ class Process:
             self.proc.wait()
 
 
+def probe(addresses):
+    """Make the devices send something: they answer, at least the ARP request."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setblocking(False)
+        for address in addresses:
+            try:
+                sock.sendto(b"", (address, 9))
+            except OSError as err:
+                log.debug("Could not probe %s: %s", address, err)
+
+
 class Router:
+    # Without a sign of life from any device for this long, the adapter has
+    # probably failed. Idle devices are asked for one before.
+    PROBE_AFTER = 20
+    SILENT_AFTER = 60
+
     def __init__(self, cfg, data_dir="/data", run_dir="/run/wifi-router", on_change=None):
         self.cfg = cfg
         self.run_dir = run_dir
@@ -111,6 +128,8 @@ class Router:
         self._stations = {}
         self._leases = {}
         self._clients = []
+        self.silent = False
+        self._heard = set()
 
     # Setup
 
@@ -603,14 +622,46 @@ class Router:
             leases = {}
         with self.lock:
             self._stations, self._leases = stations, leases
-            self.store.seen(stations, leases)
+            idle = self._check_silence()
+            self.store.seen(self._connected(), leases)
+        if idle >= self.PROBE_AFTER:
+            probe([leases[mac]["ip"] for mac in stations if mac in leases])
+
+    def _check_silence(self):
+        """Notice an adapter that stopped receiving: hostapd keeps running then,
+        and lists the devices as connected for minutes. Returns the seconds since
+        the last sign of life; 0 if the driver doesn't report it."""
+        idle = min(((sta.get("inactive_msec") or 0) / 1000
+                    for sta in self._stations.values()), default=0)
+        if self._stations and idle < self.SILENT_AFTER:
+            self._heard, self.silent = set(self._stations), False
+        elif self._stations and len(self._heard) > 1 and not self.silent:
+            # A single device may just have been turned off
+            self.silent = True
+            log.warning("Nothing received from any device anymore: the Wi-Fi adapter %s has "
+                        "probably failed. The host's log may show why.", self.cfg.interface)
+        return idle
+
+    def _connected(self):
+        return {} if self.silent else self._stations
+
+    def expected(self):
+        """The MAC addresses of the devices connected now, or before the adapter failed."""
+        return set(self._heard if self.silent else self._stations)
+
+    def missing(self, macs):
+        """The names of those of the devices that aren't connected."""
+        with self.lock:
+            return [self.store.get(mac)["name"] or self._leases.get(mac, {}).get("hostname")
+                    or self.store.get(mac).get("hostname") or mac
+                    for mac in sorted(set(macs) - set(self._connected()))]
 
     def clients(self):
         """The clients as of the last poll. Never waits for hostapd: while the
         lock is held for a longer change, returns the previous result."""
         if self.lock.acquire(timeout=0.2):
             try:
-                self._clients = self.store.merged(self._stations, self._leases)
+                self._clients = self.store.merged(self._connected(), self._leases)
             finally:
                 self.lock.release()
         return self._clients
@@ -628,6 +679,7 @@ class Router:
                 "client_internet": cfg.client_internet, "client_lan": cfg.client_lan,
                 "client_isolation": cfg.client_isolation, "upstream": self.upstream,
                 "client_limit": self.client_limit,
+                "silent": self.silent,
                 "running": bool(self.hostapd and self.hostapd.running()),
                 "started_at": self.started_at, "error": self.error,
             },

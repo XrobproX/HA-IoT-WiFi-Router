@@ -201,8 +201,12 @@ generated options, so that they can override them.
 If no adapter is selected or detected, the web UI remains available and the
 access point stays stopped until a valid adapter is selected and a confirmed
 start succeeds. A detected adapter whose AP mode cannot be checked is shown as
-**Unclear**, not as suitable. Successful operation is reported only after a
-confirmed hostapd start; the UI does not claim that every client can connect.
+**Unclear**, not as suitable. **Limited** means that the driver is known to fail as an
+access point with the current version of the system: this affects Realtek USB adapters
+such as the RTL8812BU before Linux 6.18.64. They can still be selected. Successful operation is reported only after a
+confirmed hostapd start; the UI does not claim that every client can connect. While
+the new settings await confirmation, it shows how many of the devices connected
+before are back, and which are missing.
 
 Setting details, by their names in the settings file:
 
@@ -296,7 +300,13 @@ can be restored too.
   serves only about 7 devices at once, a limit of its firmware. The **Devices** page
   shows how many are connected, and the limit if it is known for the adapter. A USB
   adapter that supports access point mode can serve more, depending on its chip.
-  The log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
+- **The Wi-Fi has probably failed**: nothing was received from any device for a minute,
+  though the access point still runs. Usually the adapter or its driver hangs. Choose
+  **Restart Wi-Fi**; if that doesn't help, reconnect the adapter or choose another one.
+  The log of the host (**Settings → System → Logs → Host**) may show the cause: search
+  for the name of the adapter or its driver, e.g. `rtw88`. The message also appears when
+  all devices are turned off at once, and not if only one was connected.
+- **More details**: the log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
   hostapd does.
 
 ## DNS rewrite

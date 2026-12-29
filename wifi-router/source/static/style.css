@@ -32,6 +32,7 @@
   --ha-color-fill-danger-loud-resting: #dc3146;
   --ha-color-on-danger-normal: #b30532;
   --ha-color-on-success-normal: #036730;
+  --ha-color-on-warning-normal: #9d3800;
   --ha-card-border-radius: 12px;
   --ha-font-family-body: Roboto, Noto, sans-serif;
 
@@ -60,6 +61,7 @@
     --ha-color-fill-danger-loud-resting: #b30532;
     --ha-color-on-danger-normal: #f3676c;
     --ha-color-on-success-normal: #00ac49;
+    --ha-color-on-warning-normal: #f36d00;
   }
 }
 
@@ -137,6 +139,7 @@ body:is(:has(#network-page:not([hidden])), :has(#system-page:not([hidden]))) .to
 .tag { padding: 2px 8px; margin-left: 8px; color: var(--ha-color-on-primary-normal); }
 .pill.ok, .tag.ok { color: var(--ha-color-on-success-normal); }
 .pill.bad, .tag.bad { color: var(--ha-color-on-danger-normal); }
+.tag.warn { color: var(--ha-color-on-warning-normal); }
 .pill.busy { color: var(--ha-color-on-primary-normal); }
 
 /* Alerts */
@@ -146,6 +149,8 @@ body:is(:has(#network-page:not([hidden])), :has(#system-page:not([hidden]))) .to
   background: var(--alert); mask: var(--alert-icon) center / contain no-repeat; }
 .error-banner { --alert: var(--error-color); }
 #access-note, #client-limit-note { --alert: var(--warning-color); }
+.devices-back { font-weight: 500; }
+.devices-back.missing { color: var(--ha-color-on-warning-normal); }
 .transaction-banner { --alert: var(--info-color); position: sticky; top: calc(72px + var(--safe-top)); z-index: 3;
   box-shadow: 0 2px 6px #0003; }
 .alert { --alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11 15h2v2h-2v-2m0-8h2v6h-2V7m1-5C6.47 2 2 6.5 2 12a10 10 0 1 0 10-10m0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z'/%3E%3C/svg%3E"); }

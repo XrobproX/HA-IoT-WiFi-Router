@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.4.2] Notice adapters that fail
+
+- After **Apply and test**, the countdown shows how many of the devices are connected
+  again, and which ones are missing.
+- The Devices page says when nothing is received from any device anymore, about a
+  minute after the adapter failed, and offers to restart the Wi-Fi. The devices aren't
+  shown as connected for minutes anymore then.
+- The adapters have understandable names, e.g. **USB stick RTL8812BU (wlan1)**. Realtek
+  USB adapters whose driver is known to fail with the current version of Home Assistant
+  OS are shown as **Limited**.
+
 ## [2.4.1] Network mode in the setup assistant
 
 - The setup assistant asks for the network mode: router or bridge, with the addresses
