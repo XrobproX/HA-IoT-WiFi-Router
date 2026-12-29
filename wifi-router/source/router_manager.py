@@ -1,7 +1,9 @@
 """Apply router settings as confirmed, rollback-capable runtime transactions."""
 
 import copy
+import json
 import logging
+import os
 import secrets
 import threading
 import time
@@ -16,6 +18,9 @@ from router import Router
 
 log = logging.getLogger(__name__)
 CONFIRMATION_SECONDS = 120
+# A reconnected adapter may need a moment until it can be used
+RECONNECT_ATTEMPTS = 5
+RECONNECT_SECONDS = 10
 
 
 class HostConnectionConfirmationRequired(ValueError):
@@ -32,6 +37,12 @@ class RouterManager:
         self.router = self._new_router(cfg)
         self.pending = None
         self.lock = threading.RLock()
+        # The adapter last used, to find it again in another USB port
+        self._adapter_file = os.path.join(data_dir, "adapter.json")
+        self._adapter = self._load_adapter()
+        self._adapter_checked = None
+        self._reconnect_attempts = 0
+        self._reconnect_at = 0.0
 
     def _new_router(self, cfg):
         return Router(cfg, data_dir=self.data_dir, run_dir=self.run_dir,
@@ -67,7 +78,80 @@ class RouterManager:
 
     def poll(self):
         with self.lock:
+            self._follow_adapter()
             self.router.poll()
+
+    # The adapter can be disconnected and come back, also in another USB port
+
+    def _load_adapter(self):
+        try:
+            with open(self._adapter_file) as file:
+                adapter = json.load(file)
+            return {"name": str(adapter["name"]), "id": str(adapter["id"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
+    def _remember_adapter(self):
+        name = self.router.cfg.interface
+        self._adapter_checked = self.router
+        identity = netsetup.adapter_id(name)
+        adapter = {"name": name, "id": identity} if identity else None
+        if adapter and adapter != self._adapter:
+            self._adapter = adapter
+            try:
+                with open(self._adapter_file, "w") as file:
+                    json.dump(adapter, file)
+            except OSError as err:
+                log.warning("Could not remember the Wi-Fi adapter: %s", err)
+
+    def _moved_adapter(self):
+        """The new name of the configured adapter, if it is there with another one."""
+        if not self._adapter or self._adapter["name"] != self.router.cfg.interface:
+            return None
+        return next((name for name in netsetup.wifi_interfaces()
+                     if netsetup.adapter_id(name) == self._adapter["id"]), None)
+
+    def _follow_adapter(self):
+        router, name = self.router, self.router.cfg.interface
+        if not name:
+            return
+        index = netsetup.interface_index(name)
+        if index is None and self.pending:
+            self._rollback(f"Wi-Fi adapter {name} was disconnected")
+            return
+        moved = self._moved_adapter() if index is None else None
+        if index is None and not moved:
+            if not router.adapter_missing:
+                log.warning("Wi-Fi adapter %s is not connected", name)
+                router.stop()
+                router.adapter_missing, router.error = True, None
+                self.on_change and self.on_change()
+            self._reconnect_attempts = 0
+            return
+        if self.pending:
+            return
+        if moved or router.adapter_missing or (
+                router.adapter_index is not None and index != router.adapter_index):
+            self._reconnect_attempts = RECONNECT_ATTEMPTS
+            self._reconnect_at = 0.0
+            router.adapter_missing = False
+            if moved:
+                log.info("Wi-Fi adapter %s is now %s", name, moved)
+                self.settings_store.save({**self.settings_store.get(), "interface": moved})
+                self._adapter = {**self._adapter, "name": moved}
+        if self._reconnect_attempts and time.monotonic() >= self._reconnect_at:
+            self._reconnect_attempts -= 1
+            log.info("The Wi-Fi adapter was reconnected, restarting the access point")
+            try:
+                self.restart()
+                self._reconnect_attempts = 0
+            except RuntimeError as err:
+                log.warning("%s", err)
+                # Not another reconnection
+                self.router.adapter_index = netsetup.interface_index(self.router.cfg.interface)
+            self._reconnect_at = time.monotonic() + RECONNECT_SECONDS
+        elif self._adapter_checked is not self.router and self.router.hostapd:
+            self._remember_adapter()
 
     def state(self):
         # Without the lock: the page must not wait for a router that starts or stops

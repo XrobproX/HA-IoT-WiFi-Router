@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.4.3] Reconnect USB adapters
+
+- When the Wi-Fi adapter is disconnected, the Devices page says so instead of showing
+  the Wi-Fi as running. It starts again by itself when the adapter is back, also in
+  another USB port, where its name differs.
+- **Limited** is only shown when choosing an adapter, not for the one in use.
+
 ## [2.4.2] Notice adapters that fail
 
 - After **Apply and test**, the countdown shows how many of the devices are connected

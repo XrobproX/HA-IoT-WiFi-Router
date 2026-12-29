@@ -130,6 +130,8 @@ class Router:
         self._clients = []
         self.silent = False
         self._heard = set()
+        self.adapter_index = None
+        self.adapter_missing = False
 
     # Setup
 
@@ -137,6 +139,7 @@ class Router:
         cfg = self.cfg
         os.makedirs(self.run_dir, exist_ok=True)
         netsetup.check_interface(cfg.interface)
+        self.adapter_index = netsetup.interface_index(cfg.interface)
         host_addresses = netsetup.addresses()
         self.upstream = cfg.upstream_interface or netsetup.default_route_interface()
         if cfg.mode == "bridge":
@@ -680,6 +683,7 @@ class Router:
                 "client_isolation": cfg.client_isolation, "upstream": self.upstream,
                 "client_limit": self.client_limit,
                 "silent": self.silent,
+                "adapter_missing": self.adapter_missing,
                 "running": bool(self.hostapd and self.hostapd.running()),
                 "started_at": self.started_at, "error": self.error,
             },

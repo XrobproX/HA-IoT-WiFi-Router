@@ -306,6 +306,8 @@ can be restored too.
   The log of the host (**Settings → System → Logs → Host**) may show the cause: search
   for the name of the adapter or its driver, e.g. `rtw88`. The message also appears when
   all devices are turned off at once, and not if only one was connected.
+- **The Wi-Fi adapter isn't connected**: connect it again. The Wi-Fi then starts by
+  itself after a few seconds, also if the adapter is in another USB port.
 - **More details**: the log level **debug** (**Wi-Fi** page, **Expert options**) shows more of what
   hostapd does.
 

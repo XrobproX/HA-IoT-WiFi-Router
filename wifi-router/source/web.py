@@ -27,7 +27,8 @@ BODY_LIMIT = 64 * 1024
 # With all the devices and their rules
 BACKUP_BODY_LIMIT = 4 * 1024 * 1024
 # What users who aren't administrators get of /api/state
-VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan", "silent")
+VIEWER_AP_FIELDS = ("ssid", "running", "client_internet", "client_lan", "silent",
+                    "adapter_missing")
 VIEWER_HIDDEN_CLIENT_FIELDS = ("dns", "dns_rules")
 
 

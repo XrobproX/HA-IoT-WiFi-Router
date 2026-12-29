@@ -131,6 +131,7 @@ def fake_adapters(configured="", tested="", usable=""):
 def create_router(data_dir, new=False):
     netsetup.wifi_interfaces = lambda: ["wlan0", "wlan1"]
     netsetup.wifi_adapter_statuses = fake_adapters
+    netsetup.interface_index = {"wlan0": 3, "wlan1": 4}.get
     netsetup.uplinks = lambda _wifi_interface="": {"automatic": "end0", "interfaces": [
         {"name": "end0", "address": "192.168.1.20"}, {"name": "wg0", "address": "10.8.0.2"}]}
     channel_scan.inspect_channels = lambda _interface, _country: {
