@@ -2576,6 +2576,7 @@ class TestWeb(unittest.TestCase):
             self.assertIn(f'id="{name}-page"', page)
         self.assertIn('id="open-backup"', page)
         self.assertIn('id="open-restore"', page)
+        self.assertIn('id="site-measure"', page)
         self.assertIn('id="diagnostic-direct"', page)
         self.assertIn('id="diagnostic-ha"', page)
         self.assertIn('id="diagnostic-service"', page)

@@ -209,6 +209,27 @@ const TRANSLATIONS = {
     ofAboutLimit: "of ~{limit}",
     clientLimit: "Devices the Wi-Fi adapter can serve at once",
     clientLimitReached: "The Wi-Fi adapter is probably full. Further devices may not be able to connect.",
+    signalGood: "Good",
+    signalFair: "Fair",
+    signalWeak: "Weak",
+    siteTest: "Test location",
+    siteTestHint: "Checks in half a minute how well the adapter receives the devices.",
+    siteMeasure: "Test",
+    siteMeasuring: "Testing … {seconds} s left",
+    siteNoSignal: "There is no signal of any connected device. Check on the Devices page whether the Wi-Fi is running.",
+    siteAllGood: "All {total} devices have a good signal.",
+    siteEnough: "The signal is sufficient for all {total} devices.",
+    siteWeak: "Weak signal for {count} of {total}: {devices}.",
+    siteTips: "What often helps: 50 cm or more away from a Zigbee stick and the router, in the open and higher up, with an upright antenna.",
+    siteCompare: "Compare locations",
+    siteNext: "Move the adapter or change the antenna, wait about a minute and test again. A robot vacuum should be at its dock each time.",
+    siteColumn: "Test {number}",
+    siteBestTag: "Best",
+    siteEqual: "There is hardly any difference.",
+    siteNothingCommon: "These tests have no device in common, so they can't be compared.",
+    siteMissing: "Not every device was connected in each test. Only those that were are compared.",
+    siteDetails: "Signal of each device",
+    siteClear: "Delete tests",
     wizard: "Setup assistant",
     wizardHint: "Sets up the Wi-Fi step by step.",
     wizardStart: "Start",
@@ -498,6 +519,27 @@ const TRANSLATIONS = {
     ofAboutLimit: "von ca. {limit}",
     clientLimit: "So viele Geräte kann der WLAN-Adapter gleichzeitig bedienen",
     clientLimitReached: "Der WLAN-Adapter ist vermutlich voll. Weitere Geräte können sich eventuell nicht verbinden.",
+    signalGood: "Gut",
+    signalFair: "Ausreichend",
+    signalWeak: "Schwach",
+    siteTest: "Standort testen",
+    siteTestHint: "Prüft in einer halben Minute, wie gut der Adapter die Geräte empfängt.",
+    siteMeasure: "Testen",
+    siteMeasuring: "Wird getestet … noch {seconds} s",
+    siteNoSignal: "Von keinem verbundenen Gerät liegt ein Signal vor. Prüfe auf der Seite Geräte, ob das WLAN läuft.",
+    siteAllGood: "Alle {total} Geräte haben ein gutes Signal.",
+    siteEnough: "Das Signal reicht für alle {total} Geräte.",
+    siteWeak: "Schwaches Signal bei {count} von {total}: {devices}.",
+    siteTips: "Das hilft oft: mindestens 50 cm Abstand zu Zigbee-Stick und Router, frei und erhöht aufstellen, Antenne senkrecht.",
+    siteCompare: "Standorte vergleichen",
+    siteNext: "Stell den Adapter um oder wechsle die Antenne, warte etwa eine Minute und teste noch einmal. Ein Saugroboter sollte jedes Mal in der Station stehen.",
+    siteColumn: "Test {number}",
+    siteBestTag: "Am besten",
+    siteEqual: "Es gibt kaum einen Unterschied.",
+    siteNothingCommon: "In diesen Tests kommt kein Gerät gemeinsam vor, deshalb lassen sie sich nicht vergleichen.",
+    siteMissing: "Nicht jedes Gerät war bei jedem Test verbunden. Verglichen werden nur die, die es waren.",
+    siteDetails: "Signal der einzelnen Geräte",
+    siteClear: "Tests löschen",
     wizard: "Einrichtungsassistent",
     wizardHint: "Richtet das WLAN Schritt für Schritt ein.",
     wizardStart: "Starten",
@@ -806,12 +848,16 @@ function iconButton(name, label, onclick, extra = "") {
   return el("button", { class: `icon-btn ${extra}`, title: label, "aria-label": label, onclick }, icon(name));
 }
 
+function signalQuality(dbm) {
+  return dbm >= -65 ? "signalGood" : dbm >= -75 ? "signalFair" : "signalWeak";
+}
+
 function signalBars(dbm) {
   if (dbm == null) return null;
   const level = dbm >= -55 ? 4 : dbm >= -65 ? 3 : dbm >= -75 ? 2 : 1;
   const bars = el("span", { class: `bars${level <= 2 ? " weak" : ""}`, "aria-hidden": "true" });
   for (let i = 1; i <= 4; i++) bars.append(el("i", { class: i <= level ? "lit" : "" }));
-  return el("span", { class: "num" }, bars, `${dbm} dBm`);
+  return el("span", { class: "num" }, bars, `${dbm} dBm · ${t(signalQuality(dbm))}`);
 }
 
 // "192.168.50.100 – 200", or both in full when more than the last number differs
@@ -2395,6 +2441,7 @@ function showPage(page) {
     $(`${button.dataset.page}-page`).hidden = !active;
   }
   if (page === "network") refreshDns();
+  if (page === "system") renderSite();
   if (page === "wifi" || page === "network") refreshRouterSettings();
 }
 $("page-nav")?.addEventListener("click", (event) => {
@@ -2427,6 +2474,156 @@ $("restart-wifi").addEventListener("click", async () => {
   refresh();
 });
 $("search").addEventListener("input", () => state && render());
+// Test and compare locations: the average signal of each device over half a minute, for up
+// to three measurements. Kept in the browser, as moving the adapter takes a while.
+const SITE_KEY = "wifi-router-site-test";
+const SITE_SAMPLES = 7;
+const SITE_INTERVAL = 5; // seconds, how often the app reads the signals
+const SITE_KEPT = 3;
+let siteMeasurements = [];
+try {
+  siteMeasurements = JSON.parse(localStorage.getItem(SITE_KEY)) || [];
+} catch { /* start without */ }
+
+function saveSite() {
+  try {
+    localStorage.setItem(SITE_KEY, JSON.stringify(siteMeasurements));
+  } catch { /* storage is full or turned off */ }
+}
+
+// How many dB the devices are short of a good signal: 0 is best. Squared, since
+// one weak device is worse than several that are a little short.
+function siteShortfall(measurement, macs) {
+  const sum = macs.reduce((total, mac) => total + Math.max(0, -65 - measurement.devices[mac].signal) ** 2, 0);
+  return Math.sqrt(sum / macs.length);
+}
+
+function siteCommon() {
+  return Object.keys(siteMeasurements[0].devices)
+    .filter((mac) => siteMeasurements.every((m) => m.devices[mac]));
+}
+
+// The weakest device decides
+function siteQuality({ devices }) {
+  const found = Object.values(devices).map((d) => signalQuality(d.signal));
+  return ["signalWeak", "signalFair", "signalGood"].find((quality) => found.includes(quality));
+}
+
+function siteTag(measurement) {
+  const quality = siteQuality(measurement);
+  return { class: `tag ${{ signalGood: "ok", signalFair: "warn", signalWeak: "bad" }[quality]}`, text: t(quality) };
+}
+
+function renderSite() {
+  const latest = siteMeasurements[siteMeasurements.length - 1];
+  $("site-result").hidden = $("site-compare").hidden = !latest;
+  if (!latest) return;
+  const names = {};
+  for (const m of siteMeasurements) for (const [mac, d] of Object.entries(m.devices)) names[mac] = d.name || mac;
+  for (const c of state?.clients || []) if (names[c.mac] && c.name) names[c.mac] = c.name;
+
+  const { class: className, text } = siteTag(latest);
+  $("site-tag").className = className;
+  $("site-tag").textContent = text;
+  const macs = Object.keys(latest.devices);
+  const weak = macs.filter((mac) => signalQuality(latest.devices[mac].signal) === "signalWeak");
+  $("site-summary").textContent = t(
+    { signalGood: "siteAllGood", signalFair: "siteEnough", signalWeak: "siteWeak" }[siteQuality(latest)],
+    { total: macs.length, count: weak.length, devices: weak.map((mac) => names[mac]).join(", ") });
+  $("site-tips").hidden = !weak.length;
+  renderSiteComparison(names);
+}
+
+function renderSiteComparison(names) {
+  const several = siteMeasurements.length > 1;
+  const common = siteCommon();
+  let best = null;
+  if (several && common.length) {
+    const ranked = [...siteMeasurements].sort((a, b) => siteShortfall(a, common) - siteShortfall(b, common));
+    // Less than 2 dB is within the usual variation
+    if (siteShortfall(ranked[1], common) - siteShortfall(ranked[0], common) >= 2) best = ranked[0];
+  }
+  $("site-next").hidden = several;
+  $("site-list").replaceChildren(...siteMeasurements.map((m) => el("li", {},
+    el("span", {}, t("siteColumn", { number: m.number }), " ", el("span", { class: "sub", text: siteTime(m) })),
+    m === best ? el("span", { class: "tag", text: t("siteBestTag") }) : null, el("span", siteTag(m)))));
+  // The best one has a tag in the list
+  $("site-verdict").hidden = !several || Boolean(best);
+  $("site-verdict").textContent = t(common.length ? "siteEqual" : "siteNothingCommon");
+
+  const macs = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b]));
+  $("site-missing").hidden = !several || !common.length || common.length === macs.length;
+  $("site-head").replaceChildren(el("tr", {}, el("th", { scope: "col", text: t("device") }),
+    ...siteMeasurements.map((m) => el("th", { scope: "col", text: t("siteColumn", { number: m.number }) }))));
+  $("site-rows").replaceChildren(...macs.map((mac) => el("tr", {}, el("th", { scope: "row", text: names[mac] }),
+    ...siteMeasurements.map(({ devices: { [mac]: d } }) => (d
+      ? el("td", { class: signalQuality(d.signal) }, `${d.signal} dBm`, el("span", { class: "sub", text: t(signalQuality(d.signal)) }))
+      : el("td", { text: "–" }))))));
+}
+
+function siteTime({ time }) {
+  return new Date(time).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
+}
+
+async function measureSite() {
+  const button = $("site-measure");
+  const progress = $("site-progress");
+  button.disabled = $("site-clear").disabled = true;
+  $("site-error").hidden = true;
+  progress.hidden = false;
+  const seen = {};
+  let samples = 0;
+  // Some requests may fail while the adapter or the page is moved
+  for (let attempt = 0; samples < SITE_SAMPLES && attempt < SITE_SAMPLES * 2; attempt++) {
+    if (attempt) {
+      for (let s = 0; s < SITE_INTERVAL; s++) {
+        progress.textContent = t("siteMeasuring", { seconds: (SITE_SAMPLES - samples) * SITE_INTERVAL - s });
+        await new Promise((resolve) => { setTimeout(resolve, 1000); });
+      }
+    } else progress.textContent = t("siteMeasuring", { seconds: (SITE_SAMPLES - 1) * SITE_INTERVAL });
+    try {
+      const { clients } = await api("GET", "api/state");
+      samples++;
+      for (const c of clients) {
+        if (!c.online || c.signal == null) continue;
+        (seen[c.mac] ||= { name: c.name || c.hostname, signals: [] }).signals.push(c.signal);
+      }
+    } catch { /* try again */ }
+  }
+  const devices = {};
+  for (const [mac, { name, signals }] of Object.entries(seen)) {
+    if (signals.length * 2 < samples) continue; // connected only shortly
+    devices[mac] = { name, signal: Math.round(signals.reduce((a, b) => a + b, 0) / signals.length) };
+  }
+  if (Object.keys(devices).length) {
+    const number = Math.max(0, ...siteMeasurements.map((m) => m.number)) + 1;
+    siteMeasurements.push({ number, time: Date.now(), devices });
+    if (siteMeasurements.length > SITE_KEPT) {
+      // The best one so far must stay to compare with
+      const common = siteCommon();
+      const old = siteMeasurements.slice(0, -1);
+      const worst = common.length
+        ? old.reduce((a, b) => (siteShortfall(b, common) > siteShortfall(a, common) ? b : a)) : old[0];
+      siteMeasurements = siteMeasurements.filter((m) => m !== worst);
+    }
+    saveSite();
+  } else {
+    $("site-error").textContent = t("siteNoSignal");
+    $("site-error").hidden = false;
+  }
+  progress.hidden = true;
+  button.disabled = $("site-clear").disabled = false;
+  renderSite();
+}
+
+$("site-measure").addEventListener("click", measureSite);
+$("site-clear").addEventListener("click", () => {
+  siteMeasurements = [];
+  saveSite();
+  $("site-error").hidden = true;
+  renderSite();
+});
+
 // The setup assistant: opens by itself until router settings are saved for the
 // first time, which is when there is an adapter
 const WIZARD_STEPS = ["adapter", "wifi", "mode", "access", "summary", "test"];

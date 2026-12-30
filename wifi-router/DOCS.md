@@ -30,6 +30,8 @@ controls for each.
   while other devices keep the normal DNS behavior.
 - **[Backup](#backup)**: save the devices, DNS and router settings in one file, and
   choose what to restore from it.
+- **[Test the location](#test-the-location)**: check how well the adapter receives the
+  devices, and compare places or antennas.
 - **English and German web interface**: the page follows the language of
   the Home Assistant user, German or else English.
 
@@ -285,6 +287,27 @@ Everything else stays as it is, and nothing changes if a chosen part is invalid.
 
 The separate backup files of the devices and of the DNS settings from before 2.2.0
 can be restored too.
+
+## Test the location
+
+The list of devices rates each signal: **Good** from -65 dBm, **Fair** from -75 dBm, else
+**Weak**, where a device may lose its connection.
+
+**Test location** on the **System** page measures the signals for half a minute, and rates
+the place of the adapter by its weakest device.
+
+To find a better place, move the adapter or change its antenna, wait about a minute until
+the devices are connected again, and test again. **Compare locations** then names the best
+test, if the difference is more than the usual variation. **Signal of each device** shows
+the values.
+
+Up to three tests are kept, in this browser only; a further one replaces the worst. They
+show how well the adapter receives the devices, which can differ from the value a device
+shows itself. Devices that move, such as a robot vacuum, should be in the same place each
+time.
+
+What often helps: 50 cm or more away from a Zigbee stick and the router, in the open and
+higher up, with an upright antenna.
 
 ## Troubleshooting
 
