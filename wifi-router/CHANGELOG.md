@@ -1,5 +1,10 @@
 # Changelog
 
+## [2.5.1] Rate the location by most devices
+
+- **Test location** rates what more than half of the devices have. A single device with
+  a weaker signal no longer lowers the rating; if it is weak, it is named.
+
 ## [2.5.0] Test the location
 
 - **System** page: **Test location** says in half a minute whether the adapter receives all

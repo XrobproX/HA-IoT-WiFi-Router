@@ -217,9 +217,11 @@ const TRANSLATIONS = {
     siteMeasure: "Test",
     siteMeasuring: "Testing … {seconds} s left",
     siteNoSignal: "There is no signal of any connected device. Check on the Devices page whether the Wi-Fi is running.",
-    siteAllGood: "All {total} devices have a good signal.",
-    siteEnough: "The signal is sufficient for all {total} devices.",
-    siteWeak: "Weak signal for {count} of {total}: {devices}.",
+    siteAllGood: "All devices have a good signal.",
+    siteEnough: "The signal is sufficient for all devices.",
+    siteMostly: "Good signal for {count} of {total} devices, sufficient for the rest.",
+    siteSomeGood: "Good signal for {count} of {total} devices.",
+    siteWeak: "Weak signal: {devices}.",
     siteTips: "What often helps: 50 cm or more away from a Zigbee stick and the router, in the open and higher up, with an upright antenna.",
     siteCompare: "Compare locations",
     siteNext: "Move the adapter or change the antenna, wait about a minute and test again. A robot vacuum should be at its dock each time.",
@@ -527,9 +529,11 @@ const TRANSLATIONS = {
     siteMeasure: "Testen",
     siteMeasuring: "Wird getestet … noch {seconds} s",
     siteNoSignal: "Von keinem verbundenen Gerät liegt ein Signal vor. Prüfe auf der Seite Geräte, ob das WLAN läuft.",
-    siteAllGood: "Alle {total} Geräte haben ein gutes Signal.",
-    siteEnough: "Das Signal reicht für alle {total} Geräte.",
-    siteWeak: "Schwaches Signal bei {count} von {total}: {devices}.",
+    siteAllGood: "Alle Geräte haben ein gutes Signal.",
+    siteEnough: "Das Signal reicht für alle Geräte.",
+    siteMostly: "Gutes Signal bei {count} von {total} Geräten, bei den übrigen reicht es.",
+    siteSomeGood: "Gutes Signal bei {count} von {total} Geräten.",
+    siteWeak: "Schwaches Signal: {devices}.",
     siteTips: "Das hilft oft: mindestens 50 cm Abstand zu Zigbee-Stick und Router, frei und erhöht aufstellen, Antenne senkrecht.",
     siteCompare: "Standorte vergleichen",
     siteNext: "Stell den Adapter um oder wechsle die Antenne, warte etwa eine Minute und teste noch einmal. Ein Saugroboter sollte jedes Mal in der Station stehen.",
@@ -2503,10 +2507,11 @@ function siteCommon() {
     .filter((mac) => siteMeasurements.every((m) => m.devices[mac]));
 }
 
-// The weakest device decides
+// What more than half of the devices have at least: a single one in a far corner
+// says little about the location, and is named instead
 function siteQuality({ devices }) {
-  const found = Object.values(devices).map((d) => signalQuality(d.signal));
-  return ["signalWeak", "signalFair", "signalGood"].find((quality) => found.includes(quality));
+  const signals = Object.values(devices).map((d) => d.signal).sort((a, b) => a - b);
+  return signalQuality(signals[Math.floor((signals.length - 1) / 2)]);
 }
 
 function siteTag(measurement) {
@@ -2527,9 +2532,12 @@ function renderSite() {
   $("site-tag").textContent = text;
   const macs = Object.keys(latest.devices);
   const weak = macs.filter((mac) => signalQuality(latest.devices[mac].signal) === "signalWeak");
-  $("site-summary").textContent = t(
-    { signalGood: "siteAllGood", signalFair: "siteEnough", signalWeak: "siteWeak" }[siteQuality(latest)],
-    { total: macs.length, count: weak.length, devices: weak.map((mac) => names[mac]).join(", ") });
+  const total = macs.length;
+  const good = macs.filter((mac) => signalQuality(latest.devices[mac].signal) === "signalGood").length;
+  $("site-summary").textContent = weak.length
+    ? [good ? t("siteSomeGood", { count: good, total }) : "",
+      t("siteWeak", { devices: weak.map((mac) => names[mac]).join(", ") })].filter(Boolean).join(" ")
+    : t(good === total ? "siteAllGood" : good ? "siteMostly" : "siteEnough", { count: good, total });
   $("site-tips").hidden = !weak.length;
   renderSiteComparison(names);
 }
