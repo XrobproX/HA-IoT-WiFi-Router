@@ -327,7 +327,6 @@ table.clients { width: 100%; border-collapse: collapse; }
 .site-table .sub { display: block; font-size: 12px; }
 .site-table td.signalGood .sub { color: var(--success-color); }
 .site-table td.signalWeak .sub { color: var(--error-color); }
-#site-next:empty { display: none; }
 @media (max-width: 600px) {
   /* The name above its values: three of them leave no room beside */
   .site-table tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid var(--divider-color); }
@@ -336,6 +335,15 @@ table.clients { width: 100%; border-collapse: collapse; }
   .site-table tbody th { grid-column: 1 / -1; padding-bottom: 4px; font-weight: 500; }
 }
 #site-verdict { margin: 16px 0 0; font-weight: 500; }
+.site-rating { display: flex; align-items: flex-start; gap: 12px; margin: 16px 0 0; }
+.site-rating .tag, .site-list .tag { flex: none; margin: 0; }
+.site-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.site-list li { display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--divider-color); }
+.site-list li > :first-child { flex: 1; }
+.site-list .sub { margin-left: 8px; font-size: 12px; }
+#site-details { margin-top: 16px; }
+#site-details summary { cursor: pointer; color: var(--primary-color); }
+#site-next[hidden] + .site-list { margin-top: 16px; }
 .actions { text-align: right; white-space: nowrap; }
 .empty { color: var(--secondary-text-color); text-align: center; padding: 32px 16px; margin: 0; }
 

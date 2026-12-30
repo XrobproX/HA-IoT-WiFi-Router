@@ -365,18 +365,30 @@
       </div>
     </section>
     <section class="card page-card">
-      <h2 data-i18n="siteTest">Compare locations</h2>
+      <h2 data-i18n="siteTest">Test location</h2>
       <p class="hint" data-i18n="siteTestHint"></p>
-      <div id="site-result" hidden>
-        <table class="site-table"><thead id="site-head"></thead><tbody id="site-rows"></tbody></table>
-        <p id="site-verdict" role="status"></p>
-        <p class="hint" id="site-next"></p>
+      <div id="site-result" role="status" hidden>
+        <p class="site-rating"><span class="tag" id="site-tag"></span><span id="site-summary"></span></p>
+        <p class="hint" id="site-tips" data-i18n="siteTips" hidden></p>
       </div>
       <p class="hint" id="site-progress" role="status" hidden></p>
       <p class="form-error" id="site-error" role="alert" hidden></p>
       <div class="card-footer">
-        <button type="button" class="secondary" id="site-clear" data-i18n="siteClear" hidden>Delete measurements</button>
-        <button type="button" class="secondary" id="site-measure" data-i18n="siteMeasure">Measure</button>
+        <button type="button" class="secondary" id="site-measure" data-i18n="siteMeasure">Test</button>
+      </div>
+    </section>
+    <section class="card page-card" id="site-compare" hidden>
+      <h2 data-i18n="siteCompare">Compare locations</h2>
+      <p class="hint" id="site-next" data-i18n="siteNext"></p>
+      <ul class="site-list" id="site-list"></ul>
+      <p id="site-verdict" role="status"></p>
+      <p class="hint" id="site-missing" data-i18n="siteMissing" hidden></p>
+      <details id="site-details">
+        <summary data-i18n="siteDetails">Signal of each device</summary>
+        <table class="site-table"><thead id="site-head"></thead><tbody id="site-rows"></tbody></table>
+      </details>
+      <div class="card-footer">
+        <button type="button" class="secondary" id="site-clear" data-i18n="siteClear">Delete tests</button>
       </div>
     </section>
     <section class="card page-card">

@@ -212,22 +212,24 @@ const TRANSLATIONS = {
     signalGood: "Good",
     signalFair: "Fair",
     signalWeak: "Weak",
-    siteTest: "Compare locations",
-    siteTestHint: "Compares how well the devices are received, e.g. in another place or with another antenna.",
-    siteMeasure: "Measure",
-    siteClear: "Delete measurements",
-    siteMeasuring: "Measuring … {seconds} s left",
-    siteColumn: "Measurement {number}",
+    siteTest: "Test location",
+    siteTestHint: "Checks in half a minute how well the adapter receives the devices.",
+    siteMeasure: "Test",
+    siteMeasuring: "Testing … {seconds} s left",
     siteNoSignal: "There is no signal of any connected device. Check on the Devices page whether the Wi-Fi is running.",
-    siteAllGood: "All devices have a good signal.",
-    siteEnough: "The signal is sufficient for all devices.",
-    siteWeak: "Weak signal: {devices}.",
-    siteBest: "Measurement {number} is the best.",
-    siteEqual: "There is hardly any difference.",
-    siteNothingCommon: "These measurements have no device in common, so they can't be compared.",
-    siteNext: "Now move the adapter or change the antenna, wait about a minute and measure again. A robot vacuum should be at its dock each time.",
+    siteAllGood: "All {total} devices have a good signal.",
+    siteEnough: "The signal is sufficient for all {total} devices.",
+    siteWeak: "Weak signal for {count} of {total}: {devices}.",
     siteTips: "What often helps: 50 cm or more away from a Zigbee stick and the router, in the open and higher up, with an upright antenna.",
-    siteMissing: "Not every device was connected in each measurement. Only those that were are compared.",
+    siteCompare: "Compare locations",
+    siteNext: "Move the adapter or change the antenna, wait about a minute and test again. A robot vacuum should be at its dock each time.",
+    siteColumn: "Test {number}",
+    siteBestTag: "Best",
+    siteEqual: "There is hardly any difference.",
+    siteNothingCommon: "These tests have no device in common, so they can't be compared.",
+    siteMissing: "Not every device was connected in each test. Only those that were are compared.",
+    siteDetails: "Signal of each device",
+    siteClear: "Delete tests",
     wizard: "Setup assistant",
     wizardHint: "Sets up the Wi-Fi step by step.",
     wizardStart: "Start",
@@ -521,21 +523,23 @@ const TRANSLATIONS = {
     signalFair: "Ausreichend",
     signalWeak: "Schwach",
     siteTest: "Standort testen",
-    siteTestHint: "Vergleicht, wie gut die Geräte empfangen werden, z. B. an einem anderen Platz oder mit einer anderen Antenne.",
-    siteMeasure: "Messen",
-    siteClear: "Messungen löschen",
-    siteMeasuring: "Wird gemessen … noch {seconds} s",
-    siteColumn: "Messung {number}",
+    siteTestHint: "Prüft in einer halben Minute, wie gut der Adapter die Geräte empfängt.",
+    siteMeasure: "Testen",
+    siteMeasuring: "Wird getestet … noch {seconds} s",
     siteNoSignal: "Von keinem verbundenen Gerät liegt ein Signal vor. Prüfe auf der Seite Geräte, ob das WLAN läuft.",
-    siteAllGood: "Alle Geräte haben ein gutes Signal.",
-    siteEnough: "Das Signal reicht für alle Geräte.",
-    siteWeak: "Schwaches Signal: {devices}.",
-    siteBest: "Messung {number} ist am besten.",
-    siteEqual: "Es gibt kaum einen Unterschied.",
-    siteNothingCommon: "In diesen Messungen kommt kein Gerät gemeinsam vor, deshalb lassen sie sich nicht vergleichen.",
-    siteNext: "Stell jetzt den Adapter um oder wechsle die Antenne, warte etwa eine Minute und miss noch einmal. Ein Saugroboter sollte jedes Mal in der Station stehen.",
+    siteAllGood: "Alle {total} Geräte haben ein gutes Signal.",
+    siteEnough: "Das Signal reicht für alle {total} Geräte.",
+    siteWeak: "Schwaches Signal bei {count} von {total}: {devices}.",
     siteTips: "Das hilft oft: mindestens 50 cm Abstand zu Zigbee-Stick und Router, frei und erhöht aufstellen, Antenne senkrecht.",
-    siteMissing: "Nicht jedes Gerät war bei jeder Messung verbunden. Verglichen werden nur die, die es waren.",
+    siteCompare: "Standorte vergleichen",
+    siteNext: "Stell den Adapter um oder wechsle die Antenne, warte etwa eine Minute und teste noch einmal. Ein Saugroboter sollte jedes Mal in der Station stehen.",
+    siteColumn: "Test {number}",
+    siteBestTag: "Am besten",
+    siteEqual: "Es gibt kaum einen Unterschied.",
+    siteNothingCommon: "In diesen Tests kommt kein Gerät gemeinsam vor, deshalb lassen sie sich nicht vergleichen.",
+    siteMissing: "Nicht jedes Gerät war bei jedem Test verbunden. Verglichen werden nur die, die es waren.",
+    siteDetails: "Signal der einzelnen Geräte",
+    siteClear: "Tests löschen",
     wizard: "Einrichtungsassistent",
     wizardHint: "Richtet das WLAN Schritt für Schritt ein.",
     wizardStart: "Starten",
@@ -2470,7 +2474,7 @@ $("restart-wifi").addEventListener("click", async () => {
   refresh();
 });
 $("search").addEventListener("input", () => state && render());
-// Compare locations: the average signal of each device over half a minute, for up
+// Test and compare locations: the average signal of each device over half a minute, for up
 // to three measurements. Kept in the browser, as moving the adapter takes a while.
 const SITE_KEY = "wifi-router-site-test";
 const SITE_SAMPLES = 7;
@@ -2499,47 +2503,66 @@ function siteCommon() {
     .filter((mac) => siteMeasurements.every((m) => m.devices[mac]));
 }
 
+// The weakest device decides
+function siteQuality({ devices }) {
+  const found = Object.values(devices).map((d) => signalQuality(d.signal));
+  return ["signalWeak", "signalFair", "signalGood"].find((quality) => found.includes(quality));
+}
+
+function siteTag(measurement) {
+  const quality = siteQuality(measurement);
+  return { class: `tag ${{ signalGood: "ok", signalFair: "warn", signalWeak: "bad" }[quality]}`, text: t(quality) };
+}
+
 function renderSite() {
-  const any = siteMeasurements.length > 0;
-  $("site-result").hidden = !any;
-  $("site-clear").hidden = !any;
-  if (!any) return;
+  const latest = siteMeasurements[siteMeasurements.length - 1];
+  $("site-result").hidden = $("site-compare").hidden = !latest;
+  if (!latest) return;
   const names = {};
   for (const m of siteMeasurements) for (const [mac, d] of Object.entries(m.devices)) names[mac] = d.name || mac;
   for (const c of state?.clients || []) if (names[c.mac] && c.name) names[c.mac] = c.name;
+
+  const { class: className, text } = siteTag(latest);
+  $("site-tag").className = className;
+  $("site-tag").textContent = text;
+  const macs = Object.keys(latest.devices);
+  const weak = macs.filter((mac) => signalQuality(latest.devices[mac].signal) === "signalWeak");
+  $("site-summary").textContent = t(
+    { signalGood: "siteAllGood", signalFair: "siteEnough", signalWeak: "siteWeak" }[siteQuality(latest)],
+    { total: macs.length, count: weak.length, devices: weak.map((mac) => names[mac]).join(", ") });
+  $("site-tips").hidden = !weak.length;
+  renderSiteComparison(names);
+}
+
+function renderSiteComparison(names) {
+  const several = siteMeasurements.length > 1;
+  const common = siteCommon();
+  let best = null;
+  if (several && common.length) {
+    const ranked = [...siteMeasurements].sort((a, b) => siteShortfall(a, common) - siteShortfall(b, common));
+    // Less than 2 dB is within the usual variation
+    if (siteShortfall(ranked[1], common) - siteShortfall(ranked[0], common) >= 2) best = ranked[0];
+  }
+  $("site-next").hidden = several;
+  $("site-list").replaceChildren(...siteMeasurements.map((m) => el("li", {},
+    el("span", {}, t("siteColumn", { number: m.number }), el("span", { class: "sub", text: siteTime(m) })),
+    m === best ? el("span", { class: "tag", text: t("siteBestTag") }) : null, el("span", siteTag(m)))));
+  // The best one has a tag in the list
+  $("site-verdict").hidden = !several || Boolean(best);
+  $("site-verdict").textContent = t(common.length ? "siteEqual" : "siteNothingCommon");
+
   const macs = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b]));
+  $("site-missing").hidden = !several || !common.length || common.length === macs.length;
   $("site-head").replaceChildren(el("tr", {}, el("th", { scope: "col", text: t("device") }),
-    ...siteMeasurements.map((m) => el("th", { scope: "col" }, t("siteColumn", { number: m.number }),
-      el("span", { class: "sub", text: new Date(m.time).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" }) })))));
+    ...siteMeasurements.map((m) => el("th", { scope: "col", text: t("siteColumn", { number: m.number }) }))));
   $("site-rows").replaceChildren(...macs.map((mac) => el("tr", {}, el("th", { scope: "row", text: names[mac] }),
     ...siteMeasurements.map(({ devices: { [mac]: d } }) => (d
       ? el("td", { class: signalQuality(d.signal) }, `${d.signal} dBm`, el("span", { class: "sub", text: t(signalQuality(d.signal)) }))
       : el("td", { text: "–" }))))));
+}
 
-  const common = siteCommon();
-  const latest = siteMeasurements[siteMeasurements.length - 1];
-  const verdict = [];
-  let judged = latest;
-  if (siteMeasurements.length > 1) {
-    if (!common.length) verdict.push(t("siteNothingCommon"));
-    else {
-      const ranked = [...siteMeasurements].sort((a, b) => siteShortfall(a, common) - siteShortfall(b, common));
-      // Less than 2 dB is within the usual variation
-      const clear = siteShortfall(ranked[1], common) - siteShortfall(ranked[0], common) >= 2;
-      if (clear) judged = ranked[0];
-      verdict.push(clear ? t("siteBest", { number: judged.number }) : t("siteEqual"));
-    }
-  }
-  const signals = Object.entries(judged.devices);
-  const weak = signals.filter(([, d]) => signalQuality(d.signal) === "signalWeak").map(([mac]) => names[mac]);
-  verdict.push(weak.length ? t("siteWeak", { devices: weak.join(", ") })
-    : t(signals.every(([, d]) => signalQuality(d.signal) === "signalGood") ? "siteAllGood" : "siteEnough"));
-  $("site-verdict").textContent = verdict.join(" ");
-  $("site-next").textContent = [
-    siteMeasurements.length > 1 && common.length && common.length < macs.length ? t("siteMissing") : "",
-    siteMeasurements.length === 1 ? t("siteNext") : "",
-    weak.length ? t("siteTips") : "",
-  ].filter(Boolean).join(" ");
+function siteTime({ time }) {
+  return new Date(time).toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" });
 }
 
 async function measureSite() {
