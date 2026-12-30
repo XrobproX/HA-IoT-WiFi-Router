@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.5.0] Compare locations
+
+- **System** page: **Compare locations** measures the signal of the devices for half a
+  minute. Move the adapter or change its antenna, measure again, and see which is better.
+- The list of devices says whether a signal is good, fair or weak.
+
 ## [2.4.3] Reconnect USB adapters
 
 - When the Wi-Fi adapter is disconnected, the Devices page says so instead of showing

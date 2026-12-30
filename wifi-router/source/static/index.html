@@ -365,6 +365,21 @@
       </div>
     </section>
     <section class="card page-card">
+      <h2 data-i18n="siteTest">Compare locations</h2>
+      <p class="hint" data-i18n="siteTestHint"></p>
+      <div id="site-result" hidden>
+        <table class="site-table"><thead id="site-head"></thead><tbody id="site-rows"></tbody></table>
+        <p id="site-verdict" role="status"></p>
+        <p class="hint" id="site-next"></p>
+      </div>
+      <p class="hint" id="site-progress" role="status" hidden></p>
+      <p class="form-error" id="site-error" role="alert" hidden></p>
+      <div class="card-footer">
+        <button type="button" class="secondary" id="site-clear" data-i18n="siteClear" hidden>Delete measurements</button>
+        <button type="button" class="secondary" id="site-measure" data-i18n="siteMeasure">Measure</button>
+      </div>
+    </section>
+    <section class="card page-card">
       <h2 data-i18n="wizard">Setup assistant</h2>
       <p class="hint" data-i18n="wizardHint"></p>
       <div class="card-footer">
