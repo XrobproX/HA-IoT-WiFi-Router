@@ -2545,7 +2545,7 @@ function renderSiteComparison(names) {
   }
   $("site-next").hidden = several;
   $("site-list").replaceChildren(...siteMeasurements.map((m) => el("li", {},
-    el("span", {}, t("siteColumn", { number: m.number }), el("span", { class: "sub", text: siteTime(m) })),
+    el("span", {}, t("siteColumn", { number: m.number }), " ", el("span", { class: "sub", text: siteTime(m) })),
     m === best ? el("span", { class: "tag", text: t("siteBestTag") }) : null, el("span", siteTag(m)))));
   // The best one has a tag in the list
   $("site-verdict").hidden = !several || Boolean(best);
