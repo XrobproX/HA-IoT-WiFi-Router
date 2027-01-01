@@ -293,8 +293,9 @@ can be restored too.
 The list of devices rates each signal: **Good** from -65 dBm, **Fair** from -75 dBm, else
 **Weak**, where a device may lose its connection.
 
-**Test location** on the **System** page measures the signals for half a minute, and rates
-the place of the adapter by its weakest device.
+**Test location** on the **System** page measures the signals for half a minute. The
+rating of the place is what more than half of the devices have at least; those with a weak
+signal are named, whatever the rating.
 
 To find a better place, move the adapter or change its antenna, wait about a minute until
 the devices are connected again, and test again. **Compare locations** then names the best
